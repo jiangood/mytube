@@ -1,8 +1,6 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:audio_service/audio_service.dart';
 import 'package:audio_tagger/audio_tagger.dart' as tagger;
 import 'package:audio_tagger/audio_tags.dart' as tags;
 import 'package:flutter/foundation.dart';
@@ -14,13 +12,11 @@ import 'package:image_picker_android/image_picker_android.dart';
 // ignore: depend_on_referenced_packages
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
-import 'package:on_audio_query/on_audio_query.dart';
 import 'package:palette_generator/palette_generator.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:validators/validators.dart';
 
 import 'package:songtube/internal/artwork_manager.dart';
-import 'package:songtube/internal/cache_utils.dart';
 import 'package:songtube/internal/enums/download_type.dart';
 import 'package:songtube/internal/global.dart';
 import 'package:songtube/internal/models/audio_tags.dart';
@@ -78,92 +74,6 @@ class MediaUtils {
     return null;
   }
 
-  static Future<List<SongItem>> fetchDeviceSongs() async {
-    // Scan media stores
-    await OnAudioQuery().scanMedia('/storage/emulated/0/Music');
-    await OnAudioQuery().scanMedia('/storage/emulated/0/Download');
-    // Get all songs from device storage
-    List<SongModel> userSongs = await OnAudioQuery().querySongs(
-      sortType: SongSortType.DISPLAY_NAME,
-      ignoreCase: true,
-    );
-    final songs = MediaUtils.convertToSongItem(userSongs);
-    CacheUtils.cacheSongs = songs;
-    return songs;
-  }
-
-  static MediaItem fromMap(Map<String, dynamic> map) {
-    return MediaItem(
-      id: map['id'],
-      title: map['title'],
-      album: map['album'],
-      artist: map['artist'],
-      genre: map['genre'],
-      duration: Duration(milliseconds: int.parse(map['duration'])),
-      artUri: Uri.parse(map['artUri']),
-      displayTitle: map['displayTitle'],
-      displaySubtitle: map['displaySubtitle'],
-      displayDescription: map['displayDescription'],
-      extras: {
-        'lastModified': map['lastModified'] == ''
-          ? null : map['lastModified']
-      }
-    );
-  }
-
-  static Map<String, dynamic> toMap(MediaItem item) {
-    return {
-      'id': item.id,
-      'title': item.title,
-      'album': item.album,
-      'artist': item.artist,
-      'genre': item.genre,
-      'duration': item.duration!.inMilliseconds.toString(),
-      'artUri': item.artUri.toString(),
-      'displayTitle': item.displayTitle,
-      'displaySubtitle': item.displaySubtitle,
-      'displayDescription': item.displayDescription,
-      'lastModified': item.extras?['lastModified'] ?? ''
-    };
-  } 
-
-  static List<MediaItem> fromMapList(List<dynamic> list) {
-    return List<MediaItem>.generate(list.length, (index) {
-      return fromMap(list[index]);
-    });
-  }
-
-  static List<Map<String, dynamic>> toMapList(List<MediaItem> list) {
-    return List<Map<String, dynamic>>.generate(list.length, (index) {
-      return toMap(list[index]);
-    });
-  }
-
-  // Convert any List<SongFile> to a List<MediaItem>
-  static List<SongItem> convertToSongItem(List<SongModel> songList) {
-    List<SongItem> list = [];
-    for (var element in songList) {
-      try {
-        Duration duration = Duration(milliseconds: element.duration!);
-        FileStat stats = FileStat.statSync(element.data);
-        list.add(
-          SongItem(
-            id: element.data,
-            modelId: element.displayName,
-            title: element.title,
-            album: element.album,
-            artist: element.artist,
-            duration: duration,
-            lastModified: stats.changed,
-            artworkPath: artworkFile(element.data),
-            thumbnailPath: thumbnailFile(element.data),
-          )
-        );
-      } catch (_) {}
-    }
-    return list;
-  }
-
   static Future<SongItem> downloadToSongItem(DownloadInfo info, String path) async {
     Duration duration = Duration(
       seconds: info.duration
@@ -187,30 +97,6 @@ class MediaUtils {
       videoId: info.url,
     );
     return song;
-  }
-
-  // Generate Colors Palette from any given song id (if it doesnt exist)
-  static Future<ColorsPalette?> generateColorsPalette(SongItem song) async {
-    final palette = sharedPreferences.getString(paletteId(song.id));
-    if (palette != null) {
-      return ColorsPalette.fromJson(palette);
-    } else {
-      try {
-        Stopwatch paletteStopwatch = Stopwatch()..start();
-        final result = await PaletteGenerator.fromImageProvider(FileImage(thumbnailFile(song.id)));
-        paletteStopwatch.stop();
-        if (kDebugMode) {
-          print('Palette: ${paletteId(song.id)} took ${paletteStopwatch.elapsed.inMilliseconds}ms');
-        }
-        final colors = ColorsPalette(dominant: result.dominantColor?.color, vibrant: result.vibrantColor?.color);
-        return colors;
-      } catch (_) {
-        if (kDebugMode) {
-          print('Palette: ${paletteId(song.id)} failed');
-        }
-        return null;
-      }
-    }
   }
 
   // Generate Colors Palette from any given video id (if it doesnt exist)
@@ -239,32 +125,6 @@ class MediaUtils {
         return null;
       }
     }
-  }
-
-  static List<SongItem> fetchCachedSongsAsSongItems() {
-    final songString = sharedPreferences.getString('deviceSongs');
-    if (songString != null) {
-      final List<dynamic> songsMap = jsonDecode(songString);
-      final songs = <SongItem>[];
-      for (var map in songsMap) {
-        final song = SongItem.fromMap(map);
-        if (File(song.id).existsSync()) {
-          songs.add(song);
-        }
-      }
-      return songs;
-    } else {
-      return [];
-    }
-  }
-
-  static Future<void> clearCachedSongs() async {
-    await sharedPreferences.remove('deviceSongs');
-  }
-
-  static List<MediaItem> fetchCachedSongsAsMediaItems() {
-    final items = fetchCachedSongsAsSongItems();
-    return List<MediaItem>.generate(items.length, (index) => items[index].mediaItem);
   }
 
   static String removeToxicSymbols(String string) {

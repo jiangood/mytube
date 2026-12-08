@@ -4,17 +4,12 @@ import 'dart:io';
 import 'package:audio_tagger/audio_tagger.dart';
 import 'package:flutter/foundation.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:provider/provider.dart';
-import 'package:songtube/internal/enums/download_type.dart';
 import 'package:songtube/providers/app_settings.dart';
 import 'package:songtube/internal/artwork_manager.dart';
 import 'package:songtube/internal/global.dart';
 import 'package:songtube/internal/models/download/download_info.dart';
 import 'package:songtube/internal/models/download/download_item.dart';
 import 'package:songtube/internal/models/song_item.dart';
-import 'package:songtube/main.dart';
-import 'package:songtube/providers/media_provider.dart';
-import 'package:songtube/providers/playlist_provider.dart';
 
 class DownloadProvider extends ChangeNotifier {
 
@@ -70,11 +65,10 @@ class DownloadProvider extends ChangeNotifier {
 
   // Handle Single Video Download
   Future<void> handleDownloadItem({required DownloadInfo info}) async {
-    if (info.downloadType == DownloadType.audio) {
-      await (androidSdk >= 33 ? Permission.audio.request() : Permission.storage.request());
-    }
-    if (info.downloadType == DownloadType.video) {
-      await (androidSdk >= 33 ? Permission.videos.request() : Permission.storage.request());
+    // Downloads are written through the MediaStore on Android 10 and above,
+    // so only older versions need a runtime storage permission.
+    if (androidSdk < 30) {
+      await Permission.storage.request();
     }
     queue.add(await DownloadItem.buildData(info: info)
       ..onDownloadCancelled = (id) {
@@ -85,11 +79,6 @@ class DownloadProvider extends ChangeNotifier {
           handleNewDownload(song: songItem);
         }
         final index = queue.indexWhere((element) => element.id == id);
-        // Create Music Playlist if enabled
-        if (queue[index].downloadInfo.createMusicPlaylistFromSegments) {
-          Provider.of<PlaylistProvider>(navigatorKey.currentState!.context, listen: false)
-            .createGlobalPlaylist(queue[index].downloadInfo.name, songs: items);
-        }
         queue.removeAt(index);
         notifyListeners();
         checkQueue();
@@ -147,8 +136,6 @@ class DownloadProvider extends ChangeNotifier {
     saveDownload(song);
     // Update MediaStore
     AudioTagger.updateMediaStore(song.id);
-    // Save song into MediaProvider
-    Provider.of<MediaProvider>(navigatorKey.currentState!.context, listen: false).insertSong(song);
   }
 
   // Fetch Downloaded Songs

@@ -2,17 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
 import 'package:songtube/internal/media_utils.dart';
 import 'package:songtube/internal/models/colors_palette.dart';
-import 'package:songtube/internal/models/song_item.dart';
 
 class PaletteLoader extends StatefulWidget {
   const PaletteLoader({
     required this.builder,
-    required this.song,
     required this.video,
     this.controller,
     Key? key}) : super(key: key);
   final Widget Function(BuildContext context, ColorsPalette palette) builder;
-  final SongItem? song;
   final YoutubeVideo? video;
   final PaletteLoaderController? controller;
   @override
@@ -22,17 +19,6 @@ class PaletteLoader extends StatefulWidget {
 class PaletteLoaderState extends State<PaletteLoader> {
 
   ColorsPalette palette = ColorsPalette(dominant: Colors.black, vibrant: Colors.white);
-
-  // Load palette colors from Songs
-  void loadSongPalette() async {
-    if (widget.song != null) {
-      final result = await MediaUtils.generateColorsPalette(widget.song!);
-      setState(() {
-        palette = result
-          ?? ColorsPalette(dominant: Colors.black, vibrant: Colors.white);
-      });
-    }
-  }
 
   // Load palette colors from Video
   void loadVideoPalette() async {
@@ -54,14 +40,11 @@ class PaletteLoaderState extends State<PaletteLoader> {
   @override
   void initState() {
     super.initState();
-    loadSongPalette();
+    loadVideoPalette();
   }
 
   @override
   void didUpdateWidget(covariant PaletteLoader oldWidget) {
-    if ((widget.song?.id != oldWidget.song?.id)) {
-      loadSongPalette();
-    }
     if (widget.video?.videoInfo.id != oldWidget.video?.videoInfo.id) {
       loadVideoPalette();
     }
@@ -81,11 +64,6 @@ class PaletteLoaderController {
 
   void _addState(PaletteLoaderState state){
     loaderState = state;
-  }
-
-  // Switch to Song Colors
-  void switchToSongColors() {
-    loaderState?.loadSongPalette();
   }
 
   // Switch to Video Colors

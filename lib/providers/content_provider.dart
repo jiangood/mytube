@@ -5,14 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:newpipeextractor_dart/extractors/channels.dart';
 import 'package:newpipeextractor_dart/extractors/search.dart';
 import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
-import 'package:provider/provider.dart';
 import 'package:songtube/internal/models/channel_subscription.dart';
 import 'package:songtube/providers/app_settings.dart';
 import 'package:songtube/internal/global.dart';
 import 'package:songtube/internal/models/channel_data.dart';
 import 'package:songtube/internal/models/content_wrapper.dart';
 import 'package:songtube/main.dart';
-import 'package:songtube/providers/ui_provider.dart';
 import 'package:songtube/services/content_service.dart';
 import 'package:songtube/ui/sheets/video_preview_sheet.dart';
 import 'package:songtube/ui/ui_utils.dart';
@@ -134,8 +132,6 @@ class ContentProvider extends ChangeNotifier {
     if (infoItem == null) {
       return;
     }
-    // Switch to VideoPlayer
-    Provider.of<UiProvider>(navigatorKey.currentState!.context, listen: false).currentPlayer = CurrentPlayer.video;
     // Check wheter this InfoItem is a Stream/Playlist and load accordingly
     // if a String was provided, most probably it is a URL, we can also load from that
     if (infoItem is StreamInfoItem || infoItem is PlaylistInfoItem) {
@@ -284,8 +280,6 @@ class ContentProvider extends ChangeNotifier {
   // ------------------------------------
   void loadLocalPlaylist(int index) {
     final playlist = streamPlaylists[index];
-    // Switch to video player
-    Provider.of<UiProvider>(navigatorKey.currentState!.context, listen: false).currentPlayer = CurrentPlayer.video;
     playingContent = ContentWrapper(infoItem: playlist.toPlaylistInfoItem())..playlistDetails = playlist;
     notifyListeners();
   }

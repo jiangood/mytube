@@ -19,7 +19,6 @@ class DownloadInfo {
     this.segmentTracks,
     this.videoStream,
     this.conversionTask,
-    this.createMusicPlaylistFromSegments = false,
   });
 
   final String url;
@@ -29,7 +28,6 @@ class DownloadInfo {
   final AudioOnlyStream audioStream;
   final VideoOnlyStream? videoStream;
   final List<StreamSegmentTrack>? segmentTracks;
-  final bool createMusicPlaylistFromSegments;
   final FFmpegTask? conversionTask;
   AudioTags tags;
   AudioFilters filters = AudioFilters();

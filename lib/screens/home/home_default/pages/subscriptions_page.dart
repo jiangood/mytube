@@ -100,7 +100,7 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
           // Videos
           ListView.builder(
             shrinkWrap: true,
-            padding: const EdgeInsets.only(top: 16).copyWith(bottom: audioHandler.mediaItem.value != null ? (kToolbarHeight*1.6)+24 : 24),
+            padding: const EdgeInsets.only(top: 16, bottom: 24),
             physics: const NeverScrollableScrollPhysics(),
             itemCount: contentProvider.channelsFeedList.length,
             itemBuilder: (context, index) {

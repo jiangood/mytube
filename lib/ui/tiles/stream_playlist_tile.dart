@@ -30,7 +30,6 @@ class PlaylistTileCollapsed extends StatelessWidget {
     UiProvider uiProvider = Provider.of(context);
     return CustomInkWell(
       onTap: isEditable ? () {
-        uiProvider.currentPlayer = CurrentPlayer.video;
         contentProvider.loadVideoPlayer(playlist);
         uiProvider.fwController.open();
       } : () {},
@@ -157,7 +156,6 @@ class PlaylistTileExpanded extends StatelessWidget {
     UiProvider uiProvider = Provider.of(context);
     return CustomInkWell(
       onTap: onTapOverride ?? () {
-        uiProvider.currentPlayer = CurrentPlayer.video;
         contentProvider.loadVideoPlayer(playlist);
         uiProvider.fwController.open();
       },

@@ -13,12 +13,10 @@ import 'package:songtube/main.dart';
 import 'package:songtube/providers/app_settings.dart';
 import 'package:songtube/internal/global.dart';
 import 'package:songtube/providers/content_provider.dart';
-import 'package:songtube/providers/media_provider.dart';
 import 'package:songtube/providers/ui_provider.dart';
 import 'package:songtube/screens/home/home_default/home_default.dart';
 import 'package:songtube/screens/home/home_downloads/home_downloads.dart';
 import 'package:songtube/screens/home/home_library/home_library.dart';
-import 'package:songtube/screens/home/home_music/home_music.dart';
 import 'package:songtube/ui/animations/animated_icon.dart';
 import 'package:songtube/ui/components/bottom_navigation_bar.dart';
 import 'package:songtube/ui/components/fancy_scaffold.dart';
@@ -44,7 +42,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   final List<Widget> screens = const [
     HomeDefault(),
-    HomeMusic(),
     HomeDownloads(),
     HomeLibrary()
   ];
@@ -98,7 +95,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       final playlist = await YoutubeId.getIdFromPlaylistUrl(url);
       if (video != null || playlist != null) {
         await contentProvider.loadVideoPlayer(url);
-        uiProvider.currentPlayer = CurrentPlayer.video;
         uiProvider.fwController.open();
       }
     }
@@ -109,24 +105,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     super.didChangeAppLifecycleState(state);
     switch (state) {
       case AppLifecycleState.resumed:
-        Provider.of<MediaProvider>(context, listen: false).fetchMedia();
         if (kDebugMode) {
           print('App resumed');
-          if (AppSettings.enableBackgroundPlayback) {
-            ContentProvider contentProvider = Provider.of(context, listen: false);
-            if (contentProvider.playingContent?.videoPlayerController.videoPlayerController != null) {
-              audioHandler.customAction('stopBackgroundPlayback').then((data) {
-                final controller = contentProvider.playingContent?.videoPlayerController.videoPlayerController;
-                final position = Duration(seconds: data['position']);
-                if (position == controller?.value.position) {
-                  controller?.play();
-                } else {
-                  controller?.seekTo(position).then((_) {
-                    controller.play();
-                  });
-                }}
-              );
-            }
+        }
+        if (AppSettings.enableBackgroundPlayback) {
+          ContentProvider contentProvider = Provider.of(context, listen: false);
+          if (contentProvider.playingContent?.videoPlayerController.videoPlayerController != null) {
+            audioHandler.customAction('stopBackgroundPlayback').then((data) {
+              final controller = contentProvider.playingContent?.videoPlayerController.videoPlayerController;
+              final position = Duration(seconds: data['position']);
+              if (position == controller?.value.position) {
+                controller?.play();
+              } else {
+                controller?.seekTo(position).then((_) {
+                  controller.play();
+                });
+              }}
+            );
           }
         }
         ContentProvider contentProvider = Provider.of(context, listen: false);
@@ -200,18 +195,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 return Future.value(false);
               }
             }
-            if (uiProvider.bottomNavigationBarIndex == 1) {
-              if (uiProvider.musicSearchNode.hasFocus) {
-                uiProvider.musicSearchNode.unfocus();
-                contentProvider.setState();
-                return Future.value(false);
-              }
-              if (uiProvider.musicSearchController.text.isNotEmpty) {
-                uiProvider.musicSearchController.clear();
-                uiProvider.setState();
-                return Future.value(false);
-              }
-            }
             return Future.value(true);
           }
         }
@@ -246,11 +229,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               icon: Icon(EvaIcons.homeOutline, color: Theme.of(context).iconTheme.color!.withOpacity(0.4)),
               selectedIcon: const AppAnimatedIcon(EvaIcons.homeOutline),
               label: Languages.of(context)!.labelHome,
-            ),
-            NavigationDestination(
-              icon: Icon(EvaIcons.musicOutline, color: Theme.of(context).iconTheme.color!.withOpacity(0.4)),
-              selectedIcon: const AppAnimatedIcon(EvaIcons.musicOutline),
-              label: Languages.of(context)!.labelMusic,
             ),
             NavigationDestination(
               icon: Icon(EvaIcons.downloadOutline, color: Theme.of(context).iconTheme.color!.withOpacity(0.4)),

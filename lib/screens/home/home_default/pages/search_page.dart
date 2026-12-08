@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/internal/global.dart';
 import 'package:songtube/providers/content_provider.dart';
 import 'package:songtube/ui/components/infinite_scrolling_adapter.dart';
 import 'package:songtube/ui/info_item_renderer.dart';
@@ -52,7 +51,7 @@ class SearchPage extends StatelessWidget {
               );
             }, childCount: list.length)
           ),
-          SliverToBoxAdapter(child: SizedBox(height: audioHandler.mediaItem.value != null ? (kToolbarHeight*1.6)+24 : 24))
+          SliverToBoxAdapter(child: SizedBox(height: 24))
         ]
       ),
     );

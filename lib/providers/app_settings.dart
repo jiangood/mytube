@@ -12,13 +12,6 @@ const defaultFfmpegTaskKey = 'defaultFfmpegTask';
 const musicDirectoryKey = 'music_directory';
 const videoDirectoryKey = 'video_directory';
 
-// Music Player Keys
-const enableMusicPlayerBlurKey = 'enablePlayerBlurKey';
-const musicPlayerBackdropOpacityKey = 'musicPlayerBlurOpacity';
-const musicPlayerBlurStrenghtKey = 'musicPlayerBlurStrenght';
-const musicPlayerArtworkZoomKey = 'musicPlayerArtworkZoom';
-const musicPlayerLandingPage = 'musicPlayerLandingPage';
-
 // Home Screen Settings
 const defaultLandingPageKey = 'defaultLandingPage';
 
@@ -42,15 +35,6 @@ const enableMaterialYouColorsKey = 'enableMaterialYouColors';
 
 // Lock Navigation Bar from hiding
 const lockNavigationBarKey = 'lockNavigationBar';
-
-// Enable Music Player Background Parallax
-const musicPlayerBackgroundParallaxKey = 'musicPlayerBackgroundParallaxKey';
-
-// Music Player Artwork Shadow Level
-const musicPlayerArtworkShadowLevelKey = 'musicPlayerArtworkShadowLevelKey';
-
-// Music Player Artwork Shadow Radius
-const musicPlayerArtworkShadowRadiusKey = 'musicPlayerArtworkShadowRadiusKey';
 
 // Use System font family
 const useSystemFontFamilyKey = 'useSystemFontFamilyKey';
@@ -92,15 +76,9 @@ class AppSettings extends ChangeNotifier {
   }
 
   // Home Screen Settings
-  static int get defaultLandingPage => sharedPreferences.getInt(defaultLandingPageKey) ?? 0;
+  static int get defaultLandingPage => (sharedPreferences.getInt(defaultLandingPageKey) ?? 0).clamp(0, 2).toInt();
   static set defaultLandingPage(int value) {
-    sharedPreferences.setInt(defaultLandingPageKey, value);
-  }
-
-  // Landing Music Page
-  static int get defaultLandingMusicPage => sharedPreferences.getInt(musicPlayerLandingPage) ?? 0;
-  static set defaultLandingMusicPage(int value) {
-    sharedPreferences.setInt(musicPlayerLandingPage, value);
+    sharedPreferences.setInt(defaultLandingPageKey, value.clamp(0, 2).toInt());
   }
 
   // Downloads Settings
@@ -159,36 +137,6 @@ class AppSettings extends ChangeNotifier {
     sharedPreferences.setString(videoDirectoryKey, path);
   }
 
-  // MusicPlayer Settings
-  bool get enableMusicPlayerBlur {
-    return sharedPreferences.getBool(enableMusicPlayerBlurKey) ?? false;
-  }
-  set enableMusicPlayerBlur(bool value) {
-    sharedPreferences.setBool(enableMusicPlayerBlurKey, value);
-    notifyListeners();
-  }
-  double get musicPlayerBackdropOpacity {
-    return sharedPreferences.getDouble(musicPlayerBackdropOpacityKey) ?? 0.2;
-  }
-  set musicPlayerBackdropOpacity(double value) {
-    sharedPreferences.setDouble(musicPlayerBackdropOpacityKey, value);
-    notifyListeners();
-  }
-  double get musicPlayerBlurStrenght {
-    return sharedPreferences.getDouble(musicPlayerBlurStrenghtKey) ?? 50;
-  }
-  set musicPlayerBlurStrenght(double value) {
-    sharedPreferences.setDouble(musicPlayerBlurStrenghtKey, value);
-    notifyListeners();
-  }
-  double get musicPlayerArtworkZoom {
-    return sharedPreferences.getDouble(musicPlayerArtworkZoomKey) ?? 1;
-  }
-  set musicPlayerArtworkZoom(double value) {
-    sharedPreferences.setDouble(musicPlayerArtworkZoomKey, value);
-    notifyListeners();
-  }
-
   // Background Playback (Alpha)
   static bool get enableBackgroundPlayback => sharedPreferences.getBool(enableBackgroundPlaybackKey) ?? false;
   static set enableBackgroundPlayback(bool value) {
@@ -218,24 +166,6 @@ class AppSettings extends ChangeNotifier {
   static bool get lockNavigationBar => sharedPreferences.getBool('lockNavigationBar') ?? false;
   static set lockNavigationBar(bool value) {
     sharedPreferences.setBool(lockNavigationBarKey, value);
-  }
-
-  // Music Player Background Image Parallax
-  static bool get enableMusicPlayerBackgroundParallax => sharedPreferences.getBool(musicPlayerBackgroundParallaxKey) ?? true;
-  static set enableMusicPlayerBackgroundParallax(bool value) {
-    sharedPreferences.setBool(musicPlayerBackgroundParallaxKey, value);
-  }
-
-  // Music Player Artwork Shadow Level
-  static double get musicPlayerArtworkShadowLevel => sharedPreferences.getDouble(musicPlayerArtworkShadowLevelKey) ?? 0.2;
-  static set musicPlayerArtworkShadowLevel(double value) {
-    sharedPreferences.setDouble(musicPlayerArtworkShadowLevelKey, value);
-  }
-
-  // Music Player Artwork Shadow Level
-  static int get musicPlayerArtworkShadowRadius => sharedPreferences.getInt(musicPlayerArtworkShadowRadiusKey) ?? 12;
-  static set musicPlayerArtworkShadowRadius(int value) {
-    sharedPreferences.setInt(musicPlayerArtworkShadowRadiusKey, value);
   }
 
   // Use system default font family

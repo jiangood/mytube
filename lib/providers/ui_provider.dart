@@ -4,15 +4,13 @@ import 'package:songtube/providers/app_settings.dart';
 import 'package:songtube/ui/components/fancy_scaffold.dart';
 import 'package:songtube/ui/components/palette_loader.dart';
 
-enum CurrentPlayer { music, video }
-
 class UiProvider extends ChangeNotifier {
 
   // Bottom Navigation Bar Current Index
-  int _bottomNavigationBarIndex = AppSettings.defaultLandingPage;
+  int _bottomNavigationBarIndex = AppSettings.defaultLandingPage.clamp(0, 2).toInt();
   int get bottomNavigationBarIndex => _bottomNavigationBarIndex;
   set bottomNavigationBarIndex(int value) {
-    _bottomNavigationBarIndex = value;
+    _bottomNavigationBarIndex = value.clamp(0, 2).toInt();
     notifyListeners();
   }
 
@@ -50,27 +48,7 @@ class UiProvider extends ChangeNotifier {
   // Palette Loader Controller
   PaletteLoaderController paletteLoaderController = PaletteLoaderController();
 
-  // Determines the current player so we allow the user to switch
-  // between the MusicPlayer of the VideoPlayer
-  CurrentPlayer _currentPlayer = CurrentPlayer.video;
-  CurrentPlayer get currentPlayer => _currentPlayer;
-  set currentPlayer(CurrentPlayer player) {
-    _currentPlayer = player;
-    notifyListeners();
-  }
-
-  // Switch Between Players
-  void switchPlayers() {
-    if (_currentPlayer == CurrentPlayer.video) {
-      currentPlayer = CurrentPlayer.music;
-      paletteLoaderController.switchToSongColors();
-    } else {
-      currentPlayer = CurrentPlayer.video;
-      paletteLoaderController.switchToVideoColors();
-    }
-  }
-
-  // Floating Music/Video Widget Controller
+  // Floating Video Widget Controller
   FloatingWidgetController fwController =
     FloatingWidgetController();
 
@@ -80,8 +58,6 @@ class UiProvider extends ChangeNotifier {
   // Search Controllers
   TextEditingController homeSearchController = TextEditingController();
   FocusNode homeSearchNode = FocusNode();
-  TextEditingController musicSearchController = TextEditingController();
-  FocusNode musicSearchNode = FocusNode();
 
   // Update State
   void setState() {

@@ -5,12 +5,10 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:line_icons/line_icons.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/internal/media_utils.dart';
 import 'package:songtube/languages/languages.dart';
 import 'package:songtube/providers/app_settings.dart';
 import 'package:songtube/providers/media_provider.dart';
 import 'package:songtube/providers/ui_provider.dart';
-import 'package:songtube/ui/sheets/snack_bar.dart';
 import 'package:songtube/ui/text_styles.dart';
 import 'package:songtube/ui/tiles/setting_tile.dart';
 
@@ -135,22 +133,6 @@ class _GeneralSettingsState extends State<GeneralSettings> {
           onChange: (value) {
             AppSettings.lockNavigationBar = value;
             setState(() {});
-          }
-        ),
-        // Re-Scan music library in case there is something wrong
-        const SizedBox(height: 12),
-        SettingTile(
-          title: 'Re-Scan Music Library',
-          subtitle: 'Deletes all cached songs and performs a re-scan of your device music library',
-          leadingIcon: Iconsax.scan,
-          onTap: () {
-            MediaUtils.clearCachedSongs();
-            mediaProvider.songs = [];
-            mediaProvider.fetchMedia();
-            showSnackbar(
-              customSnackBar: const CustomSnackBar(
-                icon: Iconsax.scan,
-                title: 'Re-Scanning music library...'));
           }
         ),
         // In-App Updates

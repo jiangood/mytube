@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:provider/provider.dart';
 import 'package:songtube/languages/languages.dart';
-import 'package:songtube/providers/media_provider.dart';
 import 'package:songtube/ui/animations/show_up.dart';
 
 class FinishIntroPage extends StatefulWidget {
@@ -20,24 +18,8 @@ class _FinishIntroPageState extends State<FinishIntroPage> {
   // Switching to next page, using this boolean to animated this page exit
   bool switchingToNextPage = false;
 
-  // After 10s, allow the user to go to the homescreen even if his
-  // list of songs has not completely loaded yet
-  bool forceSkipMediaFetch = false;
-
-  @override
-  void initState() {
-    Future.delayed(const Duration(seconds: 10), () {
-      setState(() {
-        forceSkipMediaFetch = true;
-      });
-    });
-    super.initState();
-  }
-
   @override
   Widget build(BuildContext context) {
-    MediaProvider mediaProvider = Provider.of(context);
-    bool isLoading = mediaProvider.fetchMediaRunning && !forceSkipMediaFetch;
     return AnimatedOpacity(
       duration: const Duration(milliseconds: 200),
       opacity: switchingToNextPage ? 0 : 1,
@@ -103,29 +85,14 @@ class _FinishIntroPageState extends State<FinishIntroPage> {
                     top: 16, bottom: 16, left: 32, right: 32
                   ),
                   decoration: BoxDecoration(
-                    color: !isLoading ? Theme.of(context).primaryColor : Colors.black,
+                    color: Theme.of(context).primaryColor,
                     borderRadius: BorderRadius.circular(100),
                   ),
-                  child: !isLoading
-                    ? Text(Languages.of(context)!.labelLetsGo, style: GoogleFonts.poppins(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white
-                      ))
-                    : Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          SizedBox(
-                            width: 20, height: 20,
-                            child: CircularProgressIndicator(valueColor: AlwaysStoppedAnimation(Theme.of(context).primaryColor))),
-                          const SizedBox(width: 16),
-                          Text(Languages.of(context)!.labelPleaseWait, style: GoogleFonts.poppins(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white
-                          ))
-                        ]
-                      ),
+                  child: Text(Languages.of(context)!.labelLetsGo, style: GoogleFonts.poppins(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white
+                  )),
                 ),
               ),
             )

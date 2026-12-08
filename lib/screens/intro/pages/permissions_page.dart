@@ -26,41 +26,40 @@ class _PermissionIntroPageState extends State<PermissionIntroPage> {
   // App already has granted storage permission
   bool alreadyGranted = false;
 
+  // Storage permission is only required on Android 10 and below. Newer
+  // versions write downloads through the MediaStore, so no runtime permission
+  // is needed up front.
+  bool get storagePermissionRequired => androidSdk <= 29;
+
   @override
   void initState() {
-    (androidSdk >= 33 ? Permission.audio.status : Permission.storage.status).then((status) {
-      if (status != PermissionStatus.granted) {
-        if (mounted) {
-          setState(() {
-            hasPermission = false;
-          });
-        }
-      } else {
-        if (mounted) {
-          setState(() {
-            hasPermission = true;
-            alreadyGranted = true;
-          });
-        }
+    if (!storagePermissionRequired) {
+      hasPermission = true;
+      alreadyGranted = true;
+      super.initState();
+      return;
+    }
+    Permission.storage.status.then((status) {
+      if (mounted) {
+        setState(() {
+          hasPermission = status == PermissionStatus.granted;
+          alreadyGranted = hasPermission;
+        });
       }
     });
     super.initState();
   }
 
   void requestPermissions() async {
-    final status = await (androidSdk >= 33 ? Permission.audio.request() : Permission.storage.request());
-    if (status == PermissionStatus.granted) {
+    if (storagePermissionRequired) {
+      final status = await Permission.storage.request();
       if (mounted) {
         setState(() {
-          hasPermission = true;
+          hasPermission = status == PermissionStatus.granted;
         });
       }
     } else {
-      if (mounted) {
-        setState(() {
-          hasPermission = false;
-        });
-      }
+      hasPermission = true;
     }
     setState(() {
       switchingToNextPage = true;

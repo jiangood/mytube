@@ -4,8 +4,6 @@ import 'dart:ui';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
-import 'package:flutter_bounce/flutter_bounce.dart';
-import 'package:ionicons/ionicons.dart';
 import 'package:provider/provider.dart';
 import 'package:songtube/internal/global.dart';
 import 'package:songtube/providers/app_settings.dart';
@@ -62,7 +60,6 @@ class FancyScaffold extends StatefulWidget {
   final Color? backgroundColor;
 
   // Floating Widget values
-  final Widget? musicFloatingWidget;
   final Widget? videoFloatingWidget;
   final FloatingWidgetController? floatingWidgetController;
   final FloatingWidgetConfig floatingWidgetConfig;
@@ -70,7 +67,6 @@ class FancyScaffold extends StatefulWidget {
   const FancyScaffold({
     required this.body,
     this.bottomNavigationBar,
-    this.musicFloatingWidget,
     this.videoFloatingWidget,
     this.resizeToAvoidBottomInset,
     this.backgroundColor,
@@ -203,7 +199,7 @@ class FancyScaffoldState extends State<FancyScaffold> with TickerProviderStateMi
                 ),
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 300),
-                  child: widget.musicFloatingWidget != null || widget.videoFloatingWidget != null
+                  child: widget.videoFloatingWidget != null
                     ? Stack(
                         alignment: Alignment.bottomCenter,
                         children: [
@@ -258,22 +254,6 @@ class FancyScaffoldState extends State<FancyScaffold> with TickerProviderStateMi
     );
   }
 
-  Widget _musicSlidingPanel() {
-    return AnimatedBuilder(
-      animation: floatingWidgetAnimationController,
-      builder: (context, child) {
-        return SizedBox(
-          height: ((widget.floatingWidgetConfig.maxHeight ?? MediaQuery.of(context).size.height) *
-            floatingWidgetAnimationController.value) +
-            (widget.floatingWidgetConfig.minHeight *
-            (1 - floatingWidgetAnimationController.value)),
-          child: child
-        );
-      },
-      child: widget.musicFloatingWidget!
-    );
-  }
-
   Widget _videoSlidingPanel() {
     return AnimatedBuilder(
       animation: floatingWidgetAnimationController,
@@ -308,29 +288,12 @@ class FancyScaffoldState extends State<FancyScaffold> with TickerProviderStateMi
                       return Dismissible(
                         key: dismissKey,
                         onDismissed: (direction) async {
-                          if (uiProvider.currentPlayer == CurrentPlayer.video) {
-                            // Dismiss Video Player
-                            uiProvider.switchPlayers();
-                            contentProvider.endVideoPlayer();
-                            setState(() {
-                              dismissKey = ValueKey(const Uuid().v4());
-                            });
-                            // Restore default is the other player is not active
-                            if (widget.musicFloatingWidget == null) {
-                              uiProvider.paletteLoaderController.switchToDefaultColors();
-                            }
-                          } else {
-                            // Dismiss Music Player
-                            uiProvider.switchPlayers();
-                            await audioHandler.stop();
-                            setState(() {
-                              dismissKey = ValueKey(const Uuid().v4());
-                            });
-                            // Restore default is the other player is not active
-                            if (widget.videoFloatingWidget == null) {
-                              uiProvider.paletteLoaderController.switchToDefaultColors();
-                            }
-                          }
+                          // Dismiss Video Player
+                          contentProvider.endVideoPlayer();
+                          uiProvider.paletteLoaderController.switchToDefaultColors();
+                          setState(() {
+                            dismissKey = ValueKey(const Uuid().v4());
+                          });
                         },
                         direction: widget.floatingWidgetController!.isPanelClosed || widget.floatingWidgetController!.isPanelAnimating ? DismissDirection.horizontal : DismissDirection.none,
                         child: Container(
@@ -345,52 +308,14 @@ class FancyScaffoldState extends State<FancyScaffold> with TickerProviderStateMi
                       children: [
                         ShowUpTransition(
                           delay: const Duration(milliseconds: 250),
-                          forward: uiProvider.currentPlayer == CurrentPlayer.video && widget.videoFloatingWidget != null,
+                          forward: widget.videoFloatingWidget != null,
                           child: widget.videoFloatingWidget != null ? _videoSlidingPanel() : const SizedBox(),
-                        ),
-                        ShowUpTransition(
-                          delay: const Duration(milliseconds: 250),
-                          forward: uiProvider.currentPlayer == CurrentPlayer.music && widget.musicFloatingWidget != null,
-                          child: widget.musicFloatingWidget != null ? _musicSlidingPanel() : const SizedBox(),
                         ),
                       ],
                     ),
                   ),
                 ),
               ),
-            ),
-            if (widget.videoFloatingWidget != null && widget.musicFloatingWidget != null)
-            AnimatedBuilder(
-              animation: floatingWidgetAnimationController,
-              builder: (context, snapshot) {
-                return Opacity(
-                  opacity: 1*(1-(floatingWidgetAnimationController.value*4).clamp(0, 1)),
-                  child: Material(
-                    color: Colors.transparent,
-                    child: Bounce(
-                      onPressed: () => uiProvider.switchPlayers(),
-                      duration: const Duration(milliseconds: 150),
-                      child: Container(
-                        height: 48*(1-(floatingWidgetAnimationController.value*4).clamp(0, 1)),
-                        width: 48*(1-(floatingWidgetAnimationController.value*4).clamp(0, 1)),
-                        margin: EdgeInsets.only(right: 12*(1-(floatingWidgetAnimationController.value*4).clamp(0, 1))),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).scaffoldBackgroundColor,
-                          borderRadius: BorderRadius.circular(100)
-                        ),
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 300),
-                          child: uiProvider.currentPlayer == CurrentPlayer.video
-                            ? Icon(Ionicons.musical_note,
-                                size: Tween<double>(begin: 18, end: 0).animate(floatingWidgetAnimationController).value)
-                            : Icon(Ionicons.logo_youtube,
-                                size: Tween<double>(begin: 18, end: 0).animate(floatingWidgetAnimationController).value)
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              }
             )
           ],
         ),
@@ -425,7 +350,7 @@ class FancyScaffoldState extends State<FancyScaffold> with TickerProviderStateMi
   // this is because the listener is designed only for use with linking the scrolling of
   // panels and using it for panels that don't want to linked scrolling yields odd results
   Widget _gestureHandler({required Widget child}){
-    if (widget.musicFloatingWidget != null || widget.videoFloatingWidget != null){
+    if (widget.videoFloatingWidget != null){
       return GestureDetector(
         onVerticalDragUpdate: (DragUpdateDetails dets) => _onGestureSlide(dets.delta.dy),
         onVerticalDragEnd: (DragEndDetails dets) => _onGestureEnd(dets.velocity),

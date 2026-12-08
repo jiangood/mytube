@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:provider/provider.dart';
 import 'package:songtube/internal/global.dart';
 import 'package:songtube/providers/app_settings.dart';
-import 'package:songtube/providers/media_provider.dart';
 import 'package:songtube/screens/intro/pages/finish_page.dart';
 import 'package:songtube/screens/intro/pages/intro_page.dart';
 import 'package:songtube/screens/intro/pages/permissions_page.dart';
@@ -50,7 +48,6 @@ class _IntroScreenState extends State<IntroScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final mediaProvider = Provider.of<MediaProvider>(context);
     SystemChrome.setSystemUIOverlayStyle(
       SystemUiOverlayStyle(
         systemNavigationBarColor: Theme.of(context).cardColor,
@@ -70,10 +67,7 @@ class _IntroScreenState extends State<IntroScreen> {
       IntroPage(onNextPage: switchNext),
       // Permissions
       PermissionIntroPage(
-        onStorageGranted: (alreadyGranted) {
-          if (!alreadyGranted) {
-            mediaProvider.fetchMedia();
-          }
+        onStorageGranted: (_) {
           switchNext();
         },
       ),

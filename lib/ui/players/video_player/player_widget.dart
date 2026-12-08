@@ -11,10 +11,12 @@ import 'package:screen_brightness/screen_brightness.dart';
 import 'package:songtube/internal/global.dart';
 import 'package:songtube/internal/models/content_wrapper.dart';
 import 'package:songtube/internal/models/playback_quality.dart';
+import 'package:songtube/internal/playback_progress.dart';
 import 'package:songtube/languages/languages.dart';
 import 'package:songtube/main.dart';
 import 'package:songtube/providers/app_settings.dart';
 import 'package:songtube/providers/content_provider.dart';
+import 'package:songtube/providers/sleep_timer_provider.dart';
 import 'package:songtube/providers/ui_provider.dart';
 import 'package:songtube/ui/animations/animated_text.dart';
 import 'package:songtube/ui/components/shimmer_container.dart';
@@ -84,12 +86,36 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
       });
     } else {
       if (youtubeVideo != video) {
+        // Persist where the previous video was left before swapping it out
+        _saveProgress();
         _youtubeVideo = video;
         finishedPlaying = false;
         currentQuality = null;
         loadVideo();
       }
     }
+  }
+
+  // Key used to store/restore the playback position of the current video
+  String? _videoKey;
+
+  // Throttle for writing the playback position to disk
+  DateTime _lastProgressSave = DateTime.fromMillisecondsSinceEpoch(0);
+
+  String? _currentVideoKey() => widget.content.videoDetails?.videoInfo.url;
+
+  void _saveProgress() {
+    final key = _videoKey;
+    final player = controller;
+    if (key == null || player == null || !player.value.isInitialized) {
+      return;
+    }
+    final position = player.value.position;
+    final duration = player.value.duration;
+    if (position.inMilliseconds <= 0) {
+      return;
+    }
+    PlaybackProgress.save(key, position, duration: duration);
   }
 
   Duration? get currentPosition => controller?.value.position;
@@ -99,6 +125,18 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
       finishedPlaying = false;
     });
     controller?.seekTo(position);
+  }
+
+  // Called when the sleep timer reaches zero: stop all playback (including
+  // background audio) without touching the saved playback position.
+  void _onSleepTimerExpire() {
+    controller?.pause();
+    if (mounted) {
+      setState(() => isPlaying = false);
+    }
+    if (AppSettings.enableBackgroundPlayback) {
+      audioHandler.customAction('stopBackgroundPlayback');
+    }
   }
 
   // ignore: close_sinks
@@ -262,6 +300,14 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
     super.initState();
   }
 
+  SleepTimerProvider? _sleepTimer;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sleepTimer = Provider.of<SleepTimerProvider>(context, listen: false);
+  }
+
   // Every quality the player can start on, sorted from highest to lowest
   // resolution. Video only streams take priority since they reach 720p and
   // above and are paired with the best audio available, muxed streams only
@@ -303,6 +349,12 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
     if (controller != null) {
       controller!.removeListener(() { });
     }
+    // Remember which video we are playing and where to resume from
+    _videoKey = _currentVideoKey();
+    Duration? resumePosition = position;
+    if (resumePosition == null && _videoKey != null) {
+      resumePosition = PlaybackProgress.position(_videoKey!);
+    }
     // Choose video quality
     currentQuality ??= _defaultQuality();
     if (currentQuality!.resolution == 'Audio Only') {
@@ -316,8 +368,8 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
       audioDataSource: currentQuality!.audioUrl
     );
     controller?.initialize().then((_) async {
-      if (position != null) {
-        await controller?.seekTo(position);
+      if (resumePosition != null) {
+        await controller?.seekTo(resumePosition);
       }
       await controller?.play();
       lockPlayer = false;
@@ -338,6 +390,14 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
       }
       if (!(controller?.value.isBuffering ?? false) && buffering == true) {
         setState(() => buffering = false);
+      }
+      // Persist playback position every few seconds so we can resume later
+      if (controller?.value.isPlaying ?? false) {
+        final now = DateTime.now();
+        if (now.difference(_lastProgressSave) >= const Duration(seconds: 5)) {
+          _lastProgressSave = now;
+          _saveProgress();
+        }
       }
       // AutoPlay Logic
       if (!lockPlayer) {
@@ -395,6 +455,8 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
 
   @override
   void dispose() {
+    _sleepTimer?.cancel();
+    _saveProgress();
     controller?.dispose();
     WakelockPlus.disable();
     super.dispose();
@@ -446,41 +508,62 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
   }
 
   Widget _audioOnlyOverlay() {
-    return Column(
+    return Stack(
       children: [
-        // Play/Pause Button
-        Expanded(
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 300),
-            child: !buffering ? VideoPlayerPlayPauseButton(
-              isPlaying: isPlaying,
-              onPlayPause: () async {
-                if (controller?.value.isPlaying ?? false) {
-                  await controller?.pause();
-                  isPlaying = false;
-                } else {
-                  await controller?.play();
-                  isPlaying = true;
-                  showControlsHandler();
-                }
-                setState(() {});
-              },
-            ) : const SizedBox(),
+        Column(
+          children: [
+            // Play/Pause Button
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 300),
+                child: !buffering ? VideoPlayerPlayPauseButton(
+                  isPlaying: isPlaying,
+                  onPlayPause: () async {
+                    if (controller?.value.isPlaying ?? false) {
+                      await controller?.pause();
+                      isPlaying = false;
+                    } else {
+                      await controller?.play();
+                      isPlaying = true;
+                      showControlsHandler();
+                    }
+                    setState(() {});
+                  },
+                ) : const SizedBox(),
+              ),
+            ),
+            // Progress Indicator
+            Container(
+              height: kToolbarHeight+16,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Colors.transparent, Colors.black.withOpacity(0.2), Colors.black.withOpacity(0.4), Colors.black.withOpacity(0.6), Colors.black.withOpacity(0.8)],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  tileMode: TileMode.clamp
+                ),
+              ),
+              child: _progressBar(),
+            )
+          ],
+        ),
+        // Player AppBar, so the sleep timer is reachable in audio-only mode too
+        Align(
+          alignment: Alignment.topLeft,
+          child: VideoPlayerAppBar(
+            interfaceLocked: interfaceLocked,
+            videoTitle: widget.content.videoDetails?.videoInfo.name ?? '',
+            onSleepTimerExpire: _onSleepTimerExpire,
+            onMinimize: () {
+              Provider.of<UiProvider>(context, listen: false).fwController.close();
+            },
+            onLockInterface: () {
+              setState(() {
+                interfaceLocked = !interfaceLocked;
+              });
+            },
           ),
         ),
-        // Progress Indicator
-        Container(
-          height: kToolbarHeight+16,
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Colors.transparent, Colors.black.withOpacity(0.2), Colors.black.withOpacity(0.4), Colors.black.withOpacity(0.6), Colors.black.withOpacity(0.8)],
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              tileMode: TileMode.clamp
-            ),
-          ),
-          child: _progressBar(),
-        )
       ],
     );
   }
@@ -681,6 +764,7 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
                   child: VideoPlayerAppBar(
                     interfaceLocked: interfaceLocked,
                     videoTitle: widget.content.videoDetails?.videoInfo.name ?? '',
+                    onSleepTimerExpire: _onSleepTimerExpire,
                     onMinimize: () {
                       Provider.of<UiProvider>(context, listen: false).fwController.close();
                     },

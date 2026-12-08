@@ -37,7 +37,6 @@ class StreamTileCollapsed extends StatelessWidget {
       onTap: isEditable
           ? onTap ??
               () {
-                uiProvider.currentPlayer = CurrentPlayer.video;
                 contentProvider.loadVideoPlayer(stream);
                 uiProvider.fwController.open();
               }
@@ -154,7 +153,6 @@ class StreamTileExpanded extends StatelessWidget {
     UiProvider uiProvider = Provider.of(context);
     return CustomInkWell(
       onTap: () {
-        uiProvider.currentPlayer = CurrentPlayer.video;
         contentProvider.loadVideoPlayer(stream);
         uiProvider.fwController.open();
       },

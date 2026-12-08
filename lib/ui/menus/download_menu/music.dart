@@ -71,7 +71,6 @@ class _AudioDownloadMenuState extends State<AudioDownloadMenu> with TickerProvid
   // audio will be split the choosen segments
   bool segmentedDownload = false;
   bool showSegmentedDownload = false;
-  bool createMusicPlaylistWithSegments = false;
 
   // Flag indicating if the auto tagger is running or not, to make
   // sure we don't run it again and then cause chaos and destruction
@@ -102,7 +101,6 @@ class _AudioDownloadMenuState extends State<AudioDownloadMenu> with TickerProvid
       audioStream: selectedAudio,
       segmentTracks: segmentedDownload ? segmentTracks : null,
       tags: mainTags,
-      createMusicPlaylistFromSegments: createMusicPlaylistWithSegments,
       conversionTask: enableConversion ? AppSettings.defaultFfmpegTask : null
     )..filters = filters;
     final downloadProvider = Provider.of<DownloadProvider>(context, listen: false);
@@ -836,46 +834,6 @@ class _AudioDownloadMenuState extends State<AudioDownloadMenu> with TickerProvid
               padding: const EdgeInsets.all(12).copyWith(left: 6, right: 6, top: 6),
               child: Column(
                 children: [
-                  // Create music playlist with downloaded segments
-                  InkWell(
-                    child: Ink(
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.start,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          AppAnimatedIcon(
-                            createMusicPlaylistWithSegments
-                              ? Icons.check_box
-                              : Icons.check_box_outline_blank,
-                            color: createMusicPlaylistWithSegments
-                              ? null
-                              : Theme.of(context).iconTheme.color?.withOpacity(0.6),
-                            size: 20,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.start,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(Languages.of(context)!.labelCreateMusicPlaylist, style: subtitleTextStyle(context).copyWith(fontSize: 14)),
-                                const SizedBox(height: 2),
-                                Text(
-                                  Languages.of(context)!.labelCreateMusicPlaylistDescription ,
-                                  style: smallTextStyle(context, opacity: 0.6))
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    onTap: () async {
-                      setState(() {
-                        createMusicPlaylistWithSegments = !createMusicPlaylistWithSegments;
-                      });
-                    }
-                  ),
-                  const SizedBox(height: 16),
                   // Apply Tags Automatically
                   InkWell(
                     child: Ink(
