@@ -11,6 +11,8 @@ import 'package:receive_intent/receive_intent.dart' as intent;
 import 'package:songtube/languages/languages.dart';
 import 'package:songtube/main.dart';
 import 'package:songtube/internal/global.dart';
+import 'package:songtube/internal/media_utils.dart';
+import 'package:songtube/providers/app_settings.dart';
 import 'package:songtube/providers/content_provider.dart';
 import 'package:songtube/providers/ui_provider.dart';
 import 'package:songtube/screens/home/home_default/home_default.dart';
@@ -107,6 +109,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         if (kDebugMode) {
           print('App resumed');
         }
+        if (AppSettings.enableBackgroundPlayback && audioHandler.playbackState.value.playing) {
+          final contentProvider = Provider.of<ContentProvider>(context, listen: false);
+          final controller = contentProvider.playingContent?.videoPlayerController.videoPlayerController;
+          if (controller != null) {
+            audioHandler.customAction('stopBackgroundPlayback').then((data) {
+              final position = Duration(
+                seconds: data is Map ? (data['position'] as num?)?.toInt() ?? 0 : 0);
+              if (position == controller.value.position) {
+                controller.play();
+              } else {
+                controller.seekTo(position).then((_) => controller.play());
+              }
+            });
+          }
+        }
         ContentProvider contentProvider = Provider.of(context, listen: false);
         contentProvider.setState();
         break;
@@ -118,6 +135,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       case AppLifecycleState.paused:
         if (kDebugMode) {
           print('App paused');
+        }
+        if (AppSettings.enableBackgroundPlayback) {
+          final contentProvider = Provider.of<ContentProvider>(context, listen: false);
+          final playingContent = contentProvider.playingContent;
+          final controller = playingContent?.videoPlayerController.videoPlayerController;
+          final videoDetails = playingContent?.videoDetails;
+          final audioUrl = videoDetails?.audioWithBestAacQuality?.url;
+          if ((controller?.value.isPlaying ?? false) && audioUrl != null) {
+            final position = controller!.value.position.inSeconds;
+            controller.pause().then((_) {
+              audioHandler.customAction('initBackgroundPlayback', {
+                'position': position,
+                'audioUrl': audioUrl,
+                'title': videoDetails!.videoInfo.name ?? 'Video',
+                'duration': videoDetails.videoInfo.length ?? 0,
+                'artUrl': videoDetails.videoInfo.thumbnails.highestResOrNull,
+              });
+            });
+          }
         }
         break;
       case AppLifecycleState.detached:

@@ -133,6 +133,9 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
     if (mounted) {
       setState(() => isPlaying = false);
     }
+    if (AppSettings.enableBackgroundPlayback) {
+      audioHandler.customAction('stopBackgroundPlayback');
+    }
   }
 
   // ignore: close_sinks

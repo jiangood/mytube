@@ -1,0 +1,95 @@
+import 'package:audio_service/audio_service.dart';
+import 'package:just_audio/just_audio.dart';
+
+/// Minimal audio handler used only for video background playback.
+///
+/// The in-app video player pauses when the app goes to the background, so the
+/// current video's audio stream is handed over to this handler. When the app
+/// comes back to the foreground the position is returned to the video player.
+class StAudioHandler extends BaseAudioHandler with SeekHandler {
+
+  StAudioHandler() {
+    _player.playbackEventStream.listen((event) {
+      playbackState.add(playbackState.value.copyWith(
+        controls: [
+          if (_player.playing) MediaControl.pause else MediaControl.play,
+          MediaControl.stop,
+        ],
+        systemActions: const {
+          MediaAction.seek,
+        },
+        processingState: const {
+          ProcessingState.idle: AudioProcessingState.idle,
+          ProcessingState.loading: AudioProcessingState.loading,
+          ProcessingState.buffering: AudioProcessingState.buffering,
+          ProcessingState.ready: AudioProcessingState.ready,
+          ProcessingState.completed: AudioProcessingState.completed,
+        }[_player.processingState]!,
+        playing: _player.playing,
+        updatePosition: _player.position,
+        bufferedPosition: _player.bufferedPosition,
+        speed: _player.speed,
+      ));
+    });
+    _player.processingStateStream.listen((event) {
+      if (event == ProcessingState.completed) {
+        stop();
+      }
+    });
+  }
+
+  late final AudioPlayer _player = AudioPlayer();
+
+  bool backgroundPlaybackEnabled = false;
+
+  @override
+  Future<void> play() => _player.play();
+
+  @override
+  Future<void> pause() => _player.pause();
+
+  @override
+  Future<void> stop() async {
+    mediaItem.add(null);
+    await _player.stop();
+    return super.stop();
+  }
+
+  @override
+  Future<void> seek(Duration position) => _player.seek(position);
+
+  @override
+  Future<dynamic> customAction(String name, [Map<String, dynamic>? extras]) async {
+    if (name == 'initBackgroundPlayback') {
+      backgroundPlaybackEnabled = true;
+      final position = Duration(
+        seconds: (extras!['position'] as num?)?.toInt() ?? 0);
+      final audioUrl = extras['audioUrl'] as String;
+      final item = MediaItem(
+        id: audioUrl,
+        title: extras['title'] as String? ?? 'Video',
+        duration: Duration(
+          seconds: (extras['duration'] as num?)?.toInt() ?? 0),
+        artUri: extras['artUrl'] != null
+          ? Uri.tryParse(extras['artUrl'] as String)
+          : null,
+      );
+      await stop();
+      await _player.setAudioSource(
+        AudioSource.uri(Uri.parse(audioUrl), tag: item),
+        initialPosition: position,
+        preload: false,
+      );
+      mediaItem.add(item);
+      play();
+    }
+    if (name == 'stopBackgroundPlayback') {
+      backgroundPlaybackEnabled = false;
+      final position = _player.position.inSeconds;
+      await stop();
+      return {'position': position};
+    }
+    return null;
+  }
+
+}

@@ -16,6 +16,9 @@ const maxSimultaneousDownloadsKey = 'maxSimultaneousDownloads';
 // Watch History Status
 const enableWatchHistoryKey = 'enableWatchHistory';
 
+// Background Playback Key (Alpha Feature)
+const enableBackgroundPlaybackKey = 'enableBackgroundPlayback';
+
 // Auto Picture in Picture mode
 const enableAutoPictureInPictureModeKey = 'enableAutoPictureInPictureMode';
 
@@ -88,6 +91,12 @@ class AppSettings extends ChangeNotifier {
   static set videoDirectory(Directory directory) {
     final path = directory.path;
     sharedPreferences.setString(videoDirectoryKey, path);
+  }
+
+  // Background Playback (Alpha)
+  static bool get enableBackgroundPlayback => sharedPreferences.getBool(enableBackgroundPlaybackKey) ?? false;
+  static set enableBackgroundPlayback(bool value) {
+    sharedPreferences.setBool(enableBackgroundPlaybackKey, value);
   }
 
   // Auto Picture in Picture mode

@@ -89,6 +89,12 @@ dependencies:
   # Provider Package
   provider: ^6.1.5
 
+  # Audio Service, used for video background playback
+  audio_service: ^0.18.19
+
+  # Just Audio, plays the current video's audio track in the background
+  just_audio: ^0.10.6
+
   # Some Fancy Icons
   eva_icons_flutter: ^4.0.0
   line_icons: ^2.0.3

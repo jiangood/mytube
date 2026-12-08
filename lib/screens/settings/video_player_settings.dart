@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:line_icons/line_icons.dart';
 import 'package:provider/provider.dart';
+import 'package:songtube/languages/languages.dart';
 import 'package:songtube/providers/app_settings.dart';
 import 'package:songtube/ui/tiles/setting_tile.dart';
 
@@ -42,6 +43,15 @@ class _VideoPlayerSettingsState extends State<VideoPlayerSettings> {
           subtitle: 'Hides system appbar when the video player is expanded',
           onChange: (value) => setState(() => appSettings.hideSystemAppBarOnVideoPlayerExpanded = value),
           value: appSettings.hideSystemAppBarOnVideoPlayerExpanded,
+        ),
+        // Background Playback (Alpha)
+        const SizedBox(height: 12),
+        SettingTileCheckbox(
+          leadingIcon: LineIcons.playCircle,
+          title: Languages.of(context)!.labelBackgroundPlaybackAlpha,
+          subtitle: Languages.of(context)!.labelBackgroundPlaybackAlphaDescription,
+          onChange: (value) => setState(() => AppSettings.enableBackgroundPlayback = value),
+          value: AppSettings.enableBackgroundPlayback,
         ),
       ],
     );

@@ -14,7 +14,8 @@ the music/audio-only features and keeps the video experience.
 + Watch history (can be paused in settings)
 + Video player with quality selection, comments, description and suggestions
 + Resume playback
-+ Sleep timer
++ Sleep timer (stops playback after a chosen amount of time)
++ Background playback (keeps the current video's audio playing when the app is in the background)
 + Picture-in-Picture support
 + Download videos up to full quality
 + Custom download folder for videos
@@ -27,7 +28,7 @@ the music/audio-only features and keeps the video experience.
 
 The following music-oriented features were intentionally removed in this fork:
 
-+ Music player / background audio playback
++ Music player
 + Music library, albums and artists
 + Audio-only downloads and audio format conversion (MP3, OGG, AAC, WAV)
 + Audio tags, artwork editor and MusicBrainz metadata

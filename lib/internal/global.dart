@@ -1,3 +1,4 @@
+import 'package:audio_service/audio_service.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -5,11 +6,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:songtube/internal/models/update/update_manger.dart';
 import 'package:songtube/providers/app_settings.dart';
 
+import '../services/audio_service.dart';
+
 // Initialize All Global Variables
 Future<void> initGlobals() async {
   sharedPreferences = await SharedPreferences.getInstance();
   deviceInfo = await DeviceInfoPlugin().androidInfo;
   androidSdk = deviceInfo.version.sdkInt;
+  audioHandler = await AudioService.init(
+    builder: () => StAudioHandler(),
+    config: const AudioServiceConfig(
+      androidNotificationChannelId: 'com.artxdev.songtube',
+      androidNotificationChannelName: 'SongTube',
+    ));
   packageInfo = await PackageInfo.fromPlatform();
   bool autoUpdateEnabled = sharedPreferences.getBool(enableInAppUpdatesKey) ?? true;
   if (autoUpdateEnabled) {
@@ -35,6 +44,9 @@ String get initialRoute =>
 set initialRoute(String route) {
   sharedPreferences.setString('initialRoute', route);
 }
+
+// Audio Handler used for video background playback
+late AudioHandler audioHandler;
 
 // App Info
 late PackageInfo packageInfo;
