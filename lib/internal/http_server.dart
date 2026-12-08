@@ -6,9 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:newpipeextractor_dart/extractors/videos.dart';
 import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/internal/enums/download_type.dart';
-import 'package:songtube/internal/global.dart';
-import 'package:songtube/internal/models/audio_tags.dart';
+import 'package:songtube/internal/media_utils.dart';
 import 'package:songtube/internal/models/download/download_info.dart';
 import 'package:songtube/main.dart';
 import 'package:songtube/providers/content_provider.dart';
@@ -62,18 +60,17 @@ class LinkServer {
     } else if (type == 'download') {
       // Fetch video details
       final YoutubeVideo videoDetails = await VideoExtractor.getStream(url);
-      // Get default format
-      final format = sharedPreferences.getString('instant_download_format') ?? 'AAC';
+      final videoStream = videoDetails.videoOnlyWithHighestQuality!;
       // Build download
       final downloadInfo = DownloadInfo(
         url: videoDetails.videoInfo.url!,
         name: videoDetails.videoInfo.name ?? 'Unknown',
         duration: videoDetails.videoInfo.length!,
-        downloadType: DownloadType.audio,
-        audioStream: format == 'AAC'
-          ? videoDetails.audioWithBestAacQuality!
-          : videoDetails.audioWithBestOggQuality!,
-        tags: AudioTags.withStreamInfoItem(videoDetails.toStreamInfoItem()),
+        uploader: videoDetails.videoInfo.uploaderName,
+        thumbnailUrl: videoDetails.videoInfo.thumbnails.highestResOrNull,
+        audioStream: videoDetails.getAudioStreamWithBestMatchForVideoStream(videoStream)
+          ?? videoDetails.audioWithHighestQuality!,
+        videoStream: videoStream,
       );
       final downloadProvider = Provider.of<DownloadProvider>(navigatorKey.currentState!.context, listen: false);
       downloadProvider.handleDownloadItem(info: downloadInfo);

@@ -1,11 +1,8 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:songtube/internal/models/download/download_item.dart';
 import 'package:songtube/ui/animations/animated_text.dart';
 import 'package:songtube/ui/text_styles.dart';
 import 'package:transparent_image/transparent_image.dart';
-import 'package:validators/validators.dart';
 
 class DownloadQueueTile extends StatefulWidget {
   const DownloadQueueTile({
@@ -87,7 +84,7 @@ class _DownloadQueueTileState extends State<DownloadQueueTile> {
 
   Widget _title() {
     return Text(
-      widget.item.downloadInfo.tags.titleController.text,
+      widget.item.downloadInfo.name,
       style: smallTextStyle(context),
       maxLines: 2,
     );
@@ -95,13 +92,14 @@ class _DownloadQueueTileState extends State<DownloadQueueTile> {
 
   Widget _subtitle() {
     return Text(
-      widget.item.downloadInfo.tags.artistController.text,
+      widget.item.downloadInfo.uploader ?? 'Unknown',
       style: smallTextStyle(context, opacity: 0.6).copyWith(fontSize: 12),
       maxLines: 1,
     );
   }
 
   Widget _leading() {
+    final thumbnail = widget.item.downloadInfo.thumbnailUrl;
     return AspectRatio(
       aspectRatio: 1,
       child: Container(
@@ -114,27 +112,19 @@ class _DownloadQueueTileState extends State<DownloadQueueTile> {
               color: Theme.of(context).shadowColor.withOpacity(0.1)
             )
           ],
-        ), 
+        ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(15),
           child: FadeInImage(
             fadeInDuration: const Duration(milliseconds: 200),
-            image: widget.item.downloadInfo.tags.artwork is String
-              ? (isURL(widget.item.downloadInfo.tags.artwork)
-                ? NetworkImage(widget.item.downloadInfo.tags.artwork)
-                : FileImage(File(widget.item.downloadInfo.tags.artwork))) as ImageProvider
-              : widget.item.downloadInfo.tags.artwork is File
-                ? FileImage(widget.item.downloadInfo.tags.artwork) as ImageProvider
-                : MemoryImage(widget.item.downloadInfo.tags.artwork),
+            image: thumbnail != null && thumbnail.isNotEmpty
+              ? NetworkImage(thumbnail) as ImageProvider
+              : MemoryImage(kTransparentImage),
             placeholder: MemoryImage(kTransparentImage),
             fit: BoxFit.fitHeight,
           ),
         ),
       ),
     );
-  }
-
-  Widget _trailing() {
-    return const SizedBox();
   }
 }

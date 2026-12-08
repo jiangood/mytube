@@ -39,3 +39,5 @@ lib/generated_plugin_registrant.dart
 # Signing
 songtube.jks
 key.properties
+# Gradle build output
+/android/build/

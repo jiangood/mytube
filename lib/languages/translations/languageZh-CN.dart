@@ -436,7 +436,7 @@ class LanguageZhCN extends Languages {
   @override
   String get labelEnjoyTheApp => '使用愉快';
   @override
-  String get labelSongtubeIsBackDescription => 'SongTube 已回归！更干净的外观和一系列功能，尽情享受音乐吧！';
+  String get labelSongtubeIsBackDescription => 'SongTube 已回归！更干净的外观和一系列功能，尽情观看视频吧！';
   @override
   String get labelLetsGo => '开始吧';
   @override

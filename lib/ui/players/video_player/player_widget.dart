@@ -63,7 +63,6 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
   VideoPlaybackQuality? currentQuality;
   bool lockPlayer = true;
   bool interfaceLocked = false;
-  bool audioOnly = false;
 
   // Reverse and Forward Animation
   bool showReverse = false;
@@ -127,15 +126,12 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
     controller?.seekTo(position);
   }
 
-  // Called when the sleep timer reaches zero: stop all playback (including
-  // background audio) without touching the saved playback position.
+  // Called when the sleep timer reaches zero: stop playback without touching
+  // the saved playback position.
   void _onSleepTimerExpire() {
     controller?.pause();
     if (mounted) {
       setState(() => isPlaying = false);
-    }
-    if (AppSettings.enableBackgroundPlayback) {
-      audioHandler.customAction('stopBackgroundPlayback');
     }
   }
 
@@ -326,10 +322,6 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
   // used by the user (720p when there's no preference stored yet)
   VideoPlaybackQuality _defaultQuality() {
     final options = widget.content.videoOptions!;
-    // Audio only is never picked automatically, only when the user chose it
-    if (AppSettings.lastVideoQuality == 'Audio Only') {
-      return options.firstWhere((element) => element.resolution == 'Audio Only', orElse: () => options.last);
-    }
     final qualities = _playableQualities;
     if (qualities.isEmpty) {
       return options.last;
@@ -357,11 +349,6 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
     }
     // Choose video quality
     currentQuality ??= _defaultQuality();
-    if (currentQuality!.resolution == 'Audio Only') {
-      audioOnly = true;
-    } else {
-      audioOnly = false;
-    }
     setState(() {});
     controller = VideoPlayerController.network(
       videoDataSource: currentQuality!.videoUrl,
@@ -483,7 +470,7 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
       children: [
         AnimatedSwitcher(
           duration: kAnimationDuration,
-          child: audioOnly ? _thumbnail() : AspectRatio(
+          child: AspectRatio(
             aspectRatio: controller?.value.aspectRatio ?? 16/9,
             child: VideoPlayer(controller!)),
         ),
@@ -500,70 +487,9 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
                     child: child,
                   );
                 },
-                child: audioOnly ? _audioOnlyOverlay() : _playbackControlsOverlay(),
+                child: _playbackControlsOverlay(),
               ),
         )
-      ],
-    );
-  }
-
-  Widget _audioOnlyOverlay() {
-    return Stack(
-      children: [
-        Column(
-          children: [
-            // Play/Pause Button
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 300),
-                child: !buffering ? VideoPlayerPlayPauseButton(
-                  isPlaying: isPlaying,
-                  onPlayPause: () async {
-                    if (controller?.value.isPlaying ?? false) {
-                      await controller?.pause();
-                      isPlaying = false;
-                    } else {
-                      await controller?.play();
-                      isPlaying = true;
-                      showControlsHandler();
-                    }
-                    setState(() {});
-                  },
-                ) : const SizedBox(),
-              ),
-            ),
-            // Progress Indicator
-            Container(
-              height: kToolbarHeight+16,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Colors.transparent, Colors.black.withOpacity(0.2), Colors.black.withOpacity(0.4), Colors.black.withOpacity(0.6), Colors.black.withOpacity(0.8)],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  tileMode: TileMode.clamp
-                ),
-              ),
-              child: _progressBar(),
-            )
-          ],
-        ),
-        // Player AppBar, so the sleep timer is reachable in audio-only mode too
-        Align(
-          alignment: Alignment.topLeft,
-          child: VideoPlayerAppBar(
-            interfaceLocked: interfaceLocked,
-            videoTitle: widget.content.videoDetails?.videoInfo.name ?? '',
-            onSleepTimerExpire: _onSleepTimerExpire,
-            onMinimize: () {
-              Provider.of<UiProvider>(context, listen: false).fwController.close();
-            },
-            onLockInterface: () {
-              setState(() {
-                interfaceLocked = !interfaceLocked;
-              });
-            },
-          ),
-        ),
       ],
     );
   }
@@ -573,14 +499,13 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
       fit: StackFit.expand,
       children: [
         Opacity(
-          opacity: audioOnly ? 1 : 0.6,
+          opacity: 0.6,
           child: ImageFade(
             fadeDuration: const Duration(milliseconds: 300),
             placeholder: const ShimmerContainer(height: null, width: null),
             fit: BoxFit.cover,
             image: networkImageOrNull(widget.content.videoDetails?.videoInfo.thumbnails.highestResOrNull)),
         ),
-        if (!audioOnly)
         Center(
           child: CircularProgressIndicator(
             valueColor: AlwaysStoppedAnimation(Theme.of(context).primaryColor),
@@ -846,7 +771,6 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
                         loadVideo(position: position);
                   }));
                 },
-                audioOnly: false,
                 segments: widget.content.videoDetails?.segments,
                 onShowSegments: () {
                   widget.onOpenChapters();

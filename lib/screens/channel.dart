@@ -8,7 +8,6 @@ import 'package:songtube/languages/languages.dart';
 import 'package:songtube/ui/components/channel_image.dart';
 import 'package:songtube/ui/components/infinite_scrolling_adapter.dart';
 import 'package:songtube/ui/components/subscribe_text.dart';
-import 'package:songtube/ui/rounded_tab_indicator.dart';
 import 'package:songtube/ui/text_styles.dart';
 import 'package:songtube/ui/tiles/stream_tile.dart';
 import 'package:songtube/internal/media_utils.dart';
@@ -25,10 +24,7 @@ class ChannelPage extends StatefulWidget {
   State<ChannelPage> createState() => _ChannelPageState();
 }
 
-class _ChannelPageState extends State<ChannelPage> with TickerProviderStateMixin {
-
-  // TabBar Controller
-  late TabController tabController = TabController(length: 3, vsync: this);
+class _ChannelPageState extends State<ChannelPage> {
 
   // Channel Details
   YoutubeChannel? channel;
@@ -71,32 +67,6 @@ class _ChannelPageState extends State<ChannelPage> with TickerProviderStateMixin
   void initState() {
     loadChannel().then((_) => loadChannelUploads());
     super.initState();
-  }
-
-  Widget _tabs() {
-    return SizedBox(
-      height: kToolbarHeight,
-      child: TabBar(
-        padding: const EdgeInsets.only(left: 8),
-        controller: tabController,
-        isScrollable: true,
-        labelColor: Theme.of(context).textTheme.bodyMedium!.color,
-        unselectedLabelColor: Theme.of(context).textTheme.bodyMedium!.color!.withOpacity(0.8),
-        labelStyle: smallTextStyle(context).copyWith(fontWeight: FontWeight.w800, letterSpacing: 0.4),
-        unselectedLabelStyle: smallTextStyle(context).copyWith(fontWeight: FontWeight.normal, letterSpacing: 0.4),
-        
-        indicatorSize: TabBarIndicatorSize.label,
-        indicator: RoundedTabIndicator(color: Theme.of(context).primaryColor, height: 3, radius: 100, bottomMargin: 0),
-        tabs: [
-          // Recent videos
-          Tab(child: Text(Languages.of(context)!.labelVideos)),
-          // Playlists 
-          Tab(child: Text(Languages.of(context)!.labelPlaylists)),
-          // Channel Information
-          Tab(child: Text(Languages.of(context)!.labelAbout)),
-        ],
-      ),
-    );
   }
 
   @override
@@ -189,8 +159,6 @@ class _ChannelPageState extends State<ChannelPage> with TickerProviderStateMixin
               ],
             )
           ),
-          //_tabs(),
-          //Divider(height: 1, color: Theme.of(context).dividerColor),
           Expanded(
             child: _videos(),
           ),
@@ -217,14 +185,6 @@ class _ChannelPageState extends State<ChannelPage> with TickerProviderStateMixin
         },
       ),
     );
-  }
-
-  Widget _playlists() {
-    return SizedBox();
-  }
-
-  Widget _about() {
-    return SizedBox();
   }
 
 }

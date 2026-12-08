@@ -4,12 +4,17 @@
 
 list(APPEND FLUTTER_PLUGIN_LIST
   dynamic_color
+  ffmpeg_kit_flutter_new_audio
+  flutter_inappwebview_windows
   permission_handler_windows
   screen_brightness_windows
   url_launcher_windows
+  share_plus
+  volume_controller
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST
+  jni
 )
 
 set(PLUGIN_BUNDLED_LIBRARIES)

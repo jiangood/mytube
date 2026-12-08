@@ -24,16 +24,15 @@ subprojects {
 // package attribute and raises compileSdk/Java level for any module that still
 // needs it.
 //
-// As of now it only fires for two unmaintained pub.dev packages:
-//   on_audio_query_android 1.1.0  (last released 2023)
-//   pick_or_save 2.2.4            (last released 2022)
-// Neither is ours to fix, so this block has to stay until those are replaced
+// As of now it only fires for one unmaintained pub.dev package:
+//   pick_or_save 2.2.4 (last released 2022)
+// It is not ours to fix, so this block has to stay until it is replaced
 // or updated upstream. Run `./gradlew :app:assembleRelease --dry-run` and grep
 // for "agp8-shim" to see the current list.
 //
 // The SongTube git dependencies used to need this too; they now set a
 // namespace themselves (video_player 2.3.0, apk_installer 0.0.3,
-// audio_tagger 0.0.2, newpipeextractor_dart master a9260df).
+// newpipeextractor_dart master a9260df).
 //
 // NOTE: must run before the evaluationDependsOn(":app") block below, which
 // forces evaluation and would make afterEvaluate too late to register.

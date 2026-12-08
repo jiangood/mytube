@@ -21,7 +21,7 @@ class _DownloadSettingsState extends State<DownloadSettings> {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      
+
       padding: const EdgeInsets.only(left: 12, right: 12, bottom: (kToolbarHeight * 1.6)+12),
       children: [
         // Simultaneous download count
@@ -39,46 +39,6 @@ class _DownloadSettingsState extends State<DownloadSettings> {
           },
         ),
         const SizedBox(height: 12),
-        // Instant Download Format
-        SettingTileDropdown(
-          title: Languages.of(context)!.labelInstantDownloadFormat,
-          subtitle: Languages.of(context)!.labelInstantDownloadFormatDescription,
-          leadingIcon: Ionicons.flash_outline,
-          currentValue: sharedPreferences.getString('instant_download_format') ?? 'AAC',
-          items: const [
-            DropdownMenuItem(
-              value: "AAC",
-              child: Text("AAC"),
-            ),
-            DropdownMenuItem(
-              value: "OGG",
-              child: Text("OGG"),
-            )
-          ],
-          onChange: (String? value) async {
-            if (value == "AAC") {
-              await sharedPreferences.setString('instant_download_format', 'AAC');
-              setState(() {});
-            } else if (value == "OGG") {
-              await sharedPreferences.setString('instant_download_format', 'OGG');
-              setState(() {});
-            }
-          },
-        ),
-        // Download Audio Path
-        if (androidSdk < 31)
-        SettingTile(
-          title: Languages.of(context)!.labelAudioFolder,
-          subtitle: '${Languages.of(context)!.labelCurrent}: ${AppSettings.musicDirectory.path}',
-          leadingIcon: Iconsax.folder,
-          onTap: () async {
-            final result = await FilePicker.getDirectoryPath();
-            if (result != null && result != '/') {
-              AppSettings.musicDirectory = Directory(result);
-              setState(() {});
-            }
-          }
-        ),
         // Download Video Path
         if (androidSdk < 31)
         SettingTile(

@@ -356,7 +356,7 @@ class _VideoPlayerContentState extends State<VideoPlayerContent> with TickerProv
             builder: (context, provider, _) {
               final downloading = downloadProvider.queue.any((element) => element.downloadInfo.url == videoInfo?.url);
               final downloadItem = downloadProvider.queue.firstWhereOrNull((element) => element.downloadInfo.url == videoInfo?.url);
-              final downloaded = downloadProvider.downloadedSongs.any((element) => element.videoId == videoInfo?.url);
+              final downloaded = downloadProvider.downloadedVideos.any((element) => element.videoId == videoInfo?.url);
               final videoReady = provider.playingContent?.videoDetails != null;
               return AnimatedOpacity(
                 duration: kAnimationDuration,

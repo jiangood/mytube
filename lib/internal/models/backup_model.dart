@@ -10,7 +10,7 @@ import 'package:provider/provider.dart';
 import 'package:songtube/internal/cache_utils.dart';
 
 import 'package:songtube/internal/models/channel_subscription.dart';
-import 'package:songtube/internal/models/song_item.dart';
+import 'package:songtube/internal/models/video_download.dart';
 import 'package:songtube/providers/content_provider.dart';
 import 'package:songtube/providers/download_provider.dart';
 
@@ -29,7 +29,7 @@ class BackupModel {
   final List<ChannelSubscription> subscriptions;
 
   // Downloads
-  final List<SongItem> downloads;
+  final List<VideoDownload> downloads;
 
   BackupModel({
     required this.favorites,
@@ -48,7 +48,7 @@ class BackupModel {
       watchHistory: CacheUtils.watchHistory,
       playlists: contentProvider.streamPlaylists,
       subscriptions: contentProvider.channelSubscriptions,
-      downloads: downloadProvider.downloadedSongs,
+      downloads: downloadProvider.downloadedVideos,
     ).toJson();
     String fileName = 'songtube_backup-${DateTime.now().toString()}.json';
     final result = await PickOrSave().fileSaver(params: FileSaverParams(
@@ -91,8 +91,9 @@ class BackupModel {
         CacheUtils.watchHistory = backup.watchHistory;
         // ignore: use_build_context_synchronously
         final downloadProvider = Provider.of<DownloadProvider>(context, listen: false);
-        downloadProvider.saveDownloads(backup.downloads);
-        downloadProvider.downloadedSongs = backup.downloads;
+        final videos = backup.downloads.where((element) => element.isVideoFile).toList();
+        downloadProvider.saveDownloads(videos);
+        downloadProvider.downloadedVideos = videos;
         return true;
       } else {
         return false;
@@ -107,7 +108,7 @@ class BackupModel {
     List<StreamInfoItem>? watchHistory,
     List<YoutubePlaylist>? playlists,
     List<ChannelSubscription>? subscriptions,
-    List<SongItem>? downloads,
+    List<VideoDownload>? downloads,
   }) {
     return BackupModel(
       favorites: favorites ?? this.favorites,
@@ -134,7 +135,7 @@ class BackupModel {
       watchHistory: List<StreamInfoItem>.from((map['watchHistory'] as List<dynamic>).map<StreamInfoItem>((x) => StreamInfoItem.fromMap(x as Map<String,dynamic>),),),
       playlists: List<YoutubePlaylist>.from((map['playlists'] as List<dynamic>).map<YoutubePlaylist>((x) => YoutubePlaylist.fromMap(x as Map<String,dynamic>),),),
       subscriptions: List<ChannelSubscription>.from((map['subscriptions'] as List<dynamic>).map<ChannelSubscription>((x) => ChannelSubscription.fromMap(x as Map<String,dynamic>),),),
-      downloads: List<SongItem>.from((map['downloads'] as List<dynamic>).map<SongItem>((x) => SongItem.fromMap(x as Map<String,dynamic>),),),
+      downloads: List<VideoDownload>.from((map['downloads'] as List<dynamic>).map<VideoDownload>((x) => VideoDownload.fromMap(x as Map<String,dynamic>),),),
     );
   }
 
@@ -150,8 +151,8 @@ class BackupModel {
   @override
   bool operator ==(covariant BackupModel other) {
     if (identical(this, other)) return true;
-  
-    return 
+
+    return
       listEquals(other.favorites, favorites) &&
       listEquals(other.watchHistory, watchHistory) &&
       listEquals(other.playlists, playlists) &&

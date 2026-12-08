@@ -87,7 +87,7 @@ class _GeneralSettingsState extends State<GeneralSettings> {
         SettingTileCheckbox(
           leadingIcon: EvaIcons.colorPaletteOutline,
           title: 'Dynamic Colors',
-          subtitle: 'Enable or disable accent color based on video or song colors palette',
+          subtitle: 'Enable or disable accent color based on the video colors palette',
           onChange: (_) {
             AppSettings.enableDynamicColors = !AppSettings.enableDynamicColors;
             mediaProvider.updateState();

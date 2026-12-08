@@ -146,7 +146,7 @@ class _VideoPlayerState extends State<VideoPlayer> with TickerProviderStateMixin
                         },
                         child: player
                       ),
-                      // Song Title and Artist
+                      // Video title and channel
                       Expanded(
                         child: AnimatedBuilder(
                           animation: uiProvider.fwController.animationController,

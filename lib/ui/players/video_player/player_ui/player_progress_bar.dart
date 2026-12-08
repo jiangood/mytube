@@ -13,7 +13,6 @@ class VideoPlayerProgressBar extends StatefulWidget {
   final Function() onFullScreenTap;
   final List<StreamSegment>? segments;
   final Function() onSeekStart;
-  final bool audioOnly;
   final Function() onPresetTap;
   final Function() onShowSegments;
   const VideoPlayerProgressBar({
@@ -21,7 +20,6 @@ class VideoPlayerProgressBar extends StatefulWidget {
     required this.duration,
     required this.onSeek,
     required this.segments,
-    required this.audioOnly,
     required this.onPresetTap,
     required this.onFullScreenTap,
     required this.onSeekStart,

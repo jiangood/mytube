@@ -1,67 +1,33 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:audio_tagger/audio_tagger.dart';
 import 'package:flutter/foundation.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:songtube/providers/app_settings.dart';
-import 'package:songtube/internal/artwork_manager.dart';
 import 'package:songtube/internal/global.dart';
 import 'package:songtube/internal/models/download/download_info.dart';
 import 'package:songtube/internal/models/download/download_item.dart';
-import 'package:songtube/internal/models/song_item.dart';
+import 'package:songtube/internal/models/video_download.dart';
+import 'package:songtube/providers/app_settings.dart';
 
 class DownloadProvider extends ChangeNotifier {
 
   DownloadProvider() {
     fetchDownloads().then((value) {
-      downloadedSongs = value;
+      downloadedVideos = value;
       notifyListeners();
     });
-  } 
+  }
 
   // Queued/Cancelled Downloads
   List<DownloadItem> queue = [];
   List<DownloadItem> canceled = [];
 
-  // Downloaded List
-  List<SongItem> downloadedSongs = [];
+  // Downloaded Videos
+  List<VideoDownload> downloadedVideos = [];
 
   // Max simultaneous downloads
   int maxSimultaneousDownloads = AppSettings.maxSimultaneousDownloads;
-
-  // Refresh metadata of given song
-  Future<void> refreshSong(String id) async {
-    final index = downloadedSongs.indexWhere((element) => element.id == id);
-    if (index == -1) {
-      return;
-    }
-    final metadata = await AudioTagger.extractAllTags(id);
-    if (metadata != null) {
-      final stats = await FileStat.stat(id);
-      final SongItem oldSong = downloadedSongs[index];
-      final SongItem newSong = SongItem(
-        album: metadata.album,
-        artist: metadata.artist,
-        genre: metadata.genre,
-        artworkPath: artworkFile(id),
-        thumbnailPath: thumbnailFile(id),
-        duration: oldSong.duration,
-        id: id,
-        videoId: oldSong.id,
-        modelId: metadata.title,
-        title: metadata.title,
-        lastModified: stats.changed);
-      downloadedSongs.removeAt(index);
-      downloadedSongs.insert(index, newSong);
-      // Save to cache
-      final mapList = List<Map>.generate(downloadedSongs.length, (index) {
-        return downloadedSongs[index].toMap();
-      });
-      sharedPreferences.setString('user-downloads', jsonEncode(mapList));
-      notifyListeners();
-    }
-  }
 
   // Handle Single Video Download
   Future<void> handleDownloadItem({required DownloadInfo info}) async {
@@ -74,10 +40,8 @@ class DownloadProvider extends ChangeNotifier {
       ..onDownloadCancelled = (id) {
         moveToCancelled(id);
       }
-      ..onDownloadCompleted = (id, items) {
-        for (final songItem in items) {
-          handleNewDownload(song: songItem);
-        }
+      ..onDownloadCompleted = (id, download) {
+        handleNewDownload(download: download);
         final index = queue.indexWhere((element) => element.id == id);
         queue.removeAt(index);
         notifyListeners();
@@ -101,8 +65,7 @@ class DownloadProvider extends ChangeNotifier {
   }
 
   void moveToCancelled(String id) {
-    int index = queue.indexWhere((element)
-      => element.id == id);
+    int index = queue.indexWhere((element) => element.id == id);
     canceled.add(queue[index]);
     queue.removeAt(index);
     notifyListeners();
@@ -110,8 +73,7 @@ class DownloadProvider extends ChangeNotifier {
   }
 
   void retryDownload(String id) {
-    final index = canceled.indexWhere((element)
-      => element.id == id);
+    final index = canceled.indexWhere((element) => element.id == id);
     canceled[index].resetStreams();
     queue.add(canceled[index]);
     canceled.removeAt(index);
@@ -120,8 +82,7 @@ class DownloadProvider extends ChangeNotifier {
   }
 
   void cancelDownload(String id) async {
-    final index = queue.indexWhere((element)
-      => element.id == id);
+    final index = queue.indexWhere((element) => element.id == id);
     queue[index].canceled = true;
     canceled.add(queue[index]);
     queue.removeAt(index);
@@ -129,27 +90,25 @@ class DownloadProvider extends ChangeNotifier {
     checkQueue();
   }
 
-  void handleNewDownload({required SongItem song}) {
-    // Update download songs list
-    downloadedSongs.add(song);
-    // Save song into sharedPreferences
-    saveDownload(song);
-    // Update MediaStore
-    AudioTagger.updateMediaStore(song.id);
+  void handleNewDownload({required VideoDownload download}) {
+    // Update downloaded videos list
+    downloadedVideos.add(download);
+    // Save video into sharedPreferences
+    saveDownload(download);
   }
 
-  // Fetch Downloaded Songs
-  Future<List<SongItem>> fetchDownloads() async {
+  // Fetch Downloaded Videos
+  Future<List<VideoDownload>> fetchDownloads() async {
     final json = sharedPreferences.getString('user-downloads');
     if (json == null) {
       return [];
     } else {
-      final List<SongItem> downloadList = [];
+      final List<VideoDownload> downloadList = [];
       final List<dynamic> mapList = jsonDecode(json);
       for (final element in mapList) {
-        final item = SongItem.fromMap(element);
-        if (await File(item.id).exists()) {
-          downloadList.add(SongItem.fromMap(element));
+        final item = VideoDownload.fromMap(element);
+        if (item.isVideoFile && await File(item.id).exists()) {
+          downloadList.add(item);
         }
       }
       saveDownloads(downloadList);
@@ -157,10 +116,10 @@ class DownloadProvider extends ChangeNotifier {
     }
   }
 
-  // Save song to downloads
-  Future<void> saveDownload(SongItem song) async {
+  // Save video to downloads
+  Future<void> saveDownload(VideoDownload download) async {
     final json = sharedPreferences.getString('user-downloads');
-    final map = song.toMap();
+    final map = download.toMap();
     if (json == null) {
       List<dynamic> mapList = [map];
       sharedPreferences.setString('user-downloads', jsonEncode(mapList));
@@ -171,21 +130,21 @@ class DownloadProvider extends ChangeNotifier {
     }
   }
 
-  // Save list of songs to downloads
-  Future<void> saveDownloads(List<SongItem> songs) async {
-    final mapList = List.generate(songs.length , (index) {
-      return songs[index].toMap();
+  // Save list of videos to downloads
+  Future<void> saveDownloads(List<VideoDownload> videos) async {
+    final mapList = List.generate(videos.length, (index) {
+      return videos[index].toMap();
     });
     final json = jsonEncode(mapList);
     await sharedPreferences.setString('user-downloads', json);
   }
 
   // Delete a Download
-  Future<void> deleteDownload(SongItem item) async {
+  Future<void> deleteDownload(VideoDownload item) async {
     try {
       await File(item.id).delete();
-      downloadedSongs.removeWhere((element) => element.id == item.id);
-      await saveDownloads(downloadedSongs);
+      downloadedVideos.removeWhere((element) => element.id == item.id);
+      await saveDownloads(downloadedVideos);
       notifyListeners();
     } catch (e) {
       if (kDebugMode) {

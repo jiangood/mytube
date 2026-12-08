@@ -441,7 +441,7 @@ class LanguageEn extends Languages {
   @override
   String get labelEnjoyTheApp => 'Enjoy the\nApp';
   @override
-  String get labelSongtubeIsBackDescription => 'SongTube is back with a cleaner look and set of features, have fun with your music!';
+  String get labelSongtubeIsBackDescription => 'SongTube is back with a cleaner look and set of features, have fun watching videos!';
   @override
   String get labelLetsGo => 'Let\'s go';
   @override

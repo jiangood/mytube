@@ -1,103 +1,18 @@
-import 'dart:io';
 import 'dart:math';
 
-import 'package:audio_tagger/audio_tagger.dart' as tagger;
-import 'package:audio_tagger/audio_tags.dart' as tags;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart';
-import 'package:image_picker/image_picker.dart';
-// ignore: depend_on_referenced_packages
-import 'package:image_picker_android/image_picker_android.dart';
-// ignore: depend_on_referenced_packages
-import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
 import 'package:palette_generator/palette_generator.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:validators/validators.dart';
-
-import 'package:songtube/internal/artwork_manager.dart';
-import 'package:songtube/internal/enums/download_type.dart';
 import 'package:songtube/internal/global.dart';
-import 'package:songtube/internal/models/audio_tags.dart';
 import 'package:songtube/internal/models/colors_palette.dart';
-import 'package:songtube/internal/models/download/download_info.dart';
-import 'package:songtube/internal/models/song_item.dart';
+
+/// Palette cache key for a given media id.
+String paletteId(String id) =>
+  '${MediaUtils.removeToxicSymbols((id.split('/').last).replaceAll(' ', '').trim())}-palette';
 
 class MediaUtils {
-
-  // Apply Tags and Metadata to a Song
-  static Future<String?> writeMetadata(String path, AudioTags userTags) async {
-      // Create a temporal file from the original one
-      final tmp = await File(path).copy("${(await getExternalStorageDirectory())!.path}/${path.split('/').last}");
-      // Check if audio file is AAC format TODO
-      // Apply all Tags
-      await tagger.AudioTagger.writeAllTags(
-        songPath: tmp.path,
-        tags: tags.AudioTags(
-          title: userTags.titleController.text,
-          album: userTags.albumController.text,
-          artist: userTags.artistController.text,
-          genre: userTags.genreController.text,
-          year: userTags.dateController.text,
-          disc: userTags.discController.text,
-          track: userTags.trackController.text
-        )
-      );
-      // Apply Artwork if non null
-      if (userTags.artwork != null) {
-        File image = File("${(await getExternalStorageDirectory())!.path}/${MediaUtils.getRandomString(5)}");
-        if (userTags.artwork is File || (userTags.artwork is String && !isURL(userTags.artwork))) {
-          final bytes = await tagger.AudioTagger.cropToSquare(userTags.artwork is File ? userTags.artwork : File(userTags.artwork));
-          if (bytes != null) {
-            await image.writeAsBytes(bytes.toList());
-          }
-        } else if (userTags.artwork is Uint8List) {
-          await image.writeAsBytes(userTags.artwork);
-        } else if (userTags.artwork is String && isURL(userTags.artwork)) {
-          final response = await get(Uri.parse(userTags.artwork));
-          await image.writeAsBytes(response.bodyBytes);
-        }
-        if (await image.exists()) {
-          await ArtworkManager.writeArtwork(tmp.path, artwork: image, forceRefresh: true, embedToSong: true);
-          await ArtworkManager.writeThumbnail(tmp.path, artwork: image, forceRefresh: true);
-          // Delete the original file and copy the new (modified) one
-          await File(path).delete();
-          await tmp.copy(path);
-          // Delete temporal file
-          await tmp.delete();
-          // Clear images cache
-          imageCache.clear();
-          imageCache.clearLiveImages();
-        }
-      }
-    return null;
-  }
-
-  static Future<SongItem> downloadToSongItem(DownloadInfo info, String path) async {
-    Duration duration = Duration(
-      seconds: info.duration
-    );
-    FileStat stats = await FileStat.stat(path);
-    if (info.downloadType == DownloadType.audio) { 
-      await ArtworkManager.writeThumbnail(path);
-    }
-    final song = SongItem(
-      id: path,
-      modelId: info.tags.titleController.text,
-      title: info.tags.titleController.text,
-      album: info.tags.albumController.text,
-      artist: info.tags.artistController.text,
-      artworkPath: artworkFile(path),
-      artworkUrl: info.tags.artwork is String
-        ? Uri.parse(info.tags.artwork) : null,
-      thumbnailPath: thumbnailFile(path),
-      duration: duration,
-      lastModified: stats.changed,
-      videoId: info.url,
-    );
-    return song;
-  }
 
   // Generate Colors Palette from any given video id (if it doesnt exist)
   static Future<ColorsPalette?> generateVideoColorsPalette(YoutubeVideo video) async {
@@ -148,16 +63,6 @@ class MediaUtils {
       return size;
     } catch (_) {}
     return null;
-  }
-  
-  static Future<XFile?> pickImage() async {
-    final ImagePickerPlatform imagePickerImplementation =
-      ImagePickerPlatform.instance;
-    if (imagePickerImplementation is ImagePickerAndroid) {
-      imagePickerImplementation.useAndroidPhotoPicker = true;
-    }
-    final picker = ImagePicker();
-    return await picker.pickImage(source: ImageSource.gallery);
   }
 
 }

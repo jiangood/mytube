@@ -8,8 +8,6 @@ import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
 import 'package:newpipeextractor_dart/utils/httpClient.dart';
 import 'package:provider/provider.dart';
 import 'package:roundcheckbox/roundcheckbox.dart';
-import 'package:songtube/internal/enums/download_type.dart';
-import 'package:songtube/internal/models/audio_tags.dart';
 import 'package:songtube/internal/models/download/download_info.dart';
 import 'package:songtube/languages/languages.dart';
 import 'package:songtube/providers/download_provider.dart';
@@ -40,10 +38,10 @@ class _VideoDownloadMenuState extends State<VideoDownloadMenu> {
       url: widget.video.videoInfo.url!,
       name: widget.video.videoInfo.name ?? 'Unknown',
       duration: widget.video.videoInfo.length!,
-      downloadType: DownloadType.video,
+      uploader: widget.video.videoInfo.uploaderName,
+      thumbnailUrl: widget.video.videoInfo.thumbnails.highestResOrNull,
       audioStream: widget.video.getAudioStreamWithBestMatchForVideoStream(stream) ?? widget.video.audioWithHighestQuality!,
       videoStream: stream,
-      tags: tags,
     );
     final downloadProvider = Provider.of<DownloadProvider>(context, listen: false);
     downloadProvider.handleDownloadItem(info: downloadInfo);
@@ -53,9 +51,6 @@ class _VideoDownloadMenuState extends State<VideoDownloadMenu> {
 
   // Selected Video Stream
   late VideoOnlyStream? selectedVideoStream = widget.video.videoOnlyWithHighestQuality;
-
-  // Default Tags
-  late AudioTags tags = AudioTags.withStreamInfoItem(widget.video.toStreamInfoItem());
 
   @override
   Widget build(BuildContext context) {
@@ -196,7 +191,7 @@ class _VideoDownloadMenuState extends State<VideoDownloadMenu> {
                               duration: const Duration(milliseconds: 100),
                               height: 80,
                               decoration: BoxDecoration(
-                                color: selectedVideoStream == element 
+                                color: selectedVideoStream == element
                                   ? mediaProvider.currentColors.vibrant?.withOpacity(0.07)
                                   : null,
                                 borderRadius: BorderRadius.circular(20)

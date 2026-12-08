@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:ionicons/ionicons.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/internal/models/song_item.dart';
+import 'package:songtube/internal/models/video_download.dart';
 import 'package:songtube/languages/languages.dart';
 import 'package:songtube/providers/download_provider.dart';
 import 'package:songtube/ui/text_styles.dart';
@@ -22,7 +22,7 @@ class _DownloadsCompletedPageState extends State<DownloadsCompletedPage> {
     DownloadProvider downloadProvider = Provider.of(context);
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 300),
-      child: downloadProvider.downloadedSongs.isEmpty
+      child: downloadProvider.downloadedVideos.isEmpty
         ? Center(child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -41,15 +41,15 @@ class _DownloadsCompletedPageState extends State<DownloadsCompletedPage> {
 
   Widget _body() {
     DownloadProvider downloadProvider = Provider.of<DownloadProvider>(context);
-    List<SongItem> downloads = downloadProvider.downloadedSongs.reversed.toList();
+    List<VideoDownload> downloads = downloadProvider.downloadedVideos.reversed.toList();
     if (widget.searchQuery.isNotEmpty) {
-      downloads = downloadProvider.downloadedSongs.where((element) => element.title.toLowerCase().contains(widget.searchQuery.trim().toLowerCase())).toList();
+      downloads = downloadProvider.downloadedVideos.where((element) => element.title.toLowerCase().contains(widget.searchQuery.trim().toLowerCase())).toList();
     }
     return ListView.builder(
       padding: const EdgeInsets.only(top: 0).copyWith(bottom: (kToolbarHeight*1.5)+16),
       itemCount: downloads.length,
       itemBuilder: (context, index) {
-        return CompletedDownloadTile(song: downloads[index]);
+        return CompletedDownloadTile(video: downloads[index]);
       }
     );
   }
