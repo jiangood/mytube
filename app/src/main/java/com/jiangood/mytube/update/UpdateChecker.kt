@@ -111,21 +111,49 @@ object UpdateChecker {
         return false
     }
 
-    suspend fun download(context: Context, url: String): File = withContext(Dispatchers.IO) {
-        val request = Request.Builder()
-            .url(url)
-            .header("User-Agent", MyTubeDownloader.USER_AGENT)
-            .build()
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) error("HTTP ${response.code}")
-            val body = response.body ?: error("Empty response")
-            val target = File(context.cacheDir, "mytube-update.apk")
-            target.outputStream().use { output ->
-                body.byteStream().use { input -> input.copyTo(output) }
+    suspend fun download(context: Context, info: UpdateInfo): File =
+        withContext(Dispatchers.IO) {
+            val url = info.downloadUrl ?: error("Release has no APK")
+            AppLog.i("Update", "Downloading ${info.versionName} from $url")
+            val dir = File(context.cacheDir, "updates").apply { mkdirs() }
+            // Start clean: a leftover APK from an earlier attempt must never be
+            // handed to the installer as if it were the release we just checked.
+            dir.listFiles()?.forEach { it.delete() }
+            File(context.cacheDir, "mytube-update.apk").delete()
+
+            val target = File(dir, "MyTube-${info.versionName.replace(Regex("[^A-Za-z0-9._-]"), "_")}.apk")
+            val partial = File(dir, "${target.name}.part")
+
+            val request = Request.Builder()
+                .url(url)
+                .header("User-Agent", MyTubeDownloader.USER_AGENT)
+                .header("Cache-Control", "no-cache")
+                .header("Pragma", "no-cache")
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) error("HTTP ${response.code}")
+                val body = response.body ?: error("Empty response")
+                val expected = body.contentLength()
+                partial.outputStream().use { output ->
+                    body.byteStream().use { input -> input.copyTo(output) }
+                }
+                if (expected >= 0 && partial.length() != expected) {
+                    partial.delete()
+                    error("Incomplete download: ${partial.length()} of $expected bytes")
+                }
             }
+
+            if (!partial.renameTo(target)) {
+                partial.delete()
+                error("Could not finalize the downloaded APK")
+            }
+            if (!isInstallable(context, target, info)) {
+                target.delete()
+                error("Downloaded APK is not a newer ${info.versionName} build")
+            }
+            AppLog.i("Update", "Downloaded ${target.name} (${target.length()} bytes)")
             target
         }
-    }
 
     /**
      * Confirms the downloaded APK is actually newer than the running app and

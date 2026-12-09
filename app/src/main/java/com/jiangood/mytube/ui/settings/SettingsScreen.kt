@@ -59,6 +59,7 @@ import com.jiangood.mytube.ui.rememberSettingsRepository
 import com.jiangood.mytube.update.UpdateChecker
 import com.jiangood.mytube.update.UpdateInfo
 import com.jiangood.mytube.update.formatReleaseNotes
+import com.jiangood.mytube.util.AppLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -348,6 +349,13 @@ fun SettingsScreen(onBack: () -> Unit, onLogsClick: () -> Unit) {
                                     Toast.LENGTH_SHORT,
                                 ).show()
                             } else {
+                                AppLog.i(
+                                    "Update",
+                                    "Installed ${BuildConfig.VERSION_NAME} " +
+                                        "(${BuildConfig.VERSION_CODE}); latest " +
+                                        info.versionName +
+                                        info.versionCode?.let { " ($it)" }.orEmpty(),
+                                )
                                 val newer = info.versionCode?.let {
                                     it > BuildConfig.VERSION_CODE
                                 } ?: UpdateChecker.isNewer(
@@ -396,14 +404,11 @@ fun SettingsScreen(onBack: () -> Unit, onLogsClick: () -> Unit) {
                 TextButton(
                     enabled = !downloadingUpdate && info.downloadUrl != null,
                     onClick = {
-                        val url = info.downloadUrl ?: return@TextButton
+                        if (info.downloadUrl == null) return@TextButton
                         downloadingUpdate = true
                         scope.launch {
                             runCatching {
-                                val file = UpdateChecker.download(context, url)
-                                check(UpdateChecker.isInstallable(context, file, info)) {
-                                    "Downloaded APK is not newer than the installed version"
-                                }
+                                val file = UpdateChecker.download(context, info)
                                 UpdateChecker.install(context, file)
                             }.onSuccess {
                                 updateInfo = null

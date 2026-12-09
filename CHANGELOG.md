@@ -8,9 +8,11 @@
   or unreachable. The API is still used as a fallback for older releases.
 - A failed update check now reports that it could not reach the server instead
   of claiming the installed version is the latest.
-- Downloaded APKs are verified against the installed version and the advertised
-  release version before the installer opens, which prevents the system from
-  rejecting the update with a "same version already installed" error.
+- Downloaded APKs are stored under a version-named file in a cleaned cache
+  directory, checked for a complete transfer, and verified against the installed
+  version and the advertised release version before the installer opens. This
+  prevents an old cached download from being installed as the new release or the
+  system rejecting the update with a "same version already installed" error.
 - The release workflow now fails when the tag, `versionName`, `versionCode` and
   built APK versions do not match, and publishes the manifest with every release.
 
