@@ -1,17 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bounce/flutter_bounce.dart';
 import 'package:newpipeextractor_dart/models/infoItems/channel.dart';
 import 'package:provider/provider.dart';
-import 'package:mytube/internal/global.dart';
 import 'package:mytube/languages/languages.dart';
-import 'package:mytube/main.dart';
 import 'package:mytube/providers/content_provider.dart';
-import 'package:mytube/ui/animations/animated_icon.dart';
 import 'package:mytube/ui/info_item_renderer.dart';
-import 'package:mytube/ui/sheets/channel_suggestions.dart';
 import 'package:mytube/ui/text_styles.dart';
 import 'package:mytube/ui/tiles/channel_tile.dart';
-import 'package:mytube/ui/ui_utils.dart';
 
 class SubscriptionsPage extends StatefulWidget {
   const SubscriptionsPage({super.key});
@@ -27,13 +21,6 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
 
   // Has Subscriptions
   bool get hasSubscriptions => contentProvider.channelSubscriptions.isNotEmpty;
-
-  // Open Channel Suggestions Sheet
-  void openSuggestions() {
-    UiUtils.showModal(
-      context: internalNavigatorKey.currentContext!,
-      modal: const ChannelSuggestions());
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -58,41 +45,14 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
               clipBehavior: Clip.none,
               padding: const EdgeInsets.only(left: 12),
               scrollDirection: Axis.horizontal,
-              itemCount: contentProvider.channelSubscriptions.length+1,
-              itemBuilder: (context, ind) {
-                if (ind == 0) {
-                  return Bounce(
-                    duration: kAnimationShortDuration,
-                    onPressed: () {
-                      openSuggestions();
-                    },
-                    child: Container(
-                      height: 80,
-                      width: 80,
-                      margin: const EdgeInsets.only(right: 12),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).cardColor,
-                        borderRadius: BorderRadius.circular(15)
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          const AppAnimatedIcon(Icons.add),
-                          Text(Languages.of(context)!.labelMore, style: tinyTextStyle(context).copyWith(letterSpacing: 0.2)),
-                        ],
-                      ),
-                    ),
-                  );
-                } else {
-                  final index = ind-1;
-                  final channel = contentProvider.channelSubscriptions[index];
-                  return ChannelTile(
-                    channel: ChannelInfoItem(channel.url, channel.name, '', [], null, -1),
-                    size: ChannelTileSize.small,
-                    forceHighQuality: true,
-                  );
-                }
+              itemCount: contentProvider.channelSubscriptions.length,
+              itemBuilder: (context, index) {
+                final channel = contentProvider.channelSubscriptions[index];
+                return ChannelTile(
+                  channel: ChannelInfoItem(channel.url, channel.name, '', [], null, -1),
+                  size: ChannelTileSize.small,
+                  forceHighQuality: true,
+                );
               },
             ),
           ),
@@ -129,11 +89,7 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
             border: Border.all(width: 1.5, color: Theme.of(context).dividerColor.withOpacity(0.08)),
             borderRadius: BorderRadius.circular(100)
           ),
-          child: IconButton(
-            onPressed: () {
-              openSuggestions();
-            },
-            icon: const AppAnimatedIcon(Icons.add, size: 52)),
+          child: const Icon(Icons.person_add_alt_1, size: 44),
         ),
         const SizedBox(height: 8),
         Text(Languages.of(context)!.labelNoSubscriptions, style: textStyle(context)),

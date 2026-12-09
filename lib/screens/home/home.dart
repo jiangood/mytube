@@ -14,10 +14,12 @@ import 'package:mytube/internal/models/audio_track.dart';
 import 'package:mytube/languages/languages.dart';
 import 'package:mytube/providers/app_settings.dart';
 import 'package:mytube/providers/content_provider.dart';
+import 'package:mytube/providers/listen_mode_provider.dart';
 import 'package:mytube/providers/ui_provider.dart';
 import 'package:mytube/screens/home/home_default/home_default.dart';
 import 'package:mytube/screens/home/home_downloads/home_downloads.dart';
 import 'package:mytube/screens/home/home_library/home_library.dart';
+import 'package:mytube/services/picture_in_picture.dart';
 import 'package:mytube/ui/components/fancy_scaffold.dart';
 import 'package:mytube/ui/components/nested_will_pop_scope.dart';
 import 'package:mytube/ui/sheets/auto_update_notice.dart';
@@ -95,20 +97,28 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
+  void didChangeAppLifecycleState(AppLifecycleState state) async {
     super.didChangeAppLifecycleState(state);
     switch (state) {
       case AppLifecycleState.resumed:
         if (kDebugMode) {
           print('App resumed');
         }
+        if (Provider.of<ListenModeProvider>(context, listen: false).isActive) {
+          // The audio-only listening mode owns playback while it is active.
+          break;
+        }
         if (AppSettings.enableBackgroundListening && audioHandler.playbackState.value.playing) {
           final contentProvider = Provider.of<ContentProvider>(context, listen: false);
           final controller = contentProvider.playingContent?.videoPlayerController.videoPlayerController;
           if (controller != null) {
             audioHandler.customAction('stopBackgroundPlayback').then((data) {
-              final position = Duration(
-                seconds: data is Map ? (data['position'] as num?)?.toInt() ?? 0 : 0);
+              final positionMs = data is Map
+                ? (data['positionMs'] as num?)?.toInt()
+                : null;
+              final position = positionMs != null
+                ? Duration(milliseconds: positionMs)
+                : Duration(seconds: data is Map ? (data['position'] as num?)?.toInt() ?? 0 : 0);
               if (position == controller.value.position) {
                 controller.play();
               } else {
@@ -129,6 +139,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         if (kDebugMode) {
           print('App paused');
         }
+        // Keep the audio playing when the user is listening with the screen
+        // off: the audio handler is already driving playback.
+        if (Provider.of<ListenModeProvider>(context, listen: false).isActive) {
+          break;
+        }
+        // If the app is entering a picture-in-picture window the video player
+        // keeps the video, so don't hand the audio over to background
+        // listening.
+        final videoLabel = Languages.of(context)!.labelVideo;
+        if (PictureInPictureService.instance.isSupported) {
+          final inPip = PictureInPictureService.instance.isInPipMode.value
+            || await PictureInPictureService.instance.checkIsInPipMode();
+          if (!mounted || inPip) break;
+        }
         final contentProvider = Provider.of<ContentProvider>(context, listen: false);
         final playingContent = contentProvider.playingContent;
         final controller = playingContent?.videoPlayerController.videoPlayerController;
@@ -137,11 +161,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           final audioUrl = videoDetails?.audioWithBestAacQualityForLanguage(preferredAudioLanguage)?.url;
           if ((controller?.value.isPlaying ?? false) && audioUrl != null) {
             final position = controller!.value.position.inSeconds;
+            final positionMs = controller.value.position.inMilliseconds;
             controller.pause().then((_) {
               audioHandler.customAction('initBackgroundPlayback', {
                 'position': position,
+                'positionMs': positionMs,
                 'audioUrl': audioUrl,
-                'title': videoDetails!.videoInfo.name ?? Languages.of(context)!.labelVideo,
+                'title': videoDetails!.videoInfo.name ?? videoLabel,
+                'artist': videoDetails.videoInfo.uploaderName,
                 'duration': videoDetails.videoInfo.length ?? 0,
                 'artUrl': videoDetails.videoInfo.thumbnails.highestResOrNull,
               });

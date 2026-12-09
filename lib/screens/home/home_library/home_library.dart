@@ -1,14 +1,10 @@
 import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:network_info_plus/network_info_plus.dart';
-import 'package:provider/provider.dart';
 import 'package:mytube/internal/cache_utils.dart';
 import 'package:mytube/internal/global.dart';
-import 'package:mytube/internal/http_server.dart';
 import 'package:mytube/languages/languages.dart';
 import 'package:mytube/main.dart';
-import 'package:mytube/providers/media_provider.dart';
 import 'package:mytube/screens/about.dart';
 import 'package:mytube/screens/settings.dart';
 import 'package:mytube/screens/watch_history.dart';
@@ -107,75 +103,6 @@ class _HomeLibraryState extends State<HomeLibrary> {
               ),
             ),
             _about(),
-            Container(
-              margin: const EdgeInsets.all(12),
-              padding: const EdgeInsets.only(top: 12, bottom: 12),
-              decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
-                borderRadius: BorderRadius.circular(20)
-              ),
-              child: FutureBuilder(
-                future: NetworkInfo().getWifiIP(),
-                builder: (context, snapshot) {
-                  return Consumer<MediaProvider>(
-                    builder: (context, provider, _) {
-                      return CheckboxListTile(
-                        title: Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: Row(
-                            children: [
-                              Consumer<MediaProvider>(
-                                builder: (context, provider, _) {
-                                  final greyscale = provider.currentColors.vibrant != accentColor;
-                                  return Opacity(
-                                    opacity: greyscale ? 0.8 : 1,
-                                    child: Image.asset(
-                                        greyscale
-                                        ? 'assets/images/logo_bw.png'
-                                        : 'assets/images/logo.png',
-                                      height: 30, width: 30
-                                    ),
-                                  );
-                                }
-                              ),
-                              const SizedBox(width: 12),
-                              Text(Languages.of(context)!.labelMytubeLink, style: subtitleTextStyle(context, bold: true)),
-                            ],
-                          ),
-                        ),
-                        subtitle: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(Languages.of(context)!.labelMytubeLinkDescription, style: subtitleTextStyle(context, opacity: 0.6).copyWith(fontSize: 13)),
-                            AnimatedSize(
-                              duration: kAnimationDuration,
-                              curve: kAnimationCurve,
-                              child: Container(
-                                height: linkServer != null ? null : 0,
-                                alignment: Alignment.topLeft,
-                                child: Padding(
-                                  padding: const EdgeInsets.only(top: 12),
-                                  child: Text('${Languages.of(context)!.labelDeviceIp}: ${snapshot.data}', style: subtitleTextStyle(context, opacity: 1).copyWith(fontSize: 13)),
-                                )),
-                            ),
-                          ],
-                        ),
-                        value: linkServer != null,
-                        activeColor: provider.currentColors.vibrant,
-                        onChanged: (value) async {
-                          if (linkServer != null) {
-                            await LinkServer.close();
-                          } else {
-                            await LinkServer.initialize();
-                          }
-                          setState(() {});
-                        },
-                      );
-                    }
-                  );
-                }
-              ),
-            ),
             const SizedBox(height: (kToolbarHeight*1.5)+16)
           ],
         ),

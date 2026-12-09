@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:newpipeextractor_dart/extractors/channels.dart';
 import 'package:newpipeextractor_dart/extractors/playlist.dart';
-import 'package:newpipeextractor_dart/extractors/trending.dart';
 import 'package:newpipeextractor_dart/extractors/videos.dart';
 import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
 import 'package:path_provider/path_provider.dart';
@@ -20,11 +19,6 @@ class ContentService {
   static Future<YoutubeVideo> _localized(YoutubeVideo video) async {
     await LocalizedMetadata.apply(video, appLanguageCode);
     return video;
-  }
-
-  // Get list of trending videos 
-  static Future<List<StreamInfoItem>?> getTrendingPage() async {
-    return await TrendingExtractor.getTrendingVideos();
   }
 
   // Fetch a Video/Playlist from URL

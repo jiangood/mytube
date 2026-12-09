@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:mytube/internal/global.dart';
 import 'package:mytube/languages/languages.dart';
 import 'package:mytube/providers/app_settings.dart';
+import 'package:mytube/services/picture_in_picture.dart';
 import 'package:mytube/ui/tiles/setting_tile.dart';
 
 class VideoPlayerSettings extends StatefulWidget {
@@ -70,6 +71,21 @@ class _VideoPlayerSettingsState extends State<VideoPlayerSettings> {
           onChange: (value) => setState(() => AppSettings.enableBackgroundListening = value),
           value: AppSettings.enableBackgroundListening,
         ),
+        // Picture-in-picture: keep the video playing in a floating window when
+        // the app is minimized, like mainstream video apps.
+        if (PictureInPictureService.instance.isSupported) ...[
+          const SizedBox(height: 12),
+          SettingTileCheckbox(
+            leadingIcon: Icons.picture_in_picture_alt_rounded,
+            title: Languages.of(context)!.labelPictureInPicture,
+            subtitle: Languages.of(context)!.labelPictureInPictureDescription,
+            onChange: (value) {
+              setState(() => AppSettings.enableAutoPictureInPictureMode = value);
+              PictureInPictureService.instance.updateAutoEnter(value);
+            },
+            value: AppSettings.enableAutoPictureInPictureMode,
+          ),
+        ],
       ],
     );
   }

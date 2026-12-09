@@ -34,9 +34,6 @@ const lockNavigationBarKey = 'lockNavigationBar';
 // Use System font family
 const useSystemFontFamilyKey = 'useSystemFontFamilyKey';
 
-// Video suggestions view mode
-const videoSuggestionsViewModeKey = 'videoSuggestionsViewMode';
-
 // Hide appbar when video player is expanded
 const hideSystemAppBarOnVideoPlayerExpandedKey = 'hideSystemAppBarOnVideoPlayerExpanded';
 
@@ -136,12 +133,6 @@ class AppSettings extends ChangeNotifier {
   // Update State
   void setState() {
     notifyListeners();
-  }
-
-  // Video Suggestions video mode
-  static String get videoSuggestionsViewMode => sharedPreferences.getString(videoSuggestionsViewModeKey) ?? 'collapsed';
-  static set videoSuggestionsViewMode(String mode) {
-    sharedPreferences.setString(videoSuggestionsViewModeKey, mode);
   }
 
   // Fullscreen portrait video player

@@ -178,14 +178,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "7.0.3"
-  draggable_scrollbar:
-    dependency: "direct main"
-    description:
-      name: draggable_scrollbar
-      sha256: a906e27fc1ee056e2942d66989dd0cb5b70a361e7d44af566cfa1b584054eac3
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.1.0"
   dynamic_color:
     dependency: "direct main"
     description:
@@ -263,14 +255,6 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
-  flutter_bounce:
-    dependency: "direct main"
-    description:
-      name: flutter_bounce
-      sha256: "445fb27c936a19ed053bd159dd8ba0f9857eebed553e34f3322734d33adb5539"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.1.0"
   flutter_cache_manager:
     dependency: transitive
     description:
@@ -420,14 +404,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.0.35"
-  flutter_slidable:
-    dependency: "direct main"
-    description:
-      name: flutter_slidable
-      sha256: ea369262929d3cc6ebf9d8a00c196127966f117fe433a5e5cb47fb08008ca203
-      url: "https://pub.dev"
-    source: hosted
-    version: "4.0.3"
   flutter_test:
     dependency: "direct dev"
     description: flutter
@@ -679,22 +655,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.0.0"
-  network_info_plus:
-    dependency: "direct main"
-    description:
-      name: network_info_plus
-      sha256: "2866dadcbee2709e20d67737a1556f5675b8b0cdcf2c1659ba74bc21bffede4f"
-      url: "https://pub.dev"
-    source: hosted
-    version: "7.0.0"
-  network_info_plus_platform_interface:
-    dependency: transitive
-    description:
-      name: network_info_plus_platform_interface
-      sha256: "7e7496a8a9d8136859b8881affc613c4a21304afeb6c324bcefc4bd0aff6b94b"
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.0.2"
   newpipeextractor_dart:
     dependency: "direct main"
     description:
@@ -704,14 +664,6 @@ packages:
       url: "https://github.com/SongTube/NewPipeExtractor_Dart"
     source: git
     version: "0.1.0"
-  nm:
-    dependency: transitive
-    description:
-      name: nm
-      sha256: "2c9aae4127bdc8993206464fcc063611e0e36e72018696cd9631023a31b24254"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.5.0"
   objective_c:
     dependency: transitive
     description:
@@ -752,14 +704,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.3.3+7"
-  parallax_sensors_bg:
-    dependency: "direct main"
-    description:
-      name: parallax_sensors_bg
-      sha256: "5c3d725bc0ccdc41b5595bf120b10695da9767bd60363024531a9233787704ec"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.0.1"
   path:
     dependency: transitive
     description:
@@ -1000,22 +944,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.1.2"
-  sensors_plus:
-    dependency: "direct overridden"
-    description:
-      name: sensors_plus
-      sha256: "6898cd4490ffc27fea4de5976585e92fae55355175d46c6c3b3d719d42f9e230"
-      url: "https://pub.dev"
-    source: hosted
-    version: "5.0.1"
-  sensors_plus_platform_interface:
-    dependency: transitive
-    description:
-      name: sensors_plus_platform_interface
-      sha256: bc472d6cfd622acb4f020e726433ee31788b038056691ba433fec80e448a094f
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.2.0"
   share_plus:
     dependency: "direct main"
     description:

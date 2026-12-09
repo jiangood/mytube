@@ -50,7 +50,6 @@ class AppUpdateManger {
   /// Downloads update if it's available
   static void download(UpdateDetails details) async {
     Uri? downloadUrl = _abiToDownload(details);
-    //print("Downloading: $downloadUrl");
     var client = http.Client();
     int downloadedLength = 0;
     final saveName = await _fileName(Uri.decodeFull(downloadUrl.toString()));

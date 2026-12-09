@@ -6,6 +6,7 @@ import 'package:mytube/internal/models/content_wrapper.dart';
 import 'package:mytube/providers/app_settings.dart';
 import 'package:mytube/providers/content_provider.dart';
 import 'package:mytube/providers/ui_provider.dart';
+import 'package:mytube/services/picture_in_picture.dart';
 import 'package:mytube/ui/players/video_player/collapsed.dart';
 import 'package:mytube/ui/players/video_player/expanded.dart';
 import 'package:mytube/ui/players/video_player/player_widget.dart';
@@ -50,6 +51,34 @@ class _VideoPlayerState extends State<VideoPlayer> with TickerProviderStateMixin
         : SystemUiOverlay.values
       );
       ScreenBrightness.instance.resetApplicationScreenBrightness();
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    PictureInPictureService.instance.isInPipMode.addListener(_onPictureInPictureChanged);
+  }
+
+  @override
+  void dispose() {
+    PictureInPictureService.instance.isInPipMode.removeListener(_onPictureInPictureChanged);
+    super.dispose();
+  }
+
+  // Restore the system interface when the floating window is expanded back
+  // into the app.
+  void _onPictureInPictureChanged() {
+    if (!mounted) return;
+    if (PictureInPictureService.instance.isInPipMode.value) return;
+    if (_fullscreenEnabled) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersive);
+    } else {
+      AppSettings appSettings = Provider.of(context, listen: false);
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: appSettings.hideSystemAppBarOnVideoPlayerExpanded
+        ? [ SystemUiOverlay.bottom ]
+        : SystemUiOverlay.values
+      );
     }
   }
 
@@ -195,9 +224,19 @@ class _VideoPlayerState extends State<VideoPlayer> with TickerProviderStateMixin
 
     return Material(
       color: Colors.transparent,
-      child: fullscreenEnabled
-        ? fullscreen()
-        : portrait(),
+      child: ValueListenableBuilder<bool>(
+        valueListenable: PictureInPictureService.instance.isInPipMode,
+        builder: (context, inPip, child) {
+          // In the floating window only the video is shown, at its own aspect
+          // ratio, without any of the app's interface around it.
+          if (inPip) {
+            return ColoredBox(color: Colors.black, child: player);
+          }
+          return fullscreenEnabled
+            ? fullscreen()
+            : portrait();
+        },
+      ),
     );
 
   }

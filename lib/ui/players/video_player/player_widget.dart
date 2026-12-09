@@ -17,14 +17,18 @@ import 'package:mytube/languages/languages.dart';
 import 'package:mytube/main.dart';
 import 'package:mytube/providers/app_settings.dart';
 import 'package:mytube/providers/content_provider.dart';
+import 'package:mytube/providers/listen_mode_provider.dart';
 import 'package:mytube/providers/sleep_timer_provider.dart';
 import 'package:mytube/providers/ui_provider.dart';
+import 'package:mytube/services/picture_in_picture.dart';
 import 'package:mytube/ui/animations/animated_text.dart';
 import 'package:mytube/ui/components/shimmer_container.dart';
+import 'package:mytube/ui/players/listen_player.dart';
 import 'package:mytube/ui/players/video_player/pages/quality_selection.dart';
 import 'package:mytube/ui/players/video_player/player_ui/play_pause_button.dart';
 import 'package:mytube/ui/players/video_player/player_ui/player_app_bar.dart';
 import 'package:mytube/ui/players/video_player/player_ui/player_progress_bar.dart';
+import 'package:mytube/ui/sheets/snack_bar.dart';
 import 'package:mytube/ui/text_styles.dart';
 import 'package:mytube/ui/ui_utils.dart';
 import 'package:video_player/video_player.dart';
@@ -66,6 +70,12 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
   AudioOnlyStream? selectedAudio;
   bool lockPlayer = true;
   bool interfaceLocked = false;
+
+  // Guards against pushing two listening screens at once
+  bool _openingListenMode = false;
+
+  // Picture-in-picture actions requested from the floating window
+  StreamSubscription<String>? _pipActionSubscription;
 
   // Reverse and Forward Animation
   bool showReverse = false;
@@ -134,10 +144,90 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
   // the saved playback position.
   void _onSleepTimerExpire() {
     controller?.pause();
-    if (mounted) {
-      setState(() => isPlaying = false);
+    if (!mounted) {
+      audioHandler.customAction('stopBackgroundPlayback');
+      return;
     }
-    audioHandler.customAction('stopBackgroundPlayback');
+    final listenMode = Provider.of<ListenModeProvider>(context, listen: false);
+    if (listenMode.isActive) {
+      // Keep the listening position so leaving the mode resumes from here.
+      listenMode.stopForSleepTimer();
+    } else {
+      audioHandler.customAction('stopBackgroundPlayback');
+    }
+    setState(() => isPlaying = false);
+  }
+
+  // Hand the current video's audio over to the audio-only listening mode.
+  Future<void> _enterListenMode() async {
+    if (_openingListenMode) return;
+    final details = widget.content.videoDetails;
+    final player = controller;
+    if (details == null || player == null || !player.value.isInitialized) {
+      return;
+    }
+    final audioUrl = selectedAudio?.url
+      ?? currentQuality?.audioUrl
+      ?? details.audioWithBestAacQualityForLanguage(preferredAudioLanguage)?.url;
+    if (audioUrl == null) {
+      _showListenError();
+      return;
+    }
+    _openingListenMode = true;
+    final listenMode = Provider.of<ListenModeProvider>(context, listen: false);
+    try {
+      await listenMode.enter(
+        videoController: player,
+        audioUrl: audioUrl,
+        title: details.videoInfo.name ?? '',
+        uploader: details.videoInfo.uploaderName ?? '',
+        artUrl: details.videoInfo.thumbnails.highestResOrNull,
+        duration: player.value.duration,
+        videoKey: details.videoInfo.url,
+      );
+      if (!mounted) {
+        listenMode.exit(resumeVideo: false);
+        return;
+      }
+      await Navigator.of(context, rootNavigator: true).push(
+        PageRouteBuilder(
+          opaque: true,
+          transitionDuration: const Duration(milliseconds: 320),
+          reverseTransitionDuration: const Duration(milliseconds: 260),
+          pageBuilder: (context, animation, secondaryAnimation) => ListenPlayerPage(
+            onSleepTimerExpire: _onSleepTimerExpire,
+          ),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            final curved = CurvedAnimation(
+              parent: animation,
+              curve: Curves.easeOutCubic,
+            );
+            return FadeTransition(
+              opacity: curved,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, 0.06),
+                  end: Offset.zero,
+                ).animate(curved),
+                child: child,
+              ),
+            );
+          },
+        ),
+      );
+    } catch (_) {
+      _showListenError();
+    } finally {
+      _openingListenMode = false;
+    }
+  }
+
+  void _showListenError() {
+    if (!mounted) return;
+    showSnackbar(customSnackBar: CustomSnackBar(
+      icon: Icons.headphones_rounded,
+      title: Languages.of(context)!.labelListenToVideoError,
+    ));
   }
 
   // Called when the background audio finishes while the app is minimized.
@@ -302,6 +392,8 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
     super.didUpdateWidget(oldWidget);
   }
 
+  SleepTimerProvider? _sleepTimer;
+
   @override
   void initState() {
     WakelockPlus.enable();
@@ -309,15 +401,56 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
     // instance field, and it defaults to true. We draw our own volume overlay.
     VolumeController.instance.showSystemUI = false;
     audioHandler.onPlaybackCompleted = _backgroundPlaybackCompletedListener;
+    _pipActionSubscription =
+      PictureInPictureService.instance.actions.listen(_onPictureInPictureAction);
+    _updatePictureInPictureState();
     super.initState();
   }
-
-  SleepTimerProvider? _sleepTimer;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _sleepTimer = Provider.of<SleepTimerProvider>(context, listen: false);
+    _updatePictureInPictureState();
+  }
+
+  // Keep the floating window in sync with playback so leaving the app opens it
+  // automatically and the play/pause action shows the right icon.
+  void _updatePictureInPictureState() {
+    final service = PictureInPictureService.instance;
+    if (!service.isSupported) return;
+    service.updatePlaybackState(
+      playing: controller?.value.isPlaying ?? false,
+      autoEnter: AppSettings.enableAutoPictureInPictureMode,
+      aspectRatio: controller?.value.aspectRatio ?? 16 / 9,
+    );
+  }
+
+  void _onPictureInPictureAction(String action) {
+    if (action == 'togglePlayback') {
+      _togglePlaybackFromPictureInPicture();
+    }
+  }
+
+  Future<void> _togglePlaybackFromPictureInPicture() async {
+    final player = controller;
+    if (player == null || !player.value.isInitialized) return;
+    if (player.value.isPlaying) {
+      await player.pause();
+    } else {
+      await player.play();
+    }
+    if (mounted) {
+      setState(() => isPlaying = player.value.isPlaying);
+    }
+    _updatePictureInPictureState();
+  }
+
+  Future<void> _enterPictureInPicture() async {
+    final service = PictureInPictureService.instance;
+    if (!service.isSupported) return;
+    _updatePictureInPictureState();
+    await service.enter(aspectRatio: controller?.value.aspectRatio ?? 16 / 9);
   }
 
   // Every quality the player can start on, sorted from highest to lowest
@@ -370,6 +503,7 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
       videoDataSource: currentQuality!.videoUrl,
       audioDataSource: currentQuality!.audioUrl
     );
+    _updatePictureInPictureState();
     controller?.initialize().then((_) async {
       if (resumePosition != null) {
         await controller?.seekTo(resumePosition);
@@ -379,6 +513,7 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
       setState(() {isPlaying = true; buffering = false;});
       setState(() { showControls = false; showBackdrop = false; });
       widget.onAspectRatioUpdate(controller?.value.aspectRatio ?? 16/9);
+      _updatePictureInPictureState();
     });
     controller?.addListener(() {
       // Playing Chjeck
@@ -386,6 +521,7 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
         setState(() {
           isPlaying = controller?.value.isPlaying ?? false;
         });
+        _updatePictureInPictureState();
       }
       // Buffering Checks
       if ((controller?.value.isBuffering ?? false) && buffering == false) {
@@ -471,6 +607,12 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
     }
     _sleepTimer?.cancel();
     _saveProgress();
+    _pipActionSubscription?.cancel();
+    PictureInPictureService.instance.updatePlaybackState(
+      playing: false,
+      autoEnter: AppSettings.enableAutoPictureInPictureMode,
+      aspectRatio: controller?.value.aspectRatio ?? 16 / 9,
+    );
     controller?.dispose();
     WakelockPlus.disable();
     super.dispose();
@@ -479,18 +621,23 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
   @override
   Widget build(BuildContext context) {
     widget.content.videoPlayerController._addState(this);
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 300),
-      child: Container(
-        color: Colors.black,
-        child: controller != null
-          ? _videoPlayer()
-          : _thumbnail(),
-      ),
+    return ValueListenableBuilder<bool>(
+      valueListenable: PictureInPictureService.instance.isInPipMode,
+      builder: (context, inPip, _) {
+        return AnimatedSwitcher(
+          duration: const Duration(milliseconds: 300),
+          child: Container(
+            color: Colors.black,
+            child: controller != null
+              ? _videoPlayer(inPip)
+              : _thumbnail(),
+          ),
+        );
+      },
     );
   }
 
-  Widget _videoPlayer() {
+  Widget _videoPlayer(bool inPip) {
     UiProvider uiProvider = Provider.of(context);
     return Stack(
       alignment: Alignment.center,
@@ -501,22 +648,24 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
             aspectRatio: controller?.value.aspectRatio ?? 16/9,
             child: VideoPlayer(controller!)),
         ),
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 300),
-          child: showAutoplay
-            ? autoplayOverlay()
-            : AnimatedBuilder(
-                animation: uiProvider.fwController.animationController,
-                builder: (context, child) {
-                  return Opacity(
-                    opacity: (uiProvider.fwController.animationController.value - (1 - uiProvider.fwController.animationController.value)) > 0
-                      ? (uiProvider.fwController.animationController.value - (1 - uiProvider.fwController.animationController.value)) : 0,
-                    child: child,
-                  );
-                },
-                child: _playbackControlsOverlay(),
-              ),
-        )
+        // In the picture-in-picture window only the video is shown.
+        if (!inPip)
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 300),
+            child: showAutoplay
+              ? autoplayOverlay()
+              : AnimatedBuilder(
+                  animation: uiProvider.fwController.animationController,
+                  builder: (context, child) {
+                    return Opacity(
+                      opacity: (uiProvider.fwController.animationController.value - (1 - uiProvider.fwController.animationController.value)) > 0
+                        ? (uiProvider.fwController.animationController.value - (1 - uiProvider.fwController.animationController.value)) : 0,
+                      child: child,
+                    );
+                  },
+                  child: _playbackControlsOverlay(),
+                ),
+          )
       ],
     );
   }
@@ -716,7 +865,10 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
                   child: VideoPlayerAppBar(
                     interfaceLocked: interfaceLocked,
                     videoTitle: widget.content.videoDetails?.videoInfo.name ?? '',
-                    onSleepTimerExpire: _onSleepTimerExpire,
+                    onListen: _enterListenMode,
+                    onPictureInPicture: PictureInPictureService.instance.isSupported
+                      ? _enterPictureInPicture
+                      : null,
                     onMinimize: () {
                       Provider.of<UiProvider>(context, listen: false).fwController.close();
                     },

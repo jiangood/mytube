@@ -17,8 +17,6 @@ class LanguageZhCN extends Languages {
 
   // Home Screen
   @override
-  String get labelTrending => "热门";
-  @override
   String get labelFavorites => "收藏";
   // Downloads Screen
   @override
@@ -72,8 +70,6 @@ class LanguageZhCN extends Languages {
   @override
   String get labelDownload => "下载";
   @override
-  String get labelPlaylist => "播放列表";
-  @override
   String get labelVersion => "版本";
   @override
   String get labelCancel => "取消";
@@ -81,8 +77,6 @@ class LanguageZhCN extends Languages {
   String get labelGeneral => "通用";
   @override
   String get labelLibrary => "库";
-  @override
-  String get labelCreate => "创建";
   @override
   String get labelPlaylists => "播放列表";
   @override
@@ -98,11 +92,7 @@ class LanguageZhCN extends Languages {
   @override
   String get labelNoSubscriptions => '没有已订阅的内容';
   @override
-  String get labelNoSubscriptionsDescription => '点击上面的按钮显示推荐的频道！';
-  @override
-  String get labelNoPlaylists => '没有播放列表';
-  @override
-  String get labelNoPlaylistsDescription => '这里将会出现已保存的视频或播放列表';
+  String get labelNoSubscriptionsDescription => '搜索频道并在频道页点击订阅。';
   @override
   String get labelSearch => '搜索';
   @override
@@ -131,10 +121,6 @@ class LanguageZhCN extends Languages {
   String get labelBackupAndRestore => '备份与恢复';
   @override
   String get labelBackupAndRestoreDescription => '保存或恢复你的本地数据';
-  @override
-  String get labelMytubeLink => 'MyTube 链接';
-  @override
-  String get labelMytubeLinkDescription => '允许 MyTube 浏览器扩展检测此设备';
   @override
   String get labelSeeMore => '查看更多';
   @override
@@ -187,6 +173,20 @@ class LanguageZhCN extends Languages {
   String get labelBackgroundListening => '后台听视频';
   @override
   String get labelBackgroundListeningDescription => '应用最小化时自动切换到后台听，仅播放当前视频的声音';
+  @override
+  String get labelListenToVideo => '听视频';
+  @override
+  String get labelListenToVideoDescription => '只播放视频的声音，支持息屏收听';
+  @override
+  String get labelListeningNow => '正在听视频';
+  @override
+  String get labelExitListening => '退出听视频';
+  @override
+  String get labelListenToVideoError => '该视频暂不支持听视频';
+  @override
+  String get labelRewind10 => '后退 10 秒';
+  @override
+  String get labelForward10 => '快进 10 秒';
   @override
   String get labelHomeScreen => '主页';
   @override
@@ -253,10 +253,6 @@ class LanguageZhCN extends Languages {
   @override
   String get labelDownloaded => '已下载';
   @override
-  String get labelCreatePlaylist => '创建播放列表';
-  @override
-  String get labelAddVideoToPlaylist => '将视频添加到播放列表';
-  @override
   String get labelBackupDescription => '将所有本地数据备份到一个文件中，以便以后进行恢复';
   @override
   String get labelBackupCreated => '备份已创建';
@@ -265,27 +261,9 @@ class LanguageZhCN extends Languages {
   @override
   String get labelRestoreDescription => '从备份文件中恢复所有数据';
   @override
-  String get labelChannelSuggestions => '推荐的频道';
-  @override
-  String get labelFetchingChannels => '正在获取频道';
-  @override
   String get labelShareVideo => '分享视频';
   @override
   String get labelShareDescription => '分享给朋友或分享至其他平台';
-  @override
-  String get labelRemoveFromPlaylists => '从播放列表移除';
-  @override
-  String get labelThisActionCannotBeUndone => '此操作不能撤消';
-  @override
-  String get labelAddVideoToPlaylistDescription => '添加到现有或新的视频播放列表';
-  @override
-  String get labelAddToPlaylists => '添加到播放列表';
-  @override
-  String get labelEditableOnceSaved => '保存后可编辑';
-  @override
-  String get labelPlaylistRemoved => '播放列表已删除';
-  @override
-  String get labelPlaylistSaved => '播放列表已保存';
   @override
   String get labelRemoveFromFavorites => '从收藏夹中删除';
   @override
@@ -298,10 +276,6 @@ class LanguageZhCN extends Languages {
   String get labelSharePlaylist => '分享播放列表';
   @override
   String get labelRemoveThisVideoFromThisList => '从这个列表中移除这个视频';
-  @override
-  String get labelPlaylistName => '播放列表名称';
-  @override
-  String get labelCreateVideoPlaylist => '创建视频播放列表';
   @override
   String get labelSearchFilters => '搜索筛选';
   @override
@@ -329,8 +303,6 @@ class LanguageZhCN extends Languages {
   @override
   String get labelUnknown => '未知';
   @override
-  String get labelUser => '我';
-  @override
   String get labelBy => '来自';
   @override
   String get labelChapters => '章节';
@@ -346,6 +318,12 @@ class LanguageZhCN extends Languages {
   String get labelMinimizePlayer => '最小化播放器';
   @override
   String get labelLockPlayerInterface => '锁定播放器界面';
+  @override
+  String get labelEnterPictureInPicture => '浮窗播放';
+  @override
+  String get labelPictureInPicture => '浮窗播放';
+  @override
+  String get labelPictureInPictureDescription => '离开应用时，在小窗口中继续播放当前视频（优先于后台听视频）';
   @override
   String get labelFullscreen => '全屏';
   @override
@@ -368,14 +346,6 @@ class LanguageZhCN extends Languages {
   String get labelInAppUpdatesBodyAfter =>
       '。这样新版本一发布就能通知你，并可直接在应用内下载安装。\n\n此功能默认开启，可通过下方开关关闭。';
   @override
-  String get labelSuggestionsView => '推荐内容视图';
-  @override
-  String get labelSuggestionsViewDescription => '更改播放器中视频推荐的显示方式';
-  @override
-  String get labelCollapsed => '折叠';
-  @override
-  String get labelExpanded => '展开';
-  @override
   String get labelHideSystemAppBar => '隐藏系统栏';
   @override
   String get labelHideSystemAppBarDescription => '播放器展开时隐藏系统状态栏';
@@ -394,15 +364,11 @@ class LanguageZhCN extends Languages {
   @override
   String get labelOptions => '选项';
   @override
-  String get labelVideoPlaylists => '视频播放列表';
-  @override
   String get labelAreYouSureIrreversible => '确定吗？此操作不可撤销！';
   @override
   String get labelOpenVideoPlayer => '打开视频播放器';
   @override
   String get labelShow => '查看';
-  @override
-  String get labelDeviceIp => '设备 IP';
   @override
   String get labelInitializing => '正在初始化...';
   @override

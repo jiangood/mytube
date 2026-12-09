@@ -8,7 +8,6 @@ import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
 import 'package:mytube/internal/models/channel_subscription.dart';
 import 'package:mytube/providers/app_settings.dart';
 import 'package:mytube/internal/global.dart';
-import 'package:mytube/internal/models/channel_data.dart';
 import 'package:mytube/internal/models/content_wrapper.dart';
 import 'package:mytube/main.dart';
 import 'package:mytube/services/content_service.dart';
@@ -18,28 +17,7 @@ import 'package:mytube/ui/ui_utils.dart';
 class ContentProvider extends ChangeNotifier {
 
   ContentProvider() {
-    // Fetch Trending page for the Home Screen
-    refreshTrendingPage();
     loadChannelsFeed();
-  }
-
-  // Home Screen Trending page videos
-  List<StreamInfoItem>? trendingVideos;
-
-  // Home Screen suggested Channels based on our Trending Videos
-  List<ChannelData> get channelSuggestions {
-    final channels = <ChannelData>[];
-    if (trendingVideos != null) {
-      for (final video in trendingVideos!) {
-        final exist = channels.where((element) => element.url == video.uploaderUrl);
-        if (exist.isEmpty) {
-          channels.add(ChannelData(name: video.uploaderName??'', url: video.uploaderUrl??'', heroId: video.id??''));
-        }
-      }
-      return channels;
-    } else {
-      return [];
-    }
   }
 
   // Search Filters
@@ -80,14 +58,6 @@ class ContentProvider extends ChangeNotifier {
   void clearSearchContent() {
     searchContent = null;
     notifyListeners();
-  }
-
-  // Refresh Trending page
-  void refreshTrendingPage() {
-    ContentService.getTrendingPage().then((value) {
-      trendingVideos = value;
-      notifyListeners();
-    });
   }
 
   // Current Playing Content (Stream/Playlist)

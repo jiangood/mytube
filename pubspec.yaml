@@ -38,7 +38,7 @@ dependencies:
   intl: ^0.20.2
   validators: ^3.0.0
   # NOTE: the *_plus family is held one major back by win32. Their latest majors
-  # (share_plus 13, device_info_plus 13, package_info_plus 10.1, network_info_plus 8)
+  # (share_plus 13, device_info_plus 13, package_info_plus 10.1)
   # all require win32 ^6, while file_picker 11.x (newest stable) still pins win32 ^5.9.0.
   # Bump these together once file_picker ships a stable release on win32 ^6.
   share_plus: ^12.0.2
@@ -51,10 +51,7 @@ dependencies:
   pick_or_save: ^2.2.4
   receive_intent: ^0.2.7
   flutter_widget_from_html_core: ^0.17.2
-  parallax_sensors_bg: ^1.0.1
   android_intent_plus: ^6.1.0
-  network_info_plus: ^7.0.0 # see win32 note above
-  flutter_slidable: ^4.0.3
 
   # Dart advanced Streams
   rxdart: ^0.28.0
@@ -107,7 +104,6 @@ dependencies:
   palette_generator: ^0.3.3+7
 
   # Animation Packages
-  flutter_bounce: ^1.1.0
   animations: ^2.2.0
 
   # ID Generator
@@ -118,8 +114,6 @@ dependencies:
   grouped_list: ^6.0.0
   timeago: ^3.7.1
   dynamic_color: ^1.8.1
-  #animated_theme_switcher: ^2.0.7
-  draggable_scrollbar: ^0.1.0
 
   # NewPipe Extractor
   newpipeextractor_dart:
@@ -167,7 +161,6 @@ flutter:
   # To add assets to your application, add an assets section, like this:
   assets:
       - assets/images/
-      - assets/LICENSE
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/assets-and-images/#resolution-aware.
@@ -188,17 +181,5 @@ flutter:
               weight: 300
             - asset: assets/fonts/youtube-sans-bold.ttf
               weight: 700
-      - family: Product Sans
-        fonts:
-            - asset: assets/fonts/productSans/bold.ttf
-              weight: 700
-            - asset: assets/fonts/productSans/regular.ttf
-              weight: 400
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/custom-fonts/#from-packages
-
-dependency_overrides:
-  # parallax_sensors_bg 1.0.1 (abandoned) pins sensors_plus ^2.0.1, whose Kotlin
-  # no longer compiles under Kotlin 2.2. 5.0.1 still exposes the deprecated
-  # accelerometerEvents/gyroscopeEvents streams that parallax_sensors_bg uses.
-  sensors_plus: ^5.0.1

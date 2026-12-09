@@ -92,8 +92,6 @@ bool get appFirstRun => sharedPreferences.getBool('appFirstRun') ?? true;
 // Auto-update notice
 bool get autoUpdateNotice => sharedPreferences.getBool('autoUpdateNotice') ?? true;
 
-// Block for Picture in Picture mode
-
 // Animation default values
 const Duration kAnimationShortDuration = Duration(milliseconds: 150);
 const Duration kAnimationDuration = Duration(milliseconds: 300);

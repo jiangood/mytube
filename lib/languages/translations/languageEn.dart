@@ -17,8 +17,6 @@ class LanguageEn extends Languages {
 
   // Home Screen
   @override
-  String get labelTrending => "Trending";
-  @override
   String get labelFavorites => "Favorites";
   // Downloads Screen
   @override
@@ -72,8 +70,6 @@ class LanguageEn extends Languages {
   @override
   String get labelDownload => "Download";
   @override
-  String get labelPlaylist => "Playlist";
-  @override
   String get labelVersion => "Version";
   @override
   String get labelCancel => "Cancel";
@@ -81,8 +77,6 @@ class LanguageEn extends Languages {
   String get labelGeneral => "General";
   @override
   String get labelLibrary => "Library";
-  @override
-  String get labelCreate => "Create";
   @override
   String get labelPlaylists => "Playlists";
   @override
@@ -98,11 +92,7 @@ class LanguageEn extends Languages {
   @override
   String get labelNoSubscriptions => 'No Subscriptions';
   @override
-  String get labelNoSubscriptionsDescription => 'Tap the button above to show suggested Channels!';
-  @override
-  String get labelNoPlaylists => 'No Playlists';
-  @override
-  String get labelNoPlaylistsDescription => 'Search for videos or playlists and save them. They will appear here';
+  String get labelNoSubscriptionsDescription => 'Search for a channel and tap Subscribe.';
   @override
   String get labelSearch => 'Search';
   @override
@@ -131,10 +121,6 @@ class LanguageEn extends Languages {
   String get labelBackupAndRestore => 'Backup & Restore';
   @override
   String get labelBackupAndRestoreDescription => 'Save or resture all of your local data';
-  @override
-  String get labelMytubeLink => 'MyTube Link';
-  @override
-  String get labelMytubeLinkDescription => 'Allow the MyTube browser extension to detect this device';
   @override
   String get labelSeeMore => 'See more';
   @override
@@ -187,6 +173,20 @@ class LanguageEn extends Languages {
   String get labelBackgroundListening => 'Background listening';
   @override
   String get labelBackgroundListeningDescription => 'Automatically switch to audio-only playback when the app is minimized';
+  @override
+  String get labelListenToVideo => 'Listen to video';
+  @override
+  String get labelListenToVideoDescription => 'Play only the video\'s audio, with the screen off';
+  @override
+  String get labelListeningNow => 'Listening';
+  @override
+  String get labelExitListening => 'Exit listening';
+  @override
+  String get labelListenToVideoError => 'This video cannot be played in listening mode';
+  @override
+  String get labelRewind10 => 'Rewind 10 seconds';
+  @override
+  String get labelForward10 => 'Forward 10 seconds';
   @override
   String get labelHomeScreen => 'Home Screen';
   @override
@@ -251,10 +251,6 @@ class LanguageEn extends Languages {
   @override
   String get labelDownloaded => 'Downloaded';
   @override
-  String get labelCreatePlaylist => 'Create Playlist';
-  @override
-  String get labelAddVideoToPlaylist => 'Add video to playlist';
-  @override
   String get labelBackupDescription => 'Backup all of your local data into a single file that can be used to restore later';
   @override
   String get labelBackupCreated => 'Backup Created';
@@ -263,27 +259,9 @@ class LanguageEn extends Languages {
   @override
   String get labelRestoreDescription => 'Restore all your data from a backup file';
   @override
-  String get labelChannelSuggestions => 'Channel Suggestions';
-  @override
-  String get labelFetchingChannels => 'Fetching Channels';
-  @override
   String get labelShareVideo => 'Shared Video';
   @override
   String get labelShareDescription => 'Share with friends or other platforms';
-  @override
-  String get labelRemoveFromPlaylists => 'Remove from playlist';
-  @override
-  String get labelThisActionCannotBeUndone => 'This action cannot be undone';
-  @override
-  String get labelAddVideoToPlaylistDescription => 'Add to existing or new video playlist';
-  @override
-  String get labelAddToPlaylists => 'Add to playlists';
-  @override
-  String get labelEditableOnceSaved => 'Editable once saved';
-  @override
-  String get labelPlaylistRemoved => 'Playlist Removed';
-  @override
-  String get labelPlaylistSaved => 'Playlist Saved';
   @override
   String get labelRemoveFromFavorites => 'Remove from favorites';
   @override
@@ -296,10 +274,6 @@ class LanguageEn extends Languages {
   String get labelSharePlaylist => 'Share Playlist';
   @override
   String get labelRemoveThisVideoFromThisList => 'Remove this video from this list';
-  @override
-  String get labelPlaylistName => 'PlaylistName';
-  @override
-  String get labelCreateVideoPlaylist => 'Create Video Playlist';
   @override
   String get labelSearchFilters => 'Search Filters';
   @override
@@ -327,8 +301,6 @@ class LanguageEn extends Languages {
   @override
   String get labelUnknown => 'Unknown';
   @override
-  String get labelUser => 'User';
-  @override
   String get labelBy => 'by';
   @override
   String get labelChapters => 'Chapters';
@@ -344,6 +316,12 @@ class LanguageEn extends Languages {
   String get labelMinimizePlayer => 'Minimize player';
   @override
   String get labelLockPlayerInterface => 'Lock player interface';
+  @override
+  String get labelEnterPictureInPicture => 'Picture-in-picture';
+  @override
+  String get labelPictureInPicture => 'Picture-in-picture';
+  @override
+  String get labelPictureInPictureDescription => 'Keep the current video playing in a small floating window when you leave the app (takes priority over background listening)';
   @override
   String get labelFullscreen => 'Fullscreen';
   @override
@@ -371,15 +349,6 @@ class LanguageEn extends Languages {
       'allowing you to download and install it in-app.\n\n'
       'This feature is enabled by default, but you can opt-out from this using the switch bellow.';
   @override
-  String get labelSuggestionsView => 'Suggestions View';
-  @override
-  String get labelSuggestionsViewDescription =>
-      'Change view mode of video suggestions in the video player';
-  @override
-  String get labelCollapsed => 'Collapsed';
-  @override
-  String get labelExpanded => 'Expanded';
-  @override
   String get labelHideSystemAppBar => 'Hide System AppBar';
   @override
   String get labelHideSystemAppBarDescription =>
@@ -402,16 +371,12 @@ class LanguageEn extends Languages {
   @override
   String get labelOptions => 'OPTIONS';
   @override
-  String get labelVideoPlaylists => 'VIDEO PLAYLISTS';
-  @override
   String get labelAreYouSureIrreversible =>
       'Are you sure? This action is irreversible!';
   @override
   String get labelOpenVideoPlayer => 'Open Video Player';
   @override
   String get labelShow => 'Show';
-  @override
-  String get labelDeviceIp => 'Device IP';
   @override
   String get labelInitializing => 'Initializing...';
   @override

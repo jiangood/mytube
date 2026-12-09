@@ -9,6 +9,7 @@ import 'package:mytube/internal/global.dart';
 import 'package:mytube/providers/app_settings.dart';
 import 'package:mytube/providers/content_provider.dart';
 import 'package:mytube/providers/ui_provider.dart';
+import 'package:mytube/services/picture_in_picture.dart';
 import 'package:mytube/ui/animations/show_up.dart';
 import 'package:uuid/uuid.dart';
 
@@ -108,10 +109,16 @@ class FancyScaffoldState extends State<FancyScaffold> with TickerProviderStateMi
   // Floating player dismiss unique ID
   Key dismissKey = ValueKey(const Uuid().v4());
 
+  // Panel position to restore when the picture-in-picture window closes
+  double? _panelPositionBeforePip;
+
   @override
   void initState() {
 
     super.initState();
+    // While the app is in a picture-in-picture window the video fills the
+    // whole window, hiding everything else like mainstream video apps.
+    PictureInPictureService.instance.isInPipMode.addListener(_onPictureInPictureChanged);
     // Floating widget animation controller
     floatingWidgetAnimationController.addListener((){
 
@@ -142,6 +149,30 @@ class FancyScaffoldState extends State<FancyScaffold> with TickerProviderStateMi
         _floatingWidgetScrollController.jumpTo(0);
       }
     });
+  }
+
+  void _onPictureInPictureChanged() {
+    if (!mounted) return;
+    final inPip = PictureInPictureService.instance.isInPipMode.value;
+    if (widget.videoFloatingWidget == null) return;
+    if (inPip) {
+      // Stretch the player over the whole window; only the video is drawn
+      // while the app is in the floating window.
+      _panelPositionBeforePip = floatingWidgetAnimationController.value;
+      floatingWidgetAnimationController.value = 1.0;
+    } else {
+      final previous = _panelPositionBeforePip;
+      _panelPositionBeforePip = null;
+      if (previous != null) {
+        floatingWidgetAnimationController.value = previous;
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    PictureInPictureService.instance.isInPipMode.removeListener(_onPictureInPictureChanged);
+    super.dispose();
   }
 
   @override

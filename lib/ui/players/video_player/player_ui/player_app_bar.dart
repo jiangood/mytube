@@ -1,49 +1,36 @@
 import 'package:flutter/material.dart';
 import 'package:line_icons/line_icons.dart';
-import 'package:provider/provider.dart';
 import 'package:mytube/languages/languages.dart';
-import 'package:mytube/providers/app_settings.dart';
-import 'package:mytube/providers/sleep_timer_provider.dart';
 import 'package:mytube/ui/animations/animated_icon.dart';
-import 'package:mytube/ui/sheets/background_listening_sheet.dart';
 import 'package:mytube/ui/text_styles.dart';
-import 'package:mytube/ui/ui_utils.dart';
 
 class VideoPlayerAppBar extends StatelessWidget {
   final String videoTitle;
   final Function() onMinimize;
   final bool interfaceLocked;
   final Function() onLockInterface;
-  final VoidCallback? onSleepTimerExpire;
+  final VoidCallback? onListen;
+  final VoidCallback? onPictureInPicture;
   const VideoPlayerAppBar({
     required this.videoTitle,
     required this.onMinimize,
     required this.interfaceLocked,
     required this.onLockInterface,
-    this.onSleepTimerExpire,
+    this.onListen,
+    this.onPictureInPicture,
     Key? key,
   }) : super(key: key);
-
-  // Background listening options, including the sleep timer
-  void _showBackgroundListeningSheet(BuildContext context) {
-    UiUtils.showModal(
-      context: context,
-      modal: BackgroundListeningSheet(onSleepTimerExpire: onSleepTimerExpire),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
     final languages = Languages.of(context)!;
-    final sleepTimer = Provider.of<SleepTimerProvider>(context);
-    final backgroundListening = AppSettings.enableBackgroundListening;
     return Container(
       margin: const EdgeInsets.all(12).copyWith(left: 0, top: 0, right: 4),
       child: Row(
         children: [
           const SizedBox(width: 6),
           Semantics(
-            label: Languages.of(context)!.labelMinimizePlayer,
+            label: languages.labelMinimizePlayer,
             child: IconButton(
               onPressed: () {
                 onMinimize();
@@ -71,34 +58,34 @@ class VideoPlayerAppBar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 4),
-          if (sleepTimer.isActive)
-            Padding(
-              padding: const EdgeInsets.only(right: 2),
-              child: Text(
-                sleepTimer.stopAfterCurrent
-                    ? languages.labelStopAfterCurrent
-                    : '${sleepTimer.remainingMinutes} ${languages.labelMinuteShort}',
-                style: smallTextStyle(
-                  context,
-                  bold: true,
-                ).copyWith(color: Colors.white, fontSize: 12),
-              ),
-            ),
+          // Enter the audio-only listening mode
           Semantics(
-            label: languages.labelBackgroundListening,
+            label: languages.labelListenToVideo,
             child: IconButton(
-              onPressed: () => _showBackgroundListeningSheet(context),
+              tooltip: languages.labelListenToVideoDescription,
+              onPressed: onListen,
               icon: Icon(
                 LineIcons.headphones,
                 size: 20,
-                color: backgroundListening || sleepTimer.isActive
-                    ? Theme.of(context).primaryColor
-                    : Colors.white,
+                color: Theme.of(context).primaryColor,
               ),
             ),
           ),
+          // Open the floating picture-in-picture window
+          if (onPictureInPicture != null)
+            Semantics(
+              label: languages.labelEnterPictureInPicture,
+              child: IconButton(
+                onPressed: onPictureInPicture,
+                icon: const Icon(
+                  Icons.picture_in_picture_alt_rounded,
+                  size: 20,
+                  color: Colors.white,
+                ),
+              ),
+            ),
           Semantics(
-            label: Languages.of(context)!.labelLockPlayerInterface,
+            label: languages.labelLockPlayerInterface,
             child: IconButton(
               onPressed: () {
                 onLockInterface();

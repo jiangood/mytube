@@ -7,20 +7,18 @@ video experience.
 
 ## Features
 
-+ Browse trending videos
 + Search videos with filters
-+ View, create and save video playlists
++ Open and play YouTube playlists
 + Subscribe to channels
 + Save videos to favorites
 + Watch history (can be paused in settings)
 + Video player with quality selection, comments, description and suggestions
 + Resume playback
 + Background listening (switches to audio-only playback automatically when the app is minimized)
-+ Sleep timer (stops after a chosen time, or after the current video finishes), grouped with background listening in the player
++ Listen to video mode (audio-only player with cover, playback speed and a sleep timer, playable with the screen off)
 + Picture-in-Picture support
 + Download videos up to full quality
 + Custom download folder for videos
-+ MyTube Link support (open/download videos from the browser extension)
 + System, Light & Dark themes
 + UI customizations
 + English and Simplified Chinese languages

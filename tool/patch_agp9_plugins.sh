@@ -27,10 +27,8 @@ if not pub_cache.is_dir():
 packages = [
     'android_path_provider-0.3.2',
     'device_info_plus-12.4.0',
-    'network_info_plus-7.0.0',
     'package_info_plus-9.0.1',
     'pick_or_save-2.2.4',
-    'sensors_plus-5.0.1',
     'share_plus-12.0.2',
     'wakelock_plus-1.5.2',
 ]

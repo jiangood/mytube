@@ -12,10 +12,12 @@ import 'package:mytube/internal/global.dart';
 import 'package:mytube/languages/languages.dart';
 import 'package:mytube/providers/content_provider.dart';
 import 'package:mytube/providers/download_provider.dart';
+import 'package:mytube/providers/listen_mode_provider.dart';
 import 'package:mytube/providers/media_provider.dart';
 import 'package:mytube/providers/sleep_timer_provider.dart';
 import 'package:mytube/providers/ui_provider.dart';
 import 'package:mytube/screens/home/home.dart';
+import 'package:mytube/services/picture_in_picture.dart';
 import 'package:mytube/screens/intro/intro.dart';
 import 'package:mytube/ui/components/fancy_scaffold.dart';
 import 'package:mytube/ui/components/nested_will_pop_scope.dart';
@@ -48,6 +50,9 @@ void main() async {
   // Initialize App Settings
   await AppSettings.initSettings();
 
+  // Picture-in-picture ("浮窗播放") support, when the device has it
+  await PictureInPictureService.instance.initialize();
+
   // Check for an init intent
   intent.Intent? initIntent;
   try {
@@ -57,19 +62,6 @@ void main() async {
       print(e.toString());
     }
   }
-
-  // Set System UI Mode
-  // if ((deviceInfo.version.sdkInt ?? 28) >= 29 && false) {
-  //   SystemChrome.setEnabledSystemUIMode(
-  //     SystemUiMode.edgeToEdge
-  //   );
-  //   SystemChrome.setSystemUIOverlayStyle(
-  //     const SystemUiOverlayStyle(
-  //       systemNavigationBarColor: Colors.transparent,
-  //       statusBarColor: Colors.transparent 
-  //     )
-  //   );
-  // }
 
   // Run App
   runApp(MyTube(initIntent: initIntent));
@@ -119,6 +111,9 @@ class _MyTubeState extends State<MyTube> {
         ),
         ChangeNotifierProvider<SleepTimerProvider>(
           create: (context) => SleepTimerProvider()
+        ),
+        ChangeNotifierProvider<ListenModeProvider>(
+          create: (context) => ListenModeProvider()
         ),
         ChangeNotifierProvider<ContentProvider>(
           create: (context) => ContentProvider()

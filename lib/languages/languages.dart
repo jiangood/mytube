@@ -97,7 +97,6 @@ abstract class Languages {
   String get labelMore;
 
   // Home Screen
-  String get labelTrending;
   String get labelFavorites;
 
   // Downloads Screen
@@ -133,12 +132,10 @@ abstract class Languages {
   String get labelShare;
   String get labelVideo;
   String get labelDownload;
-  String get labelPlaylist;
   String get labelVersion;
   String get labelCancel;
   String get labelGeneral;
   String get labelLibrary;
-  String get labelCreate;
   String get labelPlaylists;
   String get labelQuality;
   String get labelSubscribe;
@@ -148,8 +145,6 @@ abstract class Languages {
   String get labelNoFavoriteVideosDescription;
   String get labelNoSubscriptions;
   String get labelNoSubscriptionsDescription;
-  String get labelNoPlaylists;
-  String get labelNoPlaylistsDescription;
   String get labelSearch;
   String get labelSubscriptions;
   String get labelNoDownloadsCanceled;
@@ -164,8 +159,6 @@ abstract class Languages {
   String get labelWatchHistoryDescription;
   String get labelBackupAndRestore;
   String get labelBackupAndRestoreDescription;
-  String get labelMytubeLink;
-  String get labelMytubeLinkDescription;
   String get labelSeeMore;
   String get labelPleaseWaitAMoment;
   String get labelWeAreDone;
@@ -192,6 +185,14 @@ abstract class Languages {
   String get labelLockNavigationBarDescription;
   String get labelBackgroundListening;
   String get labelBackgroundListeningDescription;
+  // Listen to video (audio-only) mode
+  String get labelListenToVideo;
+  String get labelListenToVideoDescription;
+  String get labelListeningNow;
+  String get labelExitListening;
+  String get labelListenToVideoError;
+  String get labelRewind10;
+  String get labelForward10;
   String get labelHomeScreen;
   String get labelHomeScreenDescription;
   String get labelAbout;
@@ -226,31 +227,18 @@ abstract class Languages {
   String get labelVideoRemovedFromFavorites;
   String get labelVideoAddedToFavorites;
   String get labelDownloaded;
-  String get labelCreatePlaylist;
-  String get labelAddVideoToPlaylist;
   String get labelBackupDescription;
   String get labelBackupCreated;
   String get labelBackupRestored;
   String get labelRestoreDescription;
-  String get labelChannelSuggestions;
-  String get labelFetchingChannels;
   String get labelShareVideo;
   String get labelShareDescription;
-  String get labelRemoveFromPlaylists;
-  String get labelThisActionCannotBeUndone;
-  String get labelAddVideoToPlaylistDescription;
-  String get labelAddToPlaylists;
-  String get labelEditableOnceSaved;
-  String get labelPlaylistRemoved;
-  String get labelPlaylistSaved;
   String get labelRemoveFromFavorites;
   String get labelRemoveFromFavoritesDescription;
   String get labelSaveToFavorites;
   String get labelSaveToFavoritesDescription;
   String get labelSharePlaylist;
   String get labelRemoveThisVideoFromThisList;
-  String get labelPlaylistName;
-  String get labelCreateVideoPlaylist;
   String get labelSearchFilters;
   String get labelContains;
   String get labelPlaybackSpeed;
@@ -265,7 +253,6 @@ abstract class Languages {
   String get labelSubscribers;
   String get labelLikes;
   String get labelUnknown;
-  String get labelUser;
   String get labelBy;
   String get labelChapters;
   String get labelNoDescription;
@@ -274,6 +261,9 @@ abstract class Languages {
   String get labelPause;
   String get labelMinimizePlayer;
   String get labelLockPlayerInterface;
+  String get labelEnterPictureInPicture;
+  String get labelPictureInPicture;
+  String get labelPictureInPictureDescription;
   String get labelFullscreen;
   String get labelChangeLanguage;
   String get labelDynamicColors;
@@ -284,10 +274,6 @@ abstract class Languages {
   String get labelInAppUpdatesDescription;
   String get labelInAppUpdatesBodyBefore;
   String get labelInAppUpdatesBodyAfter;
-  String get labelSuggestionsView;
-  String get labelSuggestionsViewDescription;
-  String get labelCollapsed;
-  String get labelExpanded;
   String get labelHideSystemAppBar;
   String get labelHideSystemAppBarDescription;
   String get labelDisclaimer;
@@ -295,11 +281,9 @@ abstract class Languages {
   String get labelPersistentFilters;
   String get labelPersistentFiltersDescription;
   String get labelOptions;
-  String get labelVideoPlaylists;
   String get labelAreYouSureIrreversible;
   String get labelOpenVideoPlayer;
   String get labelShow;
-  String get labelDeviceIp;
   String get labelInitializing;
   String get labelQueued;
   String get labelDownloadingVideo;
