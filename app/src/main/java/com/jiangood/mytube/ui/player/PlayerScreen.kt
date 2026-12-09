@@ -44,8 +44,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FavoriteBorder
@@ -53,9 +51,6 @@ import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.PictureInPictureAlt
-import androidx.compose.material.icons.outlined.Replay10
-import androidx.compose.material.icons.outlined.Forward10
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -63,7 +58,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -71,7 +65,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -103,11 +96,9 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -118,11 +109,16 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.util.ExperimentalApi
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
-import androidx.media3.ui.AspectRatioFrameLayout
-import androidx.media3.ui.PlayerView
+import androidx.media3.ui.compose.material3.Player as Media3Player
+import androidx.media3.ui.compose.material3.PlayerDefaults
+import androidx.media3.ui.compose.material3.indicator.DurationText
+import androidx.media3.ui.compose.material3.indicator.PositionText
+import androidx.media3.ui.compose.material3.indicator.ProgressSlider
 import coil.compose.AsyncImage
 import com.jiangood.mytube.MainActivity
 import com.jiangood.mytube.R
@@ -132,7 +128,6 @@ import com.jiangood.mytube.data.model.AudioTrack
 import com.jiangood.mytube.data.model.AudioTrackKind
 import com.jiangood.mytube.data.model.ChannelDetails
 import com.jiangood.mytube.data.model.CommentItem
-import com.jiangood.mytube.data.model.SubtitleTrack
 import com.jiangood.mytube.data.model.VideoDetails
 import com.jiangood.mytube.playback.NowPlaying
 import com.jiangood.mytube.playback.PlaybackCommands
@@ -319,7 +314,6 @@ private fun PlayerContent(
     var selectedAudioIndex by remember(details.videoId, settings.audioLanguage) {
         mutableIntStateOf(chooseAudioIndex(details.audioTracks, settings.audioLanguage))
     }
-    var selectedSubtitleIndex by remember(details.videoId) { mutableIntStateOf(-1) }
     var resumePosition by remember { mutableLongStateOf(0L) }
     var resumeMillis by remember(details.videoId) { mutableStateOf<Long?>(null) }
     var resumeLoaded by remember(details.videoId) { mutableStateOf(false) }
@@ -334,13 +328,9 @@ private fun PlayerContent(
     var showQualitySheet by remember { mutableStateOf(false) }
     var showDownloadSheet by remember { mutableStateOf(false) }
     var showSpeedSheet by remember { mutableStateOf(false) }
-    var showSubtitleSheet by remember { mutableStateOf(false) }
     var playbackError by remember { mutableStateOf(false) }
-    var sliderPosition by remember { mutableStateOf<Float?>(null) }
     var descriptionExpanded by remember { mutableStateOf(false) }
     val downloadStarted = stringResource(R.string.download_started)
-    var seekFeedback by remember { mutableStateOf<Long?>(null) }
-    var feedbackId by remember { mutableIntStateOf(0) }
 
     BackHandler {
         if (isFullscreen) isFullscreen = false else onBack()
@@ -415,7 +405,6 @@ private fun PlayerContent(
         details.videoId,
         selectedQualityIndex,
         selectedAudioIndex,
-        selectedSubtitleIndex,
         resumeLoaded,
         sourceReload,
     ) {
@@ -441,7 +430,6 @@ private fun PlayerContent(
         val totalMs = (details.durationSeconds * 1000).takeIf { it > 0 }
         val candidate = resumePosition.takeIf { it > 0 } ?: saved
         val startPosition = if (totalMs != null && isNearEnd(candidate, totalMs)) 0L else candidate
-        val subtitle = details.subtitles.getOrNull(selectedSubtitleIndex)
         val shouldPlay = if (resumePosition > 0) playWhenReadyState else true
         val args = Bundle().apply {
             putString(PlaybackCommands.KEY_VIDEO_URL, videoUrl)
@@ -452,12 +440,6 @@ private fun PlayerContent(
             putString(PlaybackCommands.KEY_ARTWORK, details.thumbnailUrl)
             putLong(PlaybackCommands.KEY_POSITION, startPosition)
             putBoolean(PlaybackCommands.KEY_PLAY_WHEN_READY, shouldPlay)
-            subtitle?.let {
-                putString(PlaybackCommands.KEY_SUBTITLE_URL, it.url)
-                putString(PlaybackCommands.KEY_SUBTITLE_MIME, it.mimeType)
-                putString(PlaybackCommands.KEY_SUBTITLE_LANGUAGE, it.language)
-                putString(PlaybackCommands.KEY_SUBTITLE_LABEL, it.label)
-            }
         }
         resumePosition = 0
         playbackError = false
@@ -511,13 +493,6 @@ private fun PlayerContent(
         }
     }
 
-    LaunchedEffect(feedbackId) {
-        if (feedbackId > 0) {
-            delay(700)
-            seekFeedback = null
-        }
-    }
-
     DisposableEffect(fullscreen) {
         val activity = context.findActivity()
         val window = activity?.window
@@ -542,16 +517,6 @@ private fun PlayerContent(
         }
     }
 
-    fun seekBy(deltaMs: Long) {
-        val player = controller ?: return
-        val total = if (duration > 0) duration else player.duration
-        val target = (player.currentPosition + deltaMs).coerceIn(0L, max(total, 0L))
-        player.seekTo(target)
-        position = target
-        seekFeedback = deltaMs
-        feedbackId++
-    }
-
     fun toggleFullscreen() {
         isFullscreen = !isFullscreen
     }
@@ -574,27 +539,13 @@ private fun PlayerContent(
                 fullscreen = true,
                 controlsVisible = controlsVisible,
                 title = details.title,
-                isPlaying = isPlaying,
-                position = position,
-                duration = duration,
-                sliderPosition = sliderPosition,
                 speed = speed,
-                seekFeedback = seekFeedback,
                 qualitiesAvailable = details.qualities.isNotEmpty(),
-                subtitlesAvailable = details.subtitles.isNotEmpty(),
                 pipSupported = pipSupported,
                 onBack = onBack,
                 onToggleControls = { controlsVisible = !controlsVisible },
-                onSeekBy = ::seekBy,
-                onPlayPause = { controller?.let { if (it.isPlaying) it.pause() else it.play() } },
-                onSliderChange = { sliderPosition = it },
-                onSliderFinished = {
-                    sliderPosition?.let { controller?.seekTo(it.toLong()) }
-                    sliderPosition = null
-                },
                 onFullscreen = ::toggleFullscreen,
                 onQuality = { showQualitySheet = true },
-                onCaptions = { showSubtitleSheet = true },
                 onSpeed = { showSpeedSheet = true },
                 onListen = { onListenClick(details.videoId) },
                 onDownload = { showDownloadSheet = true },
@@ -623,27 +574,13 @@ private fun PlayerContent(
                 fullscreen = false,
                 controlsVisible = controlsVisible,
                 title = details.title,
-                isPlaying = isPlaying,
-                position = position,
-                duration = duration,
-                sliderPosition = sliderPosition,
                 speed = speed,
-                seekFeedback = seekFeedback,
                 qualitiesAvailable = details.qualities.isNotEmpty(),
-                subtitlesAvailable = details.subtitles.isNotEmpty(),
                 pipSupported = pipSupported,
                 onBack = onBack,
                 onToggleControls = { controlsVisible = !controlsVisible },
-                onSeekBy = ::seekBy,
-                onPlayPause = { controller?.let { if (it.isPlaying) it.pause() else it.play() } },
-                onSliderChange = { sliderPosition = it },
-                onSliderFinished = {
-                    sliderPosition?.let { controller?.seekTo(it.toLong()) }
-                    sliderPosition = null
-                },
                 onFullscreen = ::toggleFullscreen,
                 onQuality = { showQualitySheet = true },
-                onCaptions = { showSubtitleSheet = true },
                 onSpeed = { showSpeedSheet = true },
                 onListen = { onListenClick(details.videoId) },
                 onDownload = { showDownloadSheet = true },
@@ -840,21 +777,9 @@ private fun PlayerContent(
         )
     }
 
-    if (showSubtitleSheet) {
-        SubtitleSheet(
-            subtitles = details.subtitles,
-            selectedIndex = selectedSubtitleIndex,
-            onSelect = { index ->
-                resumePosition = controller?.currentPosition ?: 0L
-                selectedSubtitleIndex = index
-                showSubtitleSheet = false
-            },
-            onDismiss = { showSubtitleSheet = false },
-        )
-    }
 }
 
-@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@androidx.annotation.OptIn(UnstableApi::class, ExperimentalApi::class)
 @Composable
 private fun PlayerSurface(
     controller: MediaController?,
@@ -864,24 +789,13 @@ private fun PlayerSurface(
     fullscreen: Boolean,
     controlsVisible: Boolean,
     title: String,
-    isPlaying: Boolean,
-    position: Long,
-    duration: Long,
-    sliderPosition: Float?,
     speed: Float,
-    seekFeedback: Long?,
     qualitiesAvailable: Boolean,
-    subtitlesAvailable: Boolean,
     pipSupported: Boolean,
     onBack: () -> Unit,
     onToggleControls: () -> Unit,
-    onSeekBy: (Long) -> Unit,
-    onPlayPause: () -> Unit,
-    onSliderChange: (Float) -> Unit,
-    onSliderFinished: () -> Unit,
     onFullscreen: () -> Unit,
     onQuality: () -> Unit,
-    onCaptions: () -> Unit,
     onSpeed: () -> Unit,
     onListen: () -> Unit,
     onDownload: () -> Unit,
@@ -890,15 +804,6 @@ private fun PlayerSurface(
     modifier: Modifier = Modifier,
 ) {
     var showMenu by remember { mutableStateOf(false) }
-    val sliderColors = SliderDefaults.colors(
-        thumbColor = Color.White,
-        activeTrackColor = MaterialTheme.colorScheme.primary,
-        inactiveTrackColor = Color.White.copy(alpha = 0.35f),
-    )
-    val playButtonSize = if (fullscreen) 64.dp else 56.dp
-    val playIconSize = if (fullscreen) 36.dp else 32.dp
-    val skipIconSize = if (fullscreen) 32.dp else 28.dp
-    val transportSpacing = if (fullscreen) 16.dp else 8.dp
     val topModifier = if (fullscreen) {
         Modifier
             .fillMaxWidth()
@@ -920,76 +825,34 @@ private fun PlayerSurface(
             )
             .padding(horizontal = 4.dp, vertical = 2.dp)
     }
+    val showControls = controlsVisible && !inPip
+
+    LaunchedEffect(showControls) {
+        if (!showControls) showMenu = false
+    }
 
     Box(
         modifier = modifier
             .background(Color.Black)
-            .pointerInput(fullscreen, inPip) {
+            .pointerInput(inPip) {
                 if (!inPip) {
-                    detectTapGestures(
-                        onTap = { onToggleControls() },
-                        onDoubleTap = { offset ->
-                            val delta = when {
-                                offset.x < size.width / 3f -> -10_000L
-                                offset.x > size.width * 2f / 3f -> 10_000L
-                                else -> 0L
-                            }
-                            if (delta != 0L) onSeekBy(delta)
-                        },
-                    )
+                    detectTapGestures(onTap = { onToggleControls() })
                 }
             },
     ) {
-        AndroidView(
-            factory = { ctx ->
-                PlayerView(ctx).apply {
-                    useController = false
-                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                    setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
-                }
-            },
-            update = { it.player = controller },
+        Media3Player(
+            player = controller,
             modifier = Modifier.fillMaxSize(),
-        )
-
-        if (isBuffering && !playbackError && !inPip) {
-            CircularProgressIndicator(
-                modifier = Modifier.align(Alignment.Center),
-                color = Color.White,
-            )
-        }
-
-        if (playbackError && !inPip) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .background(Color.Black.copy(alpha = 0.82f), RoundedCornerShape(12.dp))
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = stringResource(R.string.playback_failed),
-                    color = Color.White,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Button(
-                    onClick = onRetry,
-                    modifier = Modifier.padding(top = 12.dp),
+            contentScale = ContentScale.Fit,
+            showControls = showControls,
+            topControls = { _, _ ->
+                PlayerDefaults.TopControls(
+                    player = controller,
+                    visible = showControls,
+                    modifier = topModifier,
                 ) {
-                    Text(stringResource(R.string.retry))
-                }
-            }
-        }
-
-        if (!inPip) {
-            AnimatedVisibility(
-                visible = controlsVisible,
-                enter = fadeIn(),
-                exit = fadeOut(),
-            ) {
-                Column(modifier = Modifier.fillMaxSize()) {
                     Row(
-                        modifier = topModifier,
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         IconButton(onClick = onBack) {
@@ -1009,6 +872,19 @@ private fun PlayerSurface(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        IconButton(onClick = onFullscreen) {
+                            Icon(
+                                imageVector = if (fullscreen) {
+                                    Icons.Outlined.FullscreenExit
+                                } else {
+                                    Icons.Outlined.Fullscreen
+                                },
+                                contentDescription = stringResource(
+                                    if (fullscreen) R.string.exit_fullscreen else R.string.fullscreen,
+                                ),
+                                tint = Color.White,
+                            )
+                        }
                         Box {
                             IconButton(onClick = { showMenu = true }) {
                                 Icon(
@@ -1027,15 +903,6 @@ private fun PlayerSurface(
                                         onClick = {
                                             showMenu = false
                                             onQuality()
-                                        },
-                                    )
-                                }
-                                if (subtitlesAvailable) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.captions)) },
-                                        onClick = {
-                                            showMenu = false
-                                            onCaptions()
                                         },
                                     )
                                 }
@@ -1081,66 +948,23 @@ private fun PlayerSurface(
                             }
                         }
                     }
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(transportSpacing),
-                        ) {
-                            IconButton(onClick = { onSeekBy(-10_000) }) {
-                                Icon(
-                                    Icons.Outlined.Replay10,
-                                    contentDescription = stringResource(R.string.skip_back),
-                                    tint = Color.White,
-                                    modifier = Modifier.size(skipIconSize),
-                                )
-                            }
-                            FilledIconButton(
-                                onClick = onPlayPause,
-                                modifier = Modifier.size(playButtonSize),
-                            ) {
-                                Icon(
-                                    imageVector = if (isPlaying) {
-                                        Icons.Filled.Pause
-                                    } else {
-                                        Icons.Filled.PlayArrow
-                                    },
-                                    contentDescription = stringResource(
-                                        if (isPlaying) R.string.pause else R.string.play,
-                                    ),
-                                    modifier = Modifier.size(playIconSize),
-                                )
-                            }
-                            IconButton(onClick = { onSeekBy(10_000) }) {
-                                Icon(
-                                    Icons.Outlined.Forward10,
-                                    contentDescription = stringResource(R.string.skip_forward),
-                                    tint = Color.White,
-                                    modifier = Modifier.size(skipIconSize),
-                                )
-                            }
-                        }
-
-                        if (seekFeedback != null) {
-                            Box(
-                                modifier = Modifier
-                                    .background(Color.Black.copy(alpha = 0.7f), CircleShape)
-                                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                            ) {
-                                Text(
-                                    text = if (seekFeedback < 0) "−10s" else "+10s",
-                                    color = Color.White,
-                                    style = MaterialTheme.typography.titleMedium,
-                                )
-                            }
-                        }
-                    }
-
+                }
+            },
+            centerControls = { _, _ ->
+                PlayerDefaults.CenterControls(
+                    player = controller,
+                    visible = showControls,
+                    modifier = Modifier.fillMaxWidth(),
+                    backSecondary = {},
+                    forwardSecondary = {},
+                )
+            },
+            bottomControls = { _, _ ->
+                AnimatedVisibility(
+                    visible = showControls,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1164,61 +988,64 @@ private fun PlayerSurface(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                text = Formats.duration(
-                                    (sliderPosition ?: position.toFloat()).toLong() / 1000,
-                                ),
+                            PositionText(
+                                player = controller,
                                 modifier = Modifier
                                     .widthIn(min = 44.dp)
                                     .padding(end = 4.dp),
                                 color = Color.White,
-                                style = MaterialTheme.typography.labelMedium,
-                                textAlign = TextAlign.End,
-                                maxLines = 1,
-                                softWrap = false,
                             )
-                            Slider(
-                                value = sliderPosition ?: position.toFloat(),
-                                onValueChange = onSliderChange,
-                                onValueChangeFinished = onSliderFinished,
-                                valueRange = 0f..max(duration, 1L).toFloat(),
-                                colors = sliderColors,
+                            ProgressSlider(
+                                player = controller,
                                 modifier = Modifier
                                     .weight(1f)
                                     .padding(horizontal = 8.dp),
+                                colors = SliderDefaults.colors(
+                                    thumbColor = Color.White,
+                                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                                    inactiveTrackColor = Color.White.copy(alpha = 0.35f),
+                                ),
                             )
-                            Text(
-                                text = Formats.duration(duration / 1000),
+                            DurationText(
+                                player = controller,
                                 modifier = Modifier
                                     .widthIn(min = 44.dp)
                                     .padding(start = 4.dp),
                                 color = Color.White,
-                                style = MaterialTheme.typography.labelMedium,
-                                textAlign = TextAlign.Start,
-                                maxLines = 1,
-                                softWrap = false,
                             )
-                            IconButton(onClick = onFullscreen) {
-                                Icon(
-                                    imageVector = if (fullscreen) {
-                                        Icons.Outlined.FullscreenExit
-                                    } else {
-                                        Icons.Outlined.Fullscreen
-                                    },
-                                    contentDescription = stringResource(
-                                        if (fullscreen) {
-                                            R.string.exit_fullscreen
-                                        } else {
-                                            R.string.fullscreen
-                                        },
-                                    ),
-                                    tint = Color.White,
-                                )
-                            }
                         }
                     }
                 }
-            }
+            },
+            errorOverlay = {
+                if (playbackError && !inPip) {
+                    Column(
+                        modifier = Modifier
+                            .background(Color.Black.copy(alpha = 0.82f), RoundedCornerShape(12.dp))
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.playback_failed),
+                            color = Color.White,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Button(
+                            onClick = onRetry,
+                            modifier = Modifier.padding(top = 12.dp),
+                        ) {
+                            Text(stringResource(R.string.retry))
+                        }
+                    }
+                }
+            },
+        )
+
+        if (isBuffering && !playbackError && !inPip) {
+            CircularProgressIndicator(
+                modifier = Modifier.align(Alignment.Center),
+                color = Color.White,
+            )
         }
     }
 }
@@ -1692,67 +1519,6 @@ private fun SpeedSheet(
                         },
                     )
                 }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SubtitleSheet(
-    subtitles: List<SubtitleTrack>,
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding(),
-            contentPadding = PaddingValues(bottom = 24.dp),
-        ) {
-            item {
-                Text(
-                    text = stringResource(R.string.captions),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            item {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.captions_off)) },
-                    trailingContent = {
-                        if (selectedIndex < 0) {
-                            Icon(Icons.Outlined.Check, contentDescription = null)
-                        }
-                    },
-                    modifier = Modifier.clickable { onSelect(-1) },
-                )
-            }
-            items(subtitles.indices.toList(), key = { it }) { index ->
-                val subtitle = subtitles[index]
-                val auto = stringResource(R.string.captions_auto)
-                val language = subtitle.language
-                ListItem(
-                    headlineContent = { Text(subtitle.label) },
-                    supportingContent = {
-                        val parts = buildList {
-                            if (subtitle.autoGenerated) add(auto)
-                            language?.takeIf { it.isNotBlank() }?.let(::add)
-                        }
-                        if (parts.isNotEmpty()) {
-                            Text(parts.joinToString(" · "))
-                        }
-                    },
-                    trailingContent = {
-                        if (index == selectedIndex) {
-                            Icon(Icons.Outlined.Check, contentDescription = null)
-                        }
-                    },
-                    modifier = Modifier.clickable { onSelect(index) },
-                )
             }
         }
     }

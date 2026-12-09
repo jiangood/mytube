@@ -131,13 +131,8 @@
     <string name="confirm_restore_message">This replaces your library and download list with the selected backup.</string>
     <string name="fullscreen">Fullscreen</string>
     <string name="exit_fullscreen">Exit fullscreen</string>
-    <string name="skip_back">Back 10 seconds</string>
-    <string name="skip_forward">Forward 10 seconds</string>
     <string name="playback_speed">Playback speed</string>
     <string name="quality_audio">Quality and audio</string>
-    <string name="captions">Captions</string>
-    <string name="captions_off">Off</string>
-    <string name="captions_auto">Auto-generated</string>
     <string name="picture_in_picture">Picture-in-picture</string>
     <string name="playback_failed">Couldn\'t play this video. Please try again.</string>
     <string name="comments_failed">Couldn\'t load comments</string>

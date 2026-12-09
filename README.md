@@ -13,8 +13,8 @@ data.
 + Channels with Videos/About tabs, and playlists with cover, author and count
 + Portrait player with inline title, actions, channel, description, comments and
 + related videos; landscape or tap enters immersive fullscreen
-+ Player controls with 10-second skip, double-tap seek, speed, captions, quality,
-+ audio tracks, auto-play next and picture-in-picture
++ Player controls with 10-second skip, speed, quality, audio tracks, auto-play
++ next and picture-in-picture
 + Background playback, picture-in-picture and a global mini player with progress
 + Listen mode with playback speed and a sleep timer (including end of video)
 + Favorites, watch history, subscriptions, watched-progress indicators and resume
