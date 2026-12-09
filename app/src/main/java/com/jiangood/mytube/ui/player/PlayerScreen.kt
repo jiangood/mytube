@@ -14,6 +14,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -65,14 +66,18 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -85,10 +90,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -113,11 +121,9 @@ import androidx.media3.session.SessionToken
 import androidx.media3.ui.compose.material3.Player as Media3Player
 import androidx.media3.ui.compose.material3.PlayerDefaults
 import androidx.media3.ui.compose.material3.buttons.PlayPauseButton
-import androidx.media3.ui.compose.material3.buttons.SeekBackButton
-import androidx.media3.ui.compose.material3.buttons.SeekForwardButton
 import androidx.media3.ui.compose.material3.indicator.DurationText
 import androidx.media3.ui.compose.material3.indicator.PositionText
-import androidx.media3.ui.compose.material3.indicator.ProgressSlider
+import androidx.media3.ui.compose.indicators.ProgressIndicator
 import coil.compose.AsyncImage
 import com.jiangood.mytube.MainActivity
 import com.jiangood.mytube.R
@@ -982,49 +988,7 @@ private fun PlayerSurface(
                     }
                 }
             },
-            centerControls = { _, _ ->
-                PlayerDefaults.CenterControls(
-                    player = controller,
-                    visible = showControls,
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(
-                        20.dp,
-                        Alignment.CenterHorizontally,
-                    ),
-                    backSecondary = {},
-                    back = { player ->
-                        SeekBackButton(
-                            player = player,
-                            modifier = Modifier
-                                .size(42.dp)
-                                .background(Color.Black.copy(alpha = 0.42f), CircleShape),
-                            iconSize = 20.dp,
-                            tint = Color.White,
-                        )
-                    },
-                    central = { player ->
-                        PlayPauseButton(
-                            player = player,
-                            modifier = Modifier
-                                .size(54.dp)
-                                .background(Color.Black.copy(alpha = 0.5f), CircleShape),
-                            iconSize = 28.dp,
-                            tint = Color.White,
-                        )
-                    },
-                    forward = { player ->
-                        SeekForwardButton(
-                            player = player,
-                            modifier = Modifier
-                                .size(42.dp)
-                                .background(Color.Black.copy(alpha = 0.42f), CircleShape),
-                            iconSize = 20.dp,
-                            tint = Color.White,
-                        )
-                    },
-                    forwardSecondary = {},
-                )
-            },
+            centerControls = null,
             bottomControls = { _, _ ->
                 AnimatedVisibility(
                     visible = showControls,
@@ -1054,28 +1018,33 @@ private fun PlayerSurface(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            CompositionLocalProvider(
+                                LocalMinimumInteractiveComponentSize provides 0.dp,
+                            ) {
+                                PlayPauseButton(
+                                    player = controller,
+                                    modifier = Modifier.size(32.dp),
+                                    iconSize = 18.dp,
+                                    tint = Color.White,
+                                )
+                            }
                             PositionText(
                                 player = controller,
                                 modifier = Modifier
-                                    .widthIn(min = 44.dp)
-                                    .padding(end = 4.dp),
+                                    .widthIn(min = 40.dp)
+                                    .padding(start = 2.dp, end = 4.dp),
                                 color = Color.White,
                             )
-                            ProgressSlider(
+                            CompactProgressSlider(
                                 player = controller,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .padding(horizontal = 8.dp),
-                                colors = SliderDefaults.colors(
-                                    thumbColor = Color.White,
-                                    activeTrackColor = MaterialTheme.colorScheme.primary,
-                                    inactiveTrackColor = Color.White.copy(alpha = 0.35f),
-                                ),
+                                    .padding(horizontal = 4.dp),
                             )
                             DurationText(
                                 player = controller,
                                 modifier = Modifier
-                                    .widthIn(min = 44.dp)
+                                    .widthIn(min = 40.dp)
                                     .padding(start = 4.dp),
                                 color = Color.White,
                             )
@@ -1114,6 +1083,79 @@ private fun PlayerSurface(
                     .size(32.dp),
                 color = Color.White,
                 strokeWidth = 3.dp,
+            )
+        }
+    }
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CompactProgressSlider(
+    player: Player?,
+    modifier: Modifier = Modifier,
+    thumbColor: Color = Color.White,
+    activeTrackColor: Color = MaterialTheme.colorScheme.primary,
+    inactiveTrackColor: Color = Color.White.copy(alpha = 0.35f),
+) {
+    var trackWidthPx by remember { mutableIntStateOf(0) }
+    ProgressIndicator(
+        player = player,
+        totalTickCount = trackWidthPx,
+    ) {
+        var isDragging by remember { mutableStateOf(false) }
+        var seekPosition by remember { mutableFloatStateOf(0f) }
+        val enabled = changingProgressEnabled
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+            Slider(
+                value = if (isDragging) seekPosition else currentPositionProgress,
+                onValueChange = {
+                    isDragging = true
+                    seekPosition = it
+                },
+                onValueChangeFinished = {
+                    updateCurrentPositionProgress(seekPosition)
+                    isDragging = false
+                },
+                modifier = modifier
+                    .height(20.dp)
+                    .onSizeChanged { (width, _) -> trackWidthPx = width },
+                enabled = enabled,
+                colors = SliderDefaults.colors(
+                    thumbColor = thumbColor,
+                    activeTrackColor = activeTrackColor,
+                    inactiveTrackColor = inactiveTrackColor,
+                ),
+                thumb = {
+                    Box(
+                        modifier = Modifier
+                            .size(12.dp)
+                            .background(thumbColor, CircleShape),
+                    )
+                },
+                track = { state ->
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp),
+                    ) {
+                        val centerY = size.height / 2f
+                        drawLine(
+                            color = inactiveTrackColor,
+                            start = Offset(0f, centerY),
+                            end = Offset(size.width, centerY),
+                            strokeWidth = size.height,
+                            cap = StrokeCap.Round,
+                        )
+                        drawLine(
+                            color = activeTrackColor,
+                            start = Offset(0f, centerY),
+                            end = Offset(size.width * state.value, centerY),
+                            strokeWidth = size.height,
+                            cap = StrokeCap.Round,
+                        )
+                    }
+                },
             )
         }
     }
