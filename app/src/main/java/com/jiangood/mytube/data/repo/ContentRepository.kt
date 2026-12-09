@@ -144,7 +144,7 @@ class ContentRepository(context: Context) {
         )
     }
 
-    suspend fun channelVideos(channelId: String, page: Any?): PagedVideos =
+    suspend fun channelVideos(channelId: String, page: Any? = null): PagedVideos =
         withContext(Dispatchers.IO) {
             val service = Extractor.service
             val url = YouTubeUrl.channelUrl(channelId)
@@ -155,11 +155,19 @@ class ContentRepository(context: Context) {
                 listOf("videos"),
                 "",
             )
-            val more = ChannelTabInfo.getMoreItems(service, handler, page as Page)
-            PagedVideos(
-                items = more.items.filterIsInstance<StreamInfoItem>().map(::toVideoItem),
-                nextPage = more.nextPage,
-            )
+            if (page is Page) {
+                val more = ChannelTabInfo.getMoreItems(service, handler, page)
+                PagedVideos(
+                    items = more.items.filterIsInstance<StreamInfoItem>().map(::toVideoItem),
+                    nextPage = more.nextPage,
+                )
+            } else {
+                val info = ChannelTabInfo.getInfo(service, handler)
+                PagedVideos(
+                    items = info.relatedItems.filterIsInstance<StreamInfoItem>().map(::toVideoItem),
+                    nextPage = info.nextPage,
+                )
+            }
         }
 
     suspend fun playlist(playlistId: String, page: Any? = null): PlaylistPage =

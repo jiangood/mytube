@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.1
+
+### Fixes
+- Fixed the Home subscription feed failing with a generic error because the
+  first page of each channel was requested as a pagination page.
+
 ## 2.1.0
 
 ### Player
