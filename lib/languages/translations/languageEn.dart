@@ -425,6 +425,8 @@ class LanguageEn extends Languages {
   @override
   String get labelSharedFromApp => 'Shared from MyTube';
   @override
+  String get labelNoComments => 'No comments yet';
+  @override
   String get labelChannels => 'Channels';
   @override
   String get labelMusicSongs => 'Music songs';

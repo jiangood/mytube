@@ -158,6 +158,75 @@ class _VideoPlayerCommentsCollapsedState extends State<VideoPlayerCommentsCollap
 
 }
 
+
+class VideoPlayerCommentsInline extends StatelessWidget {
+  const VideoPlayerCommentsInline({
+    required this.comments,
+    required this.commentsAvailable,
+    required this.onSeek,
+    super.key});
+  final List<YoutubeComment> comments;
+  final bool commentsAvailable;
+  final Function(Duration) onSeek;
+
+  @override
+  Widget build(BuildContext context) {
+    final pinned = comments.firstWhereOrNull((comment) => comment.pinned ?? false);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 16, right: 16, bottom: 8),
+            child: Text(
+              Languages.of(context)!.labelComments,
+              style: subtitleTextStyle(context).copyWith(fontWeight: FontWeight.bold, letterSpacing: 0.2),
+            ),
+          ),
+          if (!commentsAvailable)
+            Padding(
+              padding: const EdgeInsets.only(left: 16, right: 16, bottom: 16),
+              child: Text(Languages.of(context)!.labelNoComments, style: smallTextStyle(context, opacity: 0.6)),
+            )
+          else if (comments.isEmpty)
+            _commentsShimmer(context)
+          else ...[
+            if (pinned != null) videoCommentTile(context, pinned, onSeek: onSeek),
+            for (final comment in comments)
+              if (!(comment.pinned ?? false)) videoCommentTile(context, comment, onSeek: onSeek),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _commentsShimmer(BuildContext context) {
+    return Column(
+      children: List.generate(3, (index) => Padding(
+        padding: const EdgeInsets.only(left: 16, right: 16, bottom: 16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const ShimmerContainer(width: 34, height: 34, borderRadius: BorderRadius.all(Radius.circular(100))),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ShimmerContainer(width: MediaQuery.of(context).size.width*0.35, height: 12, borderRadius: BorderRadius.circular(100)),
+                  const SizedBox(height: 6),
+                  ShimmerContainer(width: MediaQuery.of(context).size.width*0.7, height: 12, borderRadius: BorderRadius.circular(100)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      )),
+    );
+  }
+}
+
 class VideoPlayerCommentsExpanded extends StatelessWidget {
   const VideoPlayerCommentsExpanded({
     required this.comments,
@@ -230,6 +299,15 @@ class VideoPlayerCommentsExpanded extends StatelessWidget {
   }
 
   Widget _commentTile(BuildContext context, YoutubeComment comment) {
+    return videoCommentTile(context, comment, onSeek: onSeek);
+  }
+}
+
+Widget videoCommentTile(
+  BuildContext context,
+  YoutubeComment comment, {
+  required Function(Duration) onSeek,
+}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 20, left: 8, right: 8),
       child: Row(
@@ -326,4 +404,3 @@ class VideoPlayerCommentsExpanded extends StatelessWidget {
     );
   }
 
-}

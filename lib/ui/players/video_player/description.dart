@@ -14,6 +14,72 @@ import 'package:mytube/ui/text_styles.dart';
 import 'package:transparent_image/transparent_image.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
+
+/// Full description shown directly on the video page.
+///
+/// YouTube descriptions can be long, but they are presented flat here instead
+/// of hiding most of the text behind a "see more" action.
+class VideoPlayerDescriptionInline extends StatelessWidget {
+  const VideoPlayerDescriptionInline({
+    required this.info,
+    required this.onSeek,
+    super.key});
+  final VideoInfo info;
+  final Function(Duration) onSeek;
+
+  @override
+  Widget build(BuildContext context) {
+    final description = info.description ?? '';
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 16, right: 16, bottom: 8),
+            child: Text(
+              Languages.of(context)!.labelDescription,
+              style: subtitleTextStyle(context).copyWith(fontWeight: FontWeight.bold, letterSpacing: 0.2),
+            ),
+          ),
+          if (description.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(left: 16, right: 16),
+              child: Text(Languages.of(context)!.labelNoDescription, style: smallTextStyle(context, opacity: 0.6)),
+            )
+          else
+            Consumer<MediaProvider>(
+              builder: (context, provider, _) {
+                return Padding(
+                  padding: const EdgeInsets.only(left: 16, right: 16),
+                  child: HtmlWidget(
+                    description,
+                    textStyle: smallTextStyle(context, opacity: 0.8),
+                    onTapUrl: (url) {
+                      if (url.contains('&t=')) {
+                        final seconds = int.tryParse(url.split('&t=').last);
+                        if (seconds != null) onSeek(Duration(seconds: seconds));
+                      } else {
+                        launchUrlString(url, mode: LaunchMode.externalApplication);
+                      }
+                      return true;
+                    },
+                    customStylesBuilder: (element) {
+                      if (element.localName?.contains('a') ?? false) {
+                        return {'color': '#${ColorUtils.toHex(provider.currentColors.vibrant!)}'};
+                      }
+                      return null;
+                    },
+                  ),
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class VideoPlayerDescription extends StatefulWidget {
   const VideoPlayerDescription({
     required this.info,

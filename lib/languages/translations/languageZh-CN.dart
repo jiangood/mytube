@@ -416,6 +416,8 @@ class LanguageZhCN extends Languages {
   @override
   String get labelSharedFromApp => '来自 MyTube 的分享';
   @override
+  String get labelNoComments => '还没有评论';
+  @override
   String get labelChannels => '频道';
   @override
   String get labelMusicSongs => '音乐';

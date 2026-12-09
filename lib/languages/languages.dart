@@ -306,6 +306,7 @@ abstract class Languages {
   String get labelDownloadingAudio;
   String get labelSavingDownload;
   String get labelSharedFromApp;
+  String get labelNoComments;
   String get labelChannels;
   String get labelMusicSongs;
   String get labelMusicVideos;

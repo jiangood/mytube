@@ -454,8 +454,10 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
   void playNext() {
     final contentProvider = Provider.of<ContentProvider>(context, listen: false);
     if (widget.content.infoItem is StreamInfoItem) {
+      final related = contentProvider.playingContent?.videoSuggestionsController.relatedStreams;
+      if (related == null || related.isEmpty) return;
       contentProvider.loadVideoPlayer(
-        contentProvider.playingContent!.videoSuggestionsController.relatedStreams?.first,
+        related.first,
         previousUrl: contentProvider.playingContent?.infoItem.url);
     } else {
       contentProvider.loadNextPlaylistVideo();

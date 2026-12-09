@@ -27,7 +27,6 @@ import 'package:mytube/ui/components/text_icon_button.dart';
 import 'package:mytube/ui/menus/download_content_menu.dart';
 import 'package:mytube/ui/players/video_player/comments.dart';
 import 'package:mytube/ui/players/video_player/description.dart';
-import 'package:mytube/ui/players/video_player/suggestions.dart';
 import 'package:mytube/ui/sheets/add_to_stream_playlist.dart';
 import 'package:mytube/ui/sheets/snack_bar.dart';
 import 'package:mytube/ui/text_styles.dart';
@@ -51,9 +50,6 @@ class _VideoPlayerContentState extends State<VideoPlayerContent> with TickerProv
   // Our current list of comments
   List<YoutubeComment> comments = [];
 
-  // Our current list of video or playlist suggestions
-  List<dynamic> relatedStreams = [];
-
   // Indicate if this videos has comments available
   bool commentsAvailable = true;
 
@@ -76,9 +72,9 @@ class _VideoPlayerContentState extends State<VideoPlayerContent> with TickerProv
         loadComments(widget.videoDetails!.videoInfo.url!);
         loadSuggestions(widget.videoDetails!.videoInfo.url!);
       } else {
+        widget.content.videoSuggestionsController.relatedStreams = null;
         setState(() {
           comments.clear();
-          relatedStreams.clear();
         });
       }
     }
@@ -102,19 +98,17 @@ class _VideoPlayerContentState extends State<VideoPlayerContent> with TickerProv
     });
   }
 
-  // Load video suggestions
+  // Load the related streams that autoplay uses for its "play next" overlay.
+  // They are no longer listed on the page: that space shows the comments.
   void loadSuggestions(String url) {
-    setState(() {
-      relatedStreams.clear();
-    });
     VideoExtractor.getRelatedStreams(url).then((value) {
-      relatedStreams = value;
       final contentProvider = Provider.of<ContentProvider>(context, listen: false);
-      // Remove first item if it's the one currently playing
-      if (contentProvider.playingContent!.infoItem == relatedStreams.first) {
-        relatedStreams.removeAt(0);
+      final streams = List<dynamic>.from(value);
+      // Remove the first item when it is the video currently playing
+      if (streams.isNotEmpty && contentProvider.playingContent?.infoItem == streams.first) {
+        streams.removeAt(0);
       }
-      setState(() {});
+      widget.content.videoSuggestionsController.relatedStreams = streams;
     });
   }
 
@@ -152,40 +146,42 @@ class _VideoPlayerContentState extends State<VideoPlayerContent> with TickerProv
   }
 
   Widget _playerBody() {
-    ContentProvider contentProvider = Provider.of(context);
     return CustomScrollView(
       
       slivers: [
         const SliverToBoxAdapter(child: SizedBox(height: 12)),
-        // Video Title and Show More Button
+        // Video Title
         SliverToBoxAdapter(child: _playerTitle()),
         const SliverToBoxAdapter(child: SizedBox(height: 6)),
         // Action Buttons (Like, dislike, download, etc...)
         SliverToBoxAdapter(child: _playerActions()),
+        // Description shown inline instead of behind a "see more" page
+        if (widget.content.videoDetails != null)
         SliverToBoxAdapter(
-          child: GestureDetector(
-            onTap: () {
-              contentProvider.showComments = true;
+          child: VideoPlayerDescriptionInline(
+            info: widget.content.videoDetails!.videoInfo,
+            onSeek: (position) {
+              widget.content.videoPlayerController.videoPlayerController?.seekTo(position);
             },
-            child: Padding(
-              padding: const EdgeInsets.only(left: 12, right: 12),
-              child: VideoPlayerCommentsCollapsed(
-                comments: comments..sort((a, b) => (b.likeCount??0).compareTo((a.likeCount??0))),
-                commentsAvailable: commentsAvailable,
-              ),
-            ),
           ),
         ),
-        const SliverToBoxAdapter(child: SizedBox(height: 16)),
-        // Video Suggestions
-        VideoPlayerSuggestions(suggestions: relatedStreams),
+        const SliverToBoxAdapter(child: SizedBox(height: 8)),
+        // Comments fill the space the related video suggestions used to use
+        SliverToBoxAdapter(
+          child: VideoPlayerCommentsInline(
+            comments: comments..sort((a, b) => (b.likeCount??0).compareTo((a.likeCount??0))),
+            commentsAvailable: commentsAvailable,
+            onSeek: (position) {
+              widget.content.videoPlayerController.videoPlayerController?.seekTo(position);
+            },
+          ),
+        ),
         SliverToBoxAdapter(child: SizedBox(height: widget.content.infoItem is PlaylistInfoItem ? kToolbarHeight+32 : 0))
       ],
     );
   }
 
   Widget _playerTitle() {
-    ContentProvider contentProvider = Provider.of(context);
     StreamInfoItem? infoItem = widget.content.infoItem is StreamInfoItem ? widget.content.infoItem : null;
     VideoInfo? videoInfo = widget.content.videoDetails?.videoInfo;
     final views = (infoItem?.viewCount != null || videoInfo != null) ? "${NumberFormat.compact().format(infoItem?.viewCount ?? videoInfo?.viewCount)} ${Languages.of(context)!.labelViews}" : '-1';
@@ -211,15 +207,6 @@ class _VideoPlayerContentState extends State<VideoPlayerContent> with TickerProv
                         Text((views.contains('-1') ? "" : ("$views  •  ${date.isNotEmpty ? timeago.format(DateTime.parse(date), locale: timeagoLocaleFor(appLanguageCode)) : ''}")), style: smallTextStyle(context, opacity: 0.6).copyWith(fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
                       ],
                     )
-                  ),
-                  Semantics(
-                    label: Languages.of(context)!.labelMore,
-                    child: IconButton(
-                      onPressed: () {
-                        contentProvider.showDescription = true;
-                      },
-                      icon: const AppAnimatedIcon(Icons.expand_more)
-                    ),
                   ),
                 ],
               ),

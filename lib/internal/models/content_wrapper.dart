@@ -1,9 +1,9 @@
 import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
 import 'package:mytube/internal/global.dart';
 import 'package:mytube/internal/models/playback_quality.dart';
+import 'package:mytube/internal/models/video_suggestions.dart';
 import 'package:mytube/services/content_service.dart';
 import 'package:mytube/ui/players/video_player/player_widget.dart';
-import 'package:mytube/ui/players/video_player/suggestions.dart';
 
 class ContentWrapper {
 
