@@ -184,9 +184,9 @@ class LanguageZhCN extends Languages {
   @override
   String get labelLockNavigationBarDescription => '锁定导航栏，使其不会在滚动时自动隐藏和显示';
   @override
-  String get labelBackgroundPlaybackAlpha => '后台播放';
+  String get labelBackgroundListening => '后台听视频';
   @override
-  String get labelBackgroundPlaybackAlphaDescription => '切换后台播放功能，离开应用后继续播放当前视频';
+  String get labelBackgroundListeningDescription => '应用最小化时自动切换到后台听，仅播放当前视频的声音';
   @override
   String get labelHomeScreen => '主页';
   @override
@@ -311,6 +311,8 @@ class LanguageZhCN extends Languages {
   // 定时关闭
   @override
   String get labelSleepTimer => '定时关闭';
+  @override
+  String get labelSleepTimerDescription => '到达设定时间后自动暂停播放';
   @override
   String get labelSleepTimerOff => '关闭定时';
   @override

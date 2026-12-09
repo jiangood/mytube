@@ -16,8 +16,8 @@ const maxSimultaneousDownloadsKey = 'maxSimultaneousDownloads';
 // Watch History Status
 const enableWatchHistoryKey = 'enableWatchHistory';
 
-// Background Playback Key (Alpha Feature)
-const enableBackgroundPlaybackKey = 'enableBackgroundPlayback';
+// Background listening, keeps the audio playing when the app is minimized
+const enableBackgroundListeningKey = 'enableBackgroundListening';
 
 // Auto Picture in Picture mode
 const enableAutoPictureInPictureModeKey = 'enableAutoPictureInPictureMode';
@@ -93,10 +93,13 @@ class AppSettings extends ChangeNotifier {
     sharedPreferences.setString(videoDirectoryKey, path);
   }
 
-  // Background Playback (Alpha)
-  static bool get enableBackgroundPlayback => sharedPreferences.getBool(enableBackgroundPlaybackKey) ?? false;
-  static set enableBackgroundPlayback(bool value) {
-    sharedPreferences.setBool(enableBackgroundPlaybackKey, value);
+  // Background listening, automatically continue the current video as audio
+  // only when the app is minimized. Enabled by default.
+  static bool get enableBackgroundListening {
+    return sharedPreferences.getBool(enableBackgroundListeningKey) ?? true;
+  }
+  static set enableBackgroundListening(bool value) {
+    sharedPreferences.setBool(enableBackgroundListeningKey, value);
   }
 
   // Auto Picture in Picture mode

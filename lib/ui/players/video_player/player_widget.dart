@@ -133,10 +133,18 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
     if (mounted) {
       setState(() => isPlaying = false);
     }
-    if (AppSettings.enableBackgroundPlayback) {
-      audioHandler.customAction('stopBackgroundPlayback');
+    audioHandler.customAction('stopBackgroundPlayback');
+  }
+
+  // Called when the background audio finishes while the app is minimized.
+  void _onBackgroundPlaybackCompleted() {
+    if (_sleepTimer?.stopAfterCurrent ?? false) {
+      _sleepTimer?.notifyPlaybackCompleted();
     }
   }
+
+  late final void Function() _backgroundPlaybackCompletedListener =
+    _onBackgroundPlaybackCompleted;
 
   // ignore: close_sinks
   final BehaviorSubject<double> _dragPositionSubject =
@@ -296,6 +304,7 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
     // volume_controller 3.x moved showSystemUI from a setVolume() argument to an
     // instance field, and it defaults to true. We draw our own volume overlay.
     VolumeController.instance.showSystemUI = false;
+    audioHandler.onPlaybackCompleted = _backgroundPlaybackCompletedListener;
     super.initState();
   }
 
@@ -451,6 +460,9 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
 
   @override
   void dispose() {
+    if (audioHandler.onPlaybackCompleted == _backgroundPlaybackCompletedListener) {
+      audioHandler.onPlaybackCompleted = null;
+    }
     _sleepTimer?.cancel();
     _saveProgress();
     controller?.dispose();

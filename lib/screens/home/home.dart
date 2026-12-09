@@ -104,7 +104,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         if (kDebugMode) {
           print('App resumed');
         }
-        if (AppSettings.enableBackgroundPlayback && audioHandler.playbackState.value.playing) {
+        if (AppSettings.enableBackgroundListening && audioHandler.playbackState.value.playing) {
           final contentProvider = Provider.of<ContentProvider>(context, listen: false);
           final controller = contentProvider.playingContent?.videoPlayerController.videoPlayerController;
           if (controller != null) {
@@ -131,10 +131,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         if (kDebugMode) {
           print('App paused');
         }
-        if (AppSettings.enableBackgroundPlayback) {
-          final contentProvider = Provider.of<ContentProvider>(context, listen: false);
-          final playingContent = contentProvider.playingContent;
-          final controller = playingContent?.videoPlayerController.videoPlayerController;
+        final contentProvider = Provider.of<ContentProvider>(context, listen: false);
+        final playingContent = contentProvider.playingContent;
+        final controller = playingContent?.videoPlayerController.videoPlayerController;
+        if (AppSettings.enableBackgroundListening) {
           final videoDetails = playingContent?.videoDetails;
           final audioUrl = videoDetails?.audioWithBestAacQuality?.url;
           if ((controller?.value.isPlaying ?? false) && audioUrl != null) {
@@ -149,6 +149,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               });
             });
           }
+        } else if (controller?.value.isPlaying ?? false) {
+          // Background listening is disabled, so don't keep playing audio
+          // while the app is not visible.
+          controller!.pause();
         }
         break;
       case AppLifecycleState.detached:

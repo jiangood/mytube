@@ -183,8 +183,8 @@ abstract class Languages {
   String get labelPauseWatchHistoryDescription;
   String get labelLockNavigationBar;
   String get labelLockNavigationBarDescription;
-  String get labelBackgroundPlaybackAlpha;
-  String get labelBackgroundPlaybackAlphaDescription;
+  String get labelBackgroundListening;
+  String get labelBackgroundListeningDescription;
   String get labelHomeScreen;
   String get labelHomeScreenDescription;
   String get labelAbout;
@@ -249,6 +249,7 @@ abstract class Languages {
   String get labelPlaybackSpeed;
   // Sleep timer
   String get labelSleepTimer;
+  String get labelSleepTimerDescription;
   String get labelSleepTimerOff;
   String get labelStopAfterCurrent;
   String get labelMinuteShort;

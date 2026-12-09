@@ -184,9 +184,9 @@ class LanguageEn extends Languages {
   @override
   String get labelLockNavigationBarDescription => 'Locks the navigation bar from hiding and showing automatically on scroll';
   @override
-  String get labelBackgroundPlaybackAlpha => 'Background Playback';
+  String get labelBackgroundListening => 'Background listening';
   @override
-  String get labelBackgroundPlaybackAlphaDescription => 'Keep the current video playing while the app is in the background';
+  String get labelBackgroundListeningDescription => 'Automatically switch to audio-only playback when the app is minimized';
   @override
   String get labelHomeScreen => 'Home Screen';
   @override
@@ -309,6 +309,8 @@ class LanguageEn extends Languages {
   // Sleep timer
   @override
   String get labelSleepTimer => 'Sleep timer';
+  @override
+  String get labelSleepTimerDescription => 'Pause playback after the selected time';
   @override
   String get labelSleepTimerOff => 'Turn off timer';
   @override

@@ -13,7 +13,7 @@ Future<void> initGlobals() async {
   sharedPreferences = await SharedPreferences.getInstance();
   deviceInfo = await DeviceInfoPlugin().androidInfo;
   androidSdk = deviceInfo.version.sdkInt;
-  audioHandler = await AudioService.init(
+  audioHandler = await AudioService.init<StAudioHandler>(
     builder: () => StAudioHandler(),
     config: const AudioServiceConfig(
       androidNotificationChannelId: 'com.jiangood.mytube',
@@ -45,8 +45,8 @@ set initialRoute(String route) {
   sharedPreferences.setString('initialRoute', route);
 }
 
-// Audio Handler used for video background playback
-late AudioHandler audioHandler;
+// Audio Handler used for background listening
+late StAudioHandler audioHandler;
 
 // App Info
 late PackageInfo packageInfo;

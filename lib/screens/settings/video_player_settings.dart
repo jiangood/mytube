@@ -44,14 +44,14 @@ class _VideoPlayerSettingsState extends State<VideoPlayerSettings> {
           onChange: (value) => setState(() => appSettings.hideSystemAppBarOnVideoPlayerExpanded = value),
           value: appSettings.hideSystemAppBarOnVideoPlayerExpanded,
         ),
-        // Background Playback (Alpha)
+        // Background listening
         const SizedBox(height: 12),
         SettingTileCheckbox(
-          leadingIcon: LineIcons.playCircle,
-          title: Languages.of(context)!.labelBackgroundPlaybackAlpha,
-          subtitle: Languages.of(context)!.labelBackgroundPlaybackAlphaDescription,
-          onChange: (value) => setState(() => AppSettings.enableBackgroundPlayback = value),
-          value: AppSettings.enableBackgroundPlayback,
+          leadingIcon: LineIcons.headphones,
+          title: Languages.of(context)!.labelBackgroundListening,
+          subtitle: Languages.of(context)!.labelBackgroundListeningDescription,
+          onChange: (value) => setState(() => AppSettings.enableBackgroundListening = value),
+          value: AppSettings.enableBackgroundListening,
         ),
       ],
     );

@@ -1,7 +1,7 @@
 import 'package:audio_service/audio_service.dart';
 import 'package:just_audio/just_audio.dart';
 
-/// Minimal audio handler used only for video background playback.
+/// Minimal audio handler used only for background listening.
 ///
 /// The in-app video player pauses when the app goes to the background, so the
 /// current video's audio stream is handed over to this handler. When the app
@@ -34,6 +34,7 @@ class StAudioHandler extends BaseAudioHandler with SeekHandler {
     _player.processingStateStream.listen((event) {
       if (event == ProcessingState.completed) {
         stop();
+        onPlaybackCompleted?.call();
       }
     });
   }
@@ -41,6 +42,10 @@ class StAudioHandler extends BaseAudioHandler with SeekHandler {
   late final AudioPlayer _player = AudioPlayer();
 
   bool backgroundPlaybackEnabled = false;
+
+  /// Called when the background audio reaches its end, so the player can
+  /// finish the sleep timer's "stop after this video" mode.
+  void Function()? onPlaybackCompleted;
 
   @override
   Future<void> play() => _player.play();
@@ -50,6 +55,7 @@ class StAudioHandler extends BaseAudioHandler with SeekHandler {
 
   @override
   Future<void> stop() async {
+    backgroundPlaybackEnabled = false;
     mediaItem.add(null);
     await _player.stop();
     return super.stop();
@@ -61,7 +67,6 @@ class StAudioHandler extends BaseAudioHandler with SeekHandler {
   @override
   Future<dynamic> customAction(String name, [Map<String, dynamic>? extras]) async {
     if (name == 'initBackgroundPlayback') {
-      backgroundPlaybackEnabled = true;
       final position = Duration(
         seconds: (extras!['position'] as num?)?.toInt() ?? 0);
       final audioUrl = extras['audioUrl'] as String;
@@ -75,6 +80,7 @@ class StAudioHandler extends BaseAudioHandler with SeekHandler {
           : null,
       );
       await stop();
+      backgroundPlaybackEnabled = true;
       await _player.setAudioSource(
         AudioSource.uri(Uri.parse(audioUrl), tag: item),
         initialPosition: position,
@@ -84,7 +90,6 @@ class StAudioHandler extends BaseAudioHandler with SeekHandler {
       play();
     }
     if (name == 'stopBackgroundPlayback') {
-      backgroundPlaybackEnabled = false;
       final position = _player.position.inSeconds;
       await stop();
       return {'position': position};
