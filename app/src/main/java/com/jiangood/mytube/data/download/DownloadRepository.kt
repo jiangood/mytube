@@ -17,6 +17,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.jiangood.mytube.data.extractor.MyTubeDownloader
 import com.jiangood.mytube.data.model.VideoDetails
 import com.jiangood.mytube.data.model.VideoQuality
+import com.jiangood.mytube.util.parseContentRangeTotal
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -196,10 +197,16 @@ class DownloadRepository(private val context: Context) {
             }
         }
         _tasks.update { tasks -> tasks.filterNot { it.id == id } }
+        clearTempFiles(id)
         persist()
     }
 
     fun clearFinished() {
+        val finished = _tasks.value.filter {
+            it.status == DownloadStatus.COMPLETED ||
+                it.status == DownloadStatus.CANCELED ||
+                it.status == DownloadStatus.ERROR
+        }
         _tasks.update { tasks ->
             tasks.filterNot {
                 it.status == DownloadStatus.COMPLETED ||
@@ -207,6 +214,7 @@ class DownloadRepository(private val context: Context) {
                     it.status == DownloadStatus.ERROR
             }
         }
+        finished.forEach { clearTempFiles(it.id) }
         persist()
     }
 
@@ -278,6 +286,7 @@ class DownloadRepository(private val context: Context) {
         val videoFile = File(tempDir, "${task.id}-video.$extension")
         val audioFile = File(tempDir, "${task.id}-audio.m4a")
         val outputFile = File(tempDir, "${task.id}-merged.$extension")
+        var completed = false
         try {
             update(task.id) {
                 it.copy(status = DownloadStatus.DOWNLOADING, progress = 0f, bytesPerSecond = 0L)
@@ -308,6 +317,7 @@ class DownloadRepository(private val context: Context) {
                 it.copy(status = DownloadStatus.SAVING, progress = 0.96f, bytesPerSecond = 0L)
             }
             val uri = publish(source, task, extension)
+            completed = true
             update(task.id) {
                 it.copy(
                     status = DownloadStatus.COMPLETED,
@@ -328,9 +338,14 @@ class DownloadRepository(private val context: Context) {
                 )
             }
         } finally {
-            runCatching { videoFile.delete() }
-            runCatching { audioFile.delete() }
             runCatching { outputFile.delete() }
+            // Keep partial video/audio files after a cancel or error so that a
+            // retry can continue with an HTTP range request instead of starting
+            // over. They are removed once the task completes or is deleted.
+            if (completed || _tasks.value.none { it.id == task.id }) {
+                runCatching { videoFile.delete() }
+                runCatching { audioFile.delete() }
+            }
             persist()
             if (_tasks.value.none {
                     it.status == DownloadStatus.QUEUED ||
@@ -351,56 +366,95 @@ class DownloadRepository(private val context: Context) {
         progressStart: Float,
         progressEnd: Float,
     ) {
-        val request = Request.Builder()
-            .url(url)
-            .header("User-Agent", MyTubeDownloader.USER_AGENT)
-            .build()
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) error("HTTP ${response.code}")
-            val body = response.body ?: error("Empty response")
-            val total = body.contentLength().takeIf { it > 0 } ?: 0L
-            var downloaded = 0L
-            var sampleBytes = 0L
-            var sampleTime = System.currentTimeMillis()
-            var smoothedRate = 0.0
-            body.byteStream().use { input ->
-                FileOutputStream(target).use { output ->
-                    val buffer = ByteArray(64 * 1024)
-                    var lastUpdate = 0L
-                    while (true) {
-                        if (taskCanceled(taskId)) throw CancellationException("Canceled")
-                        val read = input.read(buffer)
-                        if (read < 0) break
-                        output.write(buffer, 0, read)
-                        downloaded += read
-                        val now = System.currentTimeMillis()
-                        if (now - lastUpdate > 300) {
-                            lastUpdate = now
-                            val elapsed = now - sampleTime
-                            if (elapsed > 0) {
-                                val instant = (downloaded - sampleBytes) * 1000.0 / elapsed
-                                smoothedRate = if (smoothedRate <= 0.0) {
-                                    instant
-                                } else {
-                                    smoothedRate * 0.7 + instant * 0.3
+        // Try twice: the first attempt may resume, and the second starts over
+        // without a range if the server reports the partial file as invalid.
+        repeat(2) {
+            val existing = if (target.isFile) target.length() else 0L
+            val builder = Request.Builder()
+                .url(url)
+                .header("User-Agent", MyTubeDownloader.USER_AGENT)
+            if (existing > 0) builder.header("Range", "bytes=$existing-")
+            client.newCall(builder.build()).execute().use { response ->
+                if (response.code == 416 && existing > 0) {
+                    val knownTotal = parseContentRangeTotal(response.header("Content-Range"))
+                    if (knownTotal != null && existing == knownTotal) {
+                        // The partial file is already the full download.
+                        update(taskId) {
+                            it.copy(progress = progressEnd, bytesPerSecond = 0L)
+                        }
+                        return
+                    }
+                    runCatching { target.delete() }
+                    return@repeat
+                }
+                if (!response.isSuccessful) error("HTTP ${response.code}")
+                val body = response.body ?: error("Empty response")
+                val resuming = response.code == 206 && existing > 0
+                val resumeOffset = if (resuming) existing else 0L
+                val length = body.contentLength()
+                val total = if (resuming) {
+                    parseContentRangeTotal(response.header("Content-Range"))
+                        ?: length.takeIf { it > 0 }?.plus(resumeOffset)
+                        ?: 0L
+                } else {
+                    length.takeIf { it > 0 } ?: 0L
+                }
+                var downloaded = resumeOffset
+                var sampleBytes = resumeOffset
+                var sampleTime = System.currentTimeMillis()
+                var smoothedRate = 0.0
+                val initialFraction = if (total > 0) {
+                    (resumeOffset.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                } else {
+                    0f
+                }
+                update(taskId) {
+                    it.copy(
+                        progress = progressStart + (progressEnd - progressStart) * initialFraction,
+                        bytesPerSecond = 0L,
+                    )
+                }
+                body.byteStream().use { input ->
+                    FileOutputStream(target, resuming).use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        var lastUpdate = 0L
+                        while (true) {
+                            if (taskCanceled(taskId)) throw CancellationException("Canceled")
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            output.write(buffer, 0, read)
+                            downloaded += read
+                            val now = System.currentTimeMillis()
+                            if (now - lastUpdate > 300) {
+                                lastUpdate = now
+                                val elapsed = now - sampleTime
+                                if (elapsed > 0) {
+                                    val instant = (downloaded - sampleBytes) * 1000.0 / elapsed
+                                    smoothedRate = if (smoothedRate <= 0.0) {
+                                        instant
+                                    } else {
+                                        smoothedRate * 0.7 + instant * 0.3
+                                    }
+                                    sampleBytes = downloaded
+                                    sampleTime = now
                                 }
-                                sampleBytes = downloaded
-                                sampleTime = now
-                            }
-                            val fraction = if (total > 0) {
-                                (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f)
-                            } else {
-                                0f
-                            }
-                            val progress = progressStart + (progressEnd - progressStart) * fraction
-                            update(taskId) {
-                                it.copy(progress = progress, bytesPerSecond = smoothedRate.toLong())
+                                val fraction = if (total > 0) {
+                                    (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                                } else {
+                                    0f
+                                }
+                                val progress = progressStart + (progressEnd - progressStart) * fraction
+                                update(taskId) {
+                                    it.copy(progress = progress, bytesPerSecond = smoothedRate.toLong())
+                                }
                             }
                         }
                     }
                 }
+                return
             }
         }
+        error("Could not resume download")
     }
 
     private fun mux(video: File, audio: File, output: File, container: String) {
@@ -507,6 +561,13 @@ class DownloadRepository(private val context: Context) {
     private fun persist() {
         val snapshot = _tasks.value
         scope.launch { runCatching { store.save(snapshot) } }
+    }
+
+    private fun clearTempFiles(taskId: String) {
+        val dir = File(context.cacheDir, "downloads")
+        dir.listFiles()?.forEach { file ->
+            if (file.name.startsWith("$taskId-")) runCatching { file.delete() }
+        }
     }
 
     private fun buildId(videoId: String, quality: String): String {

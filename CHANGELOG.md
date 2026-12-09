@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.5.1
+
+### Downloads
+- Downloading now resumes from the saved partial file after a cancel, a
+  failure or an app restart instead of starting from the beginning. Update
+  APK downloads resume the same way.
+
 ## 2.5.0
 
 ### Downloads

@@ -8,6 +8,7 @@ import androidx.core.content.pm.PackageInfoCompat
 import com.jiangood.mytube.BuildConfig
 import com.jiangood.mytube.data.extractor.MyTubeDownloader
 import com.jiangood.mytube.util.AppLog
+import com.jiangood.mytube.util.parseContentRangeTotal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -15,6 +16,7 @@ import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 import java.util.concurrent.TimeUnit
 
 data class UpdateInfo(
@@ -120,63 +122,100 @@ object UpdateChecker {
             val url = info.downloadUrl ?: error("Release has no APK")
             AppLog.i("Update", "Downloading ${info.versionName} from $url")
             val dir = File(context.cacheDir, "updates").apply { mkdirs() }
-            // Start clean: a leftover APK from an earlier attempt must never be
-            // handed to the installer as if it were the release we just checked.
-            dir.listFiles()?.forEach { it.delete() }
-            File(context.cacheDir, "mytube-update.apk").delete()
-
             val target = File(dir, "MyTube-${info.versionName.replace(Regex("[^A-Za-z0-9._-]"), "_")}.apk")
             val partial = File(dir, "${target.name}.part")
 
-            val request = Request.Builder()
-                .url(url)
-                .header("User-Agent", MyTubeDownloader.USER_AGENT)
-                .header("Cache-Control", "no-cache")
-                .header("Pragma", "no-cache")
-                .build()
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) error("HTTP ${response.code}")
-                val body = response.body ?: error("Empty response")
-                val expected = body.contentLength()
-                val total = expected.takeIf { it > 0 } ?: -1L
-                var downloaded = 0L
-                var sampleBytes = 0L
-                var sampleTime = System.currentTimeMillis()
-                var smoothedRate = 0.0
-                var lastUpdate = 0L
-                body.byteStream().use { input ->
-                    partial.outputStream().use { output ->
-                        val buffer = ByteArray(64 * 1024)
-                        while (true) {
-                            val read = input.read(buffer)
-                            if (read < 0) break
-                            output.write(buffer, 0, read)
-                            downloaded += read
-                            val now = System.currentTimeMillis()
-                            if (now - lastUpdate > 300) {
-                                lastUpdate = now
-                                val elapsed = now - sampleTime
-                                if (elapsed > 0) {
-                                    val instant = (downloaded - sampleBytes) * 1000.0 / elapsed
-                                    smoothedRate = if (smoothedRate <= 0.0) {
-                                        instant
-                                    } else {
-                                        smoothedRate * 0.7 + instant * 0.3
+            // Remove leftovers from other attempts, but keep this version's
+            // partial file so an interrupted download can resume with a range
+            // request instead of starting over.
+            dir.listFiles()?.forEach { file ->
+                if (file.absolutePath != partial.absolutePath) runCatching { file.delete() }
+            }
+            File(context.cacheDir, "mytube-update.apk").delete()
+
+            var downloaded = 0L
+            var total = -1L
+            var finished = false
+            var attempt = 0
+            // A range request can be rejected with 416 when the partial file no
+            // longer matches the remote asset; the second attempt starts clean.
+            while (attempt < 2 && !finished) {
+                attempt++
+                val existing = if (partial.isFile) partial.length() else 0L
+                val request = Request.Builder()
+                    .url(url)
+                    .header("User-Agent", MyTubeDownloader.USER_AGENT)
+                    .header("Cache-Control", "no-cache")
+                    .header("Pragma", "no-cache")
+                    .apply { if (existing > 0) header("Range", "bytes=$existing-") }
+                    .build()
+                client.newCall(request).execute().use { response ->
+                    if (response.code == 416 && existing > 0) {
+                        val knownTotal = parseContentRangeTotal(response.header("Content-Range"))
+                        if (knownTotal != null && existing == knownTotal) {
+                            downloaded = existing
+                            total = knownTotal
+                            onProgress(downloaded, total, 0L)
+                            finished = true
+                        } else {
+                            partial.delete()
+                        }
+                        return@use
+                    }
+                    if (!response.isSuccessful) error("HTTP ${response.code}")
+                    val body = response.body ?: error("Empty response")
+                    val resuming = response.code == 206 && existing > 0
+                    val resumeOffset = if (resuming) existing else 0L
+                    val length = body.contentLength()
+                    total = if (resuming) {
+                        parseContentRangeTotal(response.header("Content-Range"))
+                            ?: length.takeIf { it > 0 }?.plus(resumeOffset)
+                            ?: -1L
+                    } else {
+                        length.takeIf { it > 0 } ?: -1L
+                    }
+                    downloaded = resumeOffset
+                    var sampleBytes = resumeOffset
+                    var sampleTime = System.currentTimeMillis()
+                    var smoothedRate = 0.0
+                    var lastUpdate = 0L
+                    onProgress(downloaded, total, 0L)
+                    body.byteStream().use { input ->
+                        FileOutputStream(partial, resuming).use { output ->
+                            val buffer = ByteArray(64 * 1024)
+                            while (true) {
+                                val read = input.read(buffer)
+                                if (read < 0) break
+                                output.write(buffer, 0, read)
+                                downloaded += read
+                                val now = System.currentTimeMillis()
+                                if (now - lastUpdate > 300) {
+                                    lastUpdate = now
+                                    val elapsed = now - sampleTime
+                                    if (elapsed > 0) {
+                                        val instant = (downloaded - sampleBytes) * 1000.0 / elapsed
+                                        smoothedRate = if (smoothedRate <= 0.0) {
+                                            instant
+                                        } else {
+                                            smoothedRate * 0.7 + instant * 0.3
+                                        }
+                                        sampleBytes = downloaded
+                                        sampleTime = now
                                     }
-                                    sampleBytes = downloaded
-                                    sampleTime = now
+                                    onProgress(downloaded, total, smoothedRate.toLong())
                                 }
-                                onProgress(downloaded, total, smoothedRate.toLong())
                             }
                         }
                     }
-                }
-                onProgress(downloaded, total, 0L)
-                if (expected >= 0 && partial.length() != expected) {
-                    partial.delete()
-                    error("Incomplete download: ${partial.length()} of $expected bytes")
+                    onProgress(downloaded, total, 0L)
+                    if (total > 0 && partial.length() != total) {
+                        // Keep the partial file so the next attempt resumes.
+                        error("Incomplete download: ${partial.length()} of $total bytes")
+                    }
+                    finished = true
                 }
             }
+            if (!finished) error("Could not resume download")
 
             if (!partial.renameTo(target)) {
                 partial.delete()
