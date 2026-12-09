@@ -102,21 +102,26 @@ class AppUpdateManger {
     return null;
   }
 
-  /// Decides which apk to download based on device abi
+  /// Decides which apk to download based on device abi.
+  ///
+  /// Falls back to the universal APK when the release does not publish a
+  /// split APK for the device ABI.
   static Uri _abiToDownload(UpdateDetails details) {
-    late Uri abi;
-    for (var element in deviceInfo.supportedAbis) {
-      if (element.contains(SupportedAbi.arm64.name)) {
-        abi = details.arm64;
-      } else if (element.contains(SupportedAbi.arm.name)) {
-        abi = details.arm64;
-      } else if (element.contains(SupportedAbi.x86.name)) {
-        abi = details.x86;
-      } else {
-        abi = details.general;
+    for (final element in deviceInfo.supportedAbis) {
+      if (element.contains(SupportedAbi.arm64.name) &&
+          details.arm64.toString().isNotEmpty) {
+        return details.arm64;
+      }
+      if (element.contains(SupportedAbi.arm.name) &&
+          details.arm.toString().isNotEmpty) {
+        return details.arm;
+      }
+      if (element.contains(SupportedAbi.x86.name) &&
+          details.x86.toString().isNotEmpty) {
+        return details.x86;
       }
     }
-    return abi;
+    return details.general;
   }
 
   /// Installs the downloaded apk
