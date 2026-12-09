@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.4.1
+
+### Player
+- Removed the comments section from the portrait playback page.
+
 ## 2.4.0
 
 ### Player
