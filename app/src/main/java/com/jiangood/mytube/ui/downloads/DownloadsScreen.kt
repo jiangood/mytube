@@ -1,8 +1,5 @@
 package com.jiangood.mytube.ui.downloads
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
-import android.net.Uri
 import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -54,7 +51,9 @@ import com.jiangood.mytube.ui.rememberDownloadRepository
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DownloadsScreen() {
+fun DownloadsScreen(
+    onOpen: (DownloadTask) -> Unit = {},
+) {
     val repository = rememberDownloadRepository()
     val tasks by repository.tasks.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -122,6 +121,7 @@ fun DownloadsScreen() {
                     items(visibleTasks, key = { it.id }) { task ->
                         DownloadRow(
                             task = task,
+                            onOpen = { onOpen(task) },
                             onCancel = { repository.cancel(task.id) },
                             onContinue = { repository.continueDownload(task.id) },
                             onRedownload = { repository.redownload(task.id) },
@@ -137,6 +137,7 @@ fun DownloadsScreen() {
 @Composable
 private fun DownloadRow(
     task: DownloadTask,
+    onOpen: () -> Unit,
     onCancel: () -> Unit,
     onContinue: () -> Unit,
     onRedownload: () -> Unit,
@@ -200,17 +201,10 @@ private fun DownloadRow(
         ) {
             when (task.status) {
                 DownloadStatus.COMPLETED -> {
-                    TextButton(onClick = {
-                        val uri = task.outputUri?.let(Uri::parse) ?: return@TextButton
-                        val mime = if (task.container == "webm") "video/webm" else "video/mp4"
-                        runCatching {
-                            context.startActivity(
-                                Intent(Intent.ACTION_VIEW)
-                                    .setDataAndType(uri, mime)
-                                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
-                            )
-                        }.onFailure { if (it is ActivityNotFoundException) Unit }
-                    }) {
+                    TextButton(
+                        onClick = onOpen,
+                        enabled = task.outputUri != null,
+                    ) {
                         Text(stringResource(R.string.open))
                     }
                     TextButton(onClick = onRedownload) {

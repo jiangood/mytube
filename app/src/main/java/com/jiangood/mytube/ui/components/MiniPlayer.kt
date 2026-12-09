@@ -40,13 +40,14 @@ import com.jiangood.mytube.playback.PlaybackStateHolder
 
 @Composable
 fun MiniPlayer(
-    onOpen: (String) -> Unit,
+    onOpen: (String, String?) -> Unit,
     onClose: () -> Unit,
     // Pads the content when the mini player is the bottom-most element and the
     // app's own navigation bar (which handles the inset itself) is not shown.
     navigationBarInset: Boolean = false,
 ) {
     val details by NowPlaying.details.collectAsStateWithLifecycle()
+    val localUri by NowPlaying.localUri.collectAsStateWithLifecycle()
     val isPlaying by PlaybackStateHolder.isPlaying.collectAsStateWithLifecycle()
     val position by PlaybackStateHolder.positionMs.collectAsStateWithLifecycle()
     val duration by PlaybackStateHolder.durationMs.collectAsStateWithLifecycle()
@@ -71,7 +72,7 @@ fun MiniPlayer(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onOpen(video.videoId) }
+                    .clickable { onOpen(video.videoId, localUri) }
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

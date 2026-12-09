@@ -101,7 +101,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
@@ -119,7 +118,6 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
 import androidx.media3.ui.compose.material3.Player as Media3Player
-import androidx.media3.ui.compose.material3.PlayerDefaults
 import androidx.media3.ui.compose.material3.buttons.PlayPauseButton
 import androidx.media3.ui.compose.material3.indicator.DurationText
 import androidx.media3.ui.compose.material3.indicator.PositionText
@@ -161,18 +159,22 @@ import kotlin.math.max
 @Composable
 fun PlayerScreen(
     videoId: String,
+    localUri: String? = null,
     onBack: () -> Unit,
     onVideoClick: (String) -> Unit,
     onChannelClick: (String) -> Unit,
     onListenClick: (String) -> Unit,
 ) {
     val repository = rememberContentRepository()
+    val downloadRepository = rememberDownloadRepository()
     val viewModel: PlayerViewModel = viewModel(
-        factory = viewModelFactory { initializer { PlayerViewModel(repository) } },
+        factory = viewModelFactory {
+            initializer { PlayerViewModel(repository, downloadRepository) }
+        },
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    LaunchedEffect(videoId) { viewModel.load(videoId) }
+    LaunchedEffect(videoId, localUri) { viewModel.load(videoId, localUri) }
 
     when {
         state.loading && state.details == null -> {
@@ -213,7 +215,7 @@ fun PlayerScreen(
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     Button(
-                        onClick = { viewModel.load(videoId) },
+                        onClick = { viewModel.load(videoId, localUri) },
                         modifier = Modifier.padding(top = 16.dp),
                     ) {
                         Text(stringResource(R.string.retry))
@@ -225,6 +227,7 @@ fun PlayerScreen(
         state.details != null -> {
             PlayerContent(
                 details = state.details!!,
+                localUri = localUri,
                 playerState = state,
                 viewModel = viewModel,
                 onBack = onBack,
@@ -309,6 +312,7 @@ private fun videoThumbnailUrl(videoId: String): String =
 @Composable
 private fun PlayerContent(
     details: VideoDetails,
+    localUri: String?,
     playerState: PlayerUiState,
     viewModel: PlayerViewModel,
     onBack: () -> Unit,
@@ -317,6 +321,7 @@ private fun PlayerContent(
     onListenClick: (String) -> Unit,
 ) {
     val context = LocalContext.current
+    val localPlayback = !localUri.isNullOrBlank()
     val inPip by PlaybackStateHolder.isInPip.collectAsStateWithLifecycle()
     val library = rememberLibraryRepository()
     val libraryData by library.data.collectAsStateWithLifecycle(initialValue = LibraryData())
@@ -390,8 +395,11 @@ private fun PlayerContent(
         if (isFullscreen) isFullscreen = false else onBack()
     }
 
+    LaunchedEffect(details, localUri) {
+        NowPlaying.set(details, localUri?.takeIf { it.isNotBlank() })
+    }
+
     LaunchedEffect(details.videoId, settings.watchHistory) {
-        NowPlaying.set(details)
         if (settings.watchHistory) {
             library.addHistory(details)
         }
@@ -453,6 +461,7 @@ private fun PlayerContent(
     LaunchedEffect(
         controller,
         details.videoId,
+        localUri,
         selectedQualityIndex,
         selectedAudioIndex,
         resumeLoaded,
@@ -462,17 +471,26 @@ private fun PlayerContent(
         if (!resumeLoaded) return@LaunchedEffect
         val saved = resumeMillis ?: 0L
         val quality = details.qualities.getOrNull(selectedQualityIndex)
-        val videoUrl = quality?.videoUrl ?: details.hlsUrl ?: details.dashUrl
+        val videoUrl = if (localPlayback) {
+            localUri
+        } else {
+            quality?.videoUrl ?: details.hlsUrl ?: details.dashUrl
+        }
         if (videoUrl.isNullOrBlank()) {
             playbackError = true
             return@LaunchedEffect
         }
-        val audioUrl = when {
-            quality?.isVideoOnly == true ->
-                details.audioTracks.getOrNull(selectedAudioIndex)?.url ?: quality.audioUrl
-            else -> quality?.audioUrl
+        val audioUrl = if (localPlayback) {
+            null
+        } else {
+            when {
+                quality?.isVideoOnly == true ->
+                    details.audioTracks.getOrNull(selectedAudioIndex)?.url ?: quality.audioUrl
+                else -> quality?.audioUrl
+            }
         }
         val mediaType = when {
+            localPlayback -> PlaybackCommands.TYPE_PROGRESSIVE
             quality != null -> PlaybackCommands.TYPE_PROGRESSIVE
             !details.hlsUrl.isNullOrBlank() -> PlaybackCommands.TYPE_HLS
             else -> PlaybackCommands.TYPE_DASH
@@ -589,10 +607,9 @@ private fun PlayerContent(
                 inPip = inPip,
                 fullscreen = true,
                 controlsVisible = controlsVisible,
-                title = details.title,
                 posterUrl = posterUrl,
                 speed = speed,
-                qualitiesAvailable = details.qualities.isNotEmpty(),
+                qualitiesAvailable = !localPlayback && details.qualities.isNotEmpty(),
                 pipSupported = pipSupported,
                 onBack = onBack,
                 onToggleControls = { controlsVisible = !controlsVisible },
@@ -625,10 +642,9 @@ private fun PlayerContent(
                 inPip = inPip,
                 fullscreen = false,
                 controlsVisible = controlsVisible,
-                title = details.title,
                 posterUrl = posterUrl,
                 speed = speed,
-                qualitiesAvailable = details.qualities.isNotEmpty(),
+                qualitiesAvailable = !localPlayback && details.qualities.isNotEmpty(),
                 pipSupported = pipSupported,
                 onBack = onBack,
                 onToggleControls = { controlsVisible = !controlsVisible },
@@ -657,6 +673,7 @@ private fun PlayerContent(
                 item {
                     VideoInfoHeader(
                         details = details,
+                        localPlayback = localPlayback,
                         isFavorite = isFavorite,
                         speed = speed,
                         pipSupported = pipSupported,
@@ -669,52 +686,56 @@ private fun PlayerContent(
                         onShare = { shareVideo(context, details.videoId) },
                     )
                 }
-                item {
-                    ChannelRow(
-                        details = details,
-                        isSubscribed = isSubscribed,
-                        onChannelClick = {
-                            details.uploaderId?.let(onChannelClick)
-                        },
-                        onToggleSubscription = {
-                            if (isSubscribed) {
-                                // Unsubscribing is only available on the channel page.
-                                details.uploaderId?.let(onChannelClick)
-                            } else {
-                                scope.launch {
-                                    library.toggleSubscription(
-                                        ChannelDetails(
-                                            channelId = details.uploaderId.orEmpty(),
-                                            name = details.uploader.orEmpty(),
-                                            avatarUrl = details.uploaderAvatarUrl,
-                                            bannerUrl = null,
-                                            subscriberCount = details.uploaderSubscriberCount,
-                                            description = details.description,
-                                        ),
-                                    )
+                if (!details.uploaderId.isNullOrBlank()) {
+                    item {
+                        ChannelRow(
+                            details = details,
+                            isSubscribed = isSubscribed,
+                            onChannelClick = {
+                                onChannelClick(details.uploaderId)
+                            },
+                            onToggleSubscription = {
+                                if (isSubscribed) {
+                                    // Unsubscribing is only available on the channel page.
+                                    onChannelClick(details.uploaderId)
+                                } else {
+                                    scope.launch {
+                                        library.toggleSubscription(
+                                            ChannelDetails(
+                                                channelId = details.uploaderId,
+                                                name = details.uploader.orEmpty(),
+                                                avatarUrl = details.uploaderAvatarUrl,
+                                                bannerUrl = null,
+                                                subscriberCount = details.uploaderSubscriberCount,
+                                                description = details.description,
+                                            ),
+                                        )
+                                    }
                                 }
-                            }
-                        },
-                    )
+                            },
+                        )
+                    }
                 }
-                item {
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                    Text(
-                        text = stringResource(R.string.related),
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-                items(
-                    details.related.distinctBy { it.videoId },
-                    key = { it.videoId },
-                ) { item ->
-                    VideoCard(
-                        item = item,
-                        onClick = { onVideoClick(item.videoId) },
-                        onChannelClick = onChannelClick,
-                    )
+                if (details.related.isNotEmpty()) {
+                    item {
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                        Text(
+                            text = stringResource(R.string.related),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    items(
+                        details.related.distinctBy { it.videoId },
+                        key = { it.videoId },
+                    ) { item ->
+                        VideoCard(
+                            item = item,
+                            onClick = { onVideoClick(item.videoId) },
+                            onChannelClick = onChannelClick,
+                        )
+                    }
                 }
             }
         }
@@ -781,7 +802,6 @@ private fun PlayerSurface(
     inPip: Boolean,
     fullscreen: Boolean,
     controlsVisible: Boolean,
-    title: String,
     posterUrl: String?,
     speed: Float,
     qualitiesAvailable: Boolean,
@@ -798,27 +818,6 @@ private fun PlayerSurface(
     modifier: Modifier = Modifier,
 ) {
     var showMenu by remember { mutableStateOf(false) }
-    val topModifier = if (fullscreen) {
-        Modifier
-            .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color.Black.copy(alpha = 0.78f), Color.Transparent),
-                ),
-            )
-            .displayCutoutPadding()
-            .statusBarsPadding()
-            .padding(horizontal = 4.dp, vertical = 4.dp)
-    } else {
-        Modifier
-            .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent),
-                ),
-            )
-            .padding(horizontal = 4.dp, vertical = 2.dp)
-    }
     val showControls = controlsVisible && !inPip
 
     LaunchedEffect(showControls) {
@@ -867,127 +866,7 @@ private fun PlayerSurface(
                 }
             },
             showControls = showControls,
-            topControls = { _, _ ->
-                PlayerDefaults.TopControls(
-                    player = controller,
-                    visible = showControls,
-                    modifier = topModifier,
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconButton(
-                            onClick = onBack,
-                            modifier = Modifier.size(40.dp),
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Outlined.ArrowBack,
-                                contentDescription = stringResource(R.string.back),
-                                tint = Color.White,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                        Text(
-                            text = title,
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(horizontal = 4.dp),
-                            color = Color.White,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        IconButton(
-                            onClick = onFullscreen,
-                            modifier = Modifier.size(40.dp),
-                        ) {
-                            Icon(
-                                imageVector = if (fullscreen) {
-                                    Icons.Outlined.FullscreenExit
-                                } else {
-                                    Icons.Outlined.Fullscreen
-                                },
-                                contentDescription = stringResource(
-                                    if (fullscreen) R.string.exit_fullscreen else R.string.fullscreen,
-                                ),
-                                tint = Color.White,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                        if (fullscreen) {
-                            Box {
-                                IconButton(
-                                    onClick = { showMenu = true },
-                                    modifier = Modifier.size(40.dp),
-                                ) {
-                                    Icon(
-                                        Icons.Outlined.MoreVert,
-                                        contentDescription = stringResource(R.string.more),
-                                        tint = Color.White,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                }
-                                DropdownMenu(
-                                    expanded = showMenu,
-                                    onDismissRequest = { showMenu = false },
-                                ) {
-                                    if (qualitiesAvailable) {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.quality_audio)) },
-                                            onClick = {
-                                                showMenu = false
-                                                onQuality()
-                                            },
-                                        )
-                                    }
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                stringResource(
-                                                    R.string.speed_value,
-                                                    formatSpeed(speed),
-                                                ),
-                                            )
-                                        },
-                                        onClick = {
-                                            showMenu = false
-                                            onSpeed()
-                                        },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.listen_mode)) },
-                                        onClick = {
-                                            showMenu = false
-                                            onListen()
-                                        },
-                                    )
-                                    if (qualitiesAvailable) {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.download)) },
-                                            onClick = {
-                                                showMenu = false
-                                                onDownload()
-                                            },
-                                        )
-                                    }
-                                    if (pipSupported) {
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(stringResource(R.string.picture_in_picture))
-                                            },
-                                            onClick = {
-                                                showMenu = false
-                                                onPip()
-                                            },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            },
+            topControls = null,
             centerControls = null,
             bottomControls = { _, _ ->
                 AnimatedVisibility(
@@ -995,7 +874,7 @@ private fun PlayerSurface(
                     enter = fadeIn(),
                     exit = fadeOut(),
                 ) {
-                    Column(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(
@@ -1012,22 +891,18 @@ private fun PlayerSurface(
                                     Modifier
                                 },
                             )
-                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
+                        CompositionLocalProvider(
+                            LocalMinimumInteractiveComponentSize provides 0.dp,
                         ) {
-                            CompositionLocalProvider(
-                                LocalMinimumInteractiveComponentSize provides 0.dp,
-                            ) {
-                                PlayPauseButton(
-                                    player = controller,
-                                    modifier = Modifier.size(32.dp),
-                                    iconSize = 18.dp,
-                                    tint = Color.White,
-                                )
-                            }
+                            PlayPauseButton(
+                                player = controller,
+                                modifier = Modifier.size(32.dp),
+                                iconSize = 18.dp,
+                                tint = Color.White,
+                            )
                             PositionText(
                                 player = controller,
                                 modifier = Modifier
@@ -1045,9 +920,100 @@ private fun PlayerSurface(
                                 player = controller,
                                 modifier = Modifier
                                     .widthIn(min = 40.dp)
-                                    .padding(start = 4.dp),
+                                    .padding(start = 4.dp, end = 4.dp),
                                 color = Color.White,
                             )
+                            if (fullscreen) {
+                                Box {
+                                    IconButton(
+                                        onClick = { showMenu = true },
+                                        modifier = Modifier.size(36.dp),
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.MoreVert,
+                                            contentDescription = stringResource(R.string.more),
+                                            tint = Color.White,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                    DropdownMenu(
+                                        expanded = showMenu,
+                                        onDismissRequest = { showMenu = false },
+                                    ) {
+                                        if (qualitiesAvailable) {
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.quality_audio)) },
+                                                onClick = {
+                                                    showMenu = false
+                                                    onQuality()
+                                                },
+                                            )
+                                        }
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    stringResource(
+                                                        R.string.speed_value,
+                                                        formatSpeed(speed),
+                                                    ),
+                                                )
+                                            },
+                                            onClick = {
+                                                showMenu = false
+                                                onSpeed()
+                                            },
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.listen_mode)) },
+                                            onClick = {
+                                                showMenu = false
+                                                onListen()
+                                            },
+                                        )
+                                        if (qualitiesAvailable) {
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.download)) },
+                                                onClick = {
+                                                    showMenu = false
+                                                    onDownload()
+                                                },
+                                            )
+                                        }
+                                        if (pipSupported) {
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(stringResource(R.string.picture_in_picture))
+                                                },
+                                                onClick = {
+                                                    showMenu = false
+                                                    onPip()
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            IconButton(
+                                onClick = onFullscreen,
+                                modifier = Modifier.size(36.dp),
+                            ) {
+                                Icon(
+                                    imageVector = if (fullscreen) {
+                                        Icons.Outlined.FullscreenExit
+                                    } else {
+                                        Icons.Outlined.Fullscreen
+                                    },
+                                    contentDescription = stringResource(
+                                        if (fullscreen) {
+                                            R.string.exit_fullscreen
+                                        } else {
+                                            R.string.fullscreen
+                                        },
+                                    ),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -1075,6 +1041,27 @@ private fun PlayerSurface(
                 }
             },
         )
+
+        if (showControls && !fullscreen && !inPip) {
+            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(8.dp)
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.38f)),
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Outlined.ArrowBack,
+                        contentDescription = stringResource(R.string.back),
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
 
         if (isBuffering && !playbackError && !inPip) {
             CircularProgressIndicator(
@@ -1164,6 +1151,7 @@ private fun CompactProgressSlider(
 @Composable
 private fun VideoInfoHeader(
     details: VideoDetails,
+    localPlayback: Boolean,
     isFavorite: Boolean,
     speed: Float,
     pipSupported: Boolean,
@@ -1224,7 +1212,7 @@ private fun VideoInfoHeader(
                     )
                 },
             )
-            if (details.qualities.isNotEmpty()) {
+            if (!localPlayback && details.qualities.isNotEmpty()) {
                 AssistChip(
                     onClick = onQuality,
                     label = { Text(stringResource(R.string.quality_audio)) },
@@ -1242,7 +1230,7 @@ private fun VideoInfoHeader(
                     Icon(Icons.Outlined.Speed, contentDescription = null)
                 },
             )
-            if (details.qualities.isNotEmpty()) {
+            if (!localPlayback && details.qualities.isNotEmpty()) {
                 AssistChip(
                     onClick = onDownload,
                     label = { Text(stringResource(R.string.download)) },

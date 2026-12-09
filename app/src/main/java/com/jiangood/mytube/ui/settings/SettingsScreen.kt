@@ -4,19 +4,15 @@ import android.app.LocaleManager
 import android.content.Intent
 import android.net.Uri
 import android.os.LocaleList
-import android.text.format.Formatter
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
@@ -25,7 +21,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -38,14 +33,12 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -59,10 +52,7 @@ import com.jiangood.mytube.data.local.BackupPayload
 import com.jiangood.mytube.ui.rememberDownloadRepository
 import com.jiangood.mytube.ui.rememberLibraryRepository
 import com.jiangood.mytube.ui.rememberSettingsRepository
-import com.jiangood.mytube.update.UpdateChecker
-import com.jiangood.mytube.update.UpdateInfo
-import com.jiangood.mytube.update.formatReleaseNotes
-import com.jiangood.mytube.util.AppLog
+import com.jiangood.mytube.ui.update.UpdatePromptState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -92,12 +82,6 @@ fun SettingsScreen(onBack: () -> Unit, onLogsClick: () -> Unit) {
     var showThemeDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showAudioDialog by remember { mutableStateOf(false) }
-    var checkingUpdate by remember { mutableStateOf(false) }
-    var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
-    var downloadingUpdate by remember { mutableStateOf(false) }
-    var updateDownloaded by remember { mutableLongStateOf(0L) }
-    var updateTotal by remember { mutableLongStateOf(-1L) }
-    var updateSpeed by remember { mutableLongStateOf(0L) }
     var pendingRestore by remember { mutableStateOf<Uri?>(null) }
     var maxDownloads by remember(settings.maxConcurrentDownloads) {
         mutableFloatStateOf(settings.maxConcurrentDownloads.toFloat())
@@ -336,173 +320,19 @@ fun SettingsScreen(onBack: () -> Unit, onLogsClick: () -> Unit) {
             }
             item {
                 SettingsClick(
-                    title = if (checkingUpdate) {
+                    title = if (UpdatePromptState.checking) {
                         stringResource(R.string.loading)
                     } else {
                         stringResource(R.string.check_for_updates)
                     },
                     value = BuildConfig.VERSION_NAME,
                     onClick = {
-                        if (checkingUpdate) return@SettingsClick
-                        checkingUpdate = true
-                        scope.launch {
-                            val info = UpdateChecker.latest()
-                            checkingUpdate = false
-                            if (info == null) {
-                                Toast.makeText(
-                                    context,
-                                    R.string.update_check_failed,
-                                    Toast.LENGTH_SHORT,
-                                ).show()
-                            } else {
-                                AppLog.i(
-                                    "Update",
-                                    "Installed ${BuildConfig.VERSION_NAME} " +
-                                        "(${BuildConfig.VERSION_CODE}); latest " +
-                                        info.versionName +
-                                        info.versionCode?.let { " ($it)" }.orEmpty(),
-                                )
-                                val newer = info.versionCode?.let {
-                                    it > BuildConfig.VERSION_CODE
-                                } ?: UpdateChecker.isNewer(
-                                    info.versionName,
-                                    BuildConfig.VERSION_NAME,
-                                )
-                                if (newer) {
-                                    updateInfo = info
-                                } else {
-                                    Toast.makeText(
-                                        context,
-                                        R.string.up_to_date,
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
-                                }
-                            }
-                        }
+                        if (UpdatePromptState.checking) return@SettingsClick
+                        UpdatePromptState.check(context, manual = true)
                     },
                 )
             }
         }
-    }
-
-    updateInfo?.let { info ->
-        val notes = remember(info.notes) { formatReleaseNotes(info.notes) }
-        val uriHandler = LocalUriHandler.current
-        AlertDialog(
-            onDismissRequest = { if (!downloadingUpdate) updateInfo = null },
-            title = { Text(stringResource(R.string.update_available)) },
-            text = {
-                Column {
-                    Text("${BuildConfig.VERSION_NAME} → ${info.versionName}")
-                    if (notes.isNotBlank()) {
-                        Text(
-                            text = notes,
-                            modifier = Modifier
-                                .padding(top = 8.dp)
-                                .heightIn(max = 320.dp)
-                                .verticalScroll(rememberScrollState()),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    if (downloadingUpdate) {
-                        Column(modifier = Modifier.padding(top = 12.dp)) {
-                            if (updateTotal > 0) {
-                                LinearProgressIndicator(
-                                    progress = {
-                                        (updateDownloaded.toFloat() / updateTotal)
-                                            .coerceIn(0f, 1f)
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                            } else {
-                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                            }
-                            val details = buildList {
-                                if (updateTotal > 0) {
-                                    val percent =
-                                        (updateDownloaded * 100 / updateTotal).coerceIn(0, 100)
-                                    add("$percent%")
-                                }
-                                if (updateSpeed > 0) {
-                                    add(
-                                        stringResource(
-                                            R.string.download_speed,
-                                            Formatter.formatShortFileSize(context, updateSpeed),
-                                        ),
-                                    )
-                                }
-                            }
-                            Text(
-                                text = details.joinToString(" · ")
-                                    .ifBlank { stringResource(R.string.download_downloading) },
-                                modifier = Modifier.padding(top = 6.dp),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            if (updateTotal > 0) {
-                                Text(
-                                    text = Formatter.formatShortFileSize(context, updateDownloaded) +
-                                        " / " +
-                                        Formatter.formatShortFileSize(context, updateTotal),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = !downloadingUpdate && info.downloadUrl != null,
-                    onClick = {
-                        if (info.downloadUrl == null) return@TextButton
-                        downloadingUpdate = true
-                        updateDownloaded = 0L
-                        updateTotal = -1L
-                        updateSpeed = 0L
-                        scope.launch {
-                            runCatching {
-                                val file = UpdateChecker.download(context, info) { downloaded, total, speed ->
-                                    updateDownloaded = downloaded
-                                    updateTotal = total
-                                    updateSpeed = speed
-                                }
-                                UpdateChecker.install(context, file)
-                            }.onSuccess {
-                                updateInfo = null
-                            }.onFailure {
-                                Toast.makeText(
-                                    context,
-                                    R.string.update_failed,
-                                    Toast.LENGTH_SHORT,
-                                ).show()
-                            }
-                            downloadingUpdate = false
-                        }
-                    },
-                ) {
-                    Text(
-                        stringResource(
-                            if (downloadingUpdate) R.string.download_downloading
-                            else R.string.update_download,
-                        ),
-                    )
-                }
-            },
-            dismissButton = {
-                Row {
-                    if (info.releaseUrl.isNotBlank()) {
-                        TextButton(onClick = { uriHandler.openUri(info.releaseUrl) }) {
-                            Text(stringResource(R.string.update_view_release))
-                        }
-                    }
-                    TextButton(onClick = { updateInfo = null }) {
-                        Text(stringResource(R.string.cancel))
-                    }
-                }
-            },
-        )
     }
 
     pendingRestore?.let { uri ->

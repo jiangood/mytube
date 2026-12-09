@@ -31,10 +31,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.jiangood.mytube.R
 import com.jiangood.mytube.data.download.DownloadStatus
 import com.jiangood.mytube.link.IntentRouter
@@ -57,6 +59,8 @@ import com.jiangood.mytube.ui.search.SearchScreen
 import com.jiangood.mytube.ui.settings.LogScreen
 import com.jiangood.mytube.ui.settings.SettingsScreen
 import com.jiangood.mytube.ui.rememberSettingsRepository
+import com.jiangood.mytube.ui.update.UpdatePrompt
+import com.jiangood.mytube.ui.update.UpdatePromptState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.max
@@ -72,6 +76,15 @@ private val rootDestinations = listOf(
     RootDestination("downloads", R.string.nav_downloads, Icons.Outlined.Download),
     RootDestination("library", R.string.nav_library, Icons.Outlined.VideoLibrary),
 )
+
+private const val PLAYER_ROUTE = "player/{videoId}?localUri={localUri}"
+
+private fun playerRoute(videoId: String, localUri: String? = null): String =
+    if (localUri.isNullOrBlank()) {
+        "player/$videoId"
+    } else {
+        "player/$videoId?localUri=${Uri.encode(localUri)}"
+    }
 
 @Composable
 fun MyTubeRoot() {
@@ -107,6 +120,12 @@ fun MyTubeRoot() {
             },
         )
         return
+    }
+
+    // Check for a new release once per app launch, unless the user turned
+    // in-app update checks off.
+    LaunchedEffect(settings.inAppUpdates) {
+        if (settings.inAppUpdates) UpdatePromptState.checkOnLaunch(context)
     }
 
     suspend fun handleLink(url: String, download: Boolean) {
@@ -229,7 +248,9 @@ fun MyTubeRoot() {
             Column {
                 if (showMiniPlayer) {
                     MiniPlayer(
-                        onOpen = { videoId -> navController.navigate("player/$videoId") },
+                        onOpen = { videoId, localUri ->
+                            navController.navigate(playerRoute(videoId, localUri))
+                        },
                         onClose = { },
                         navigationBarInset = !showBottomBar,
                     )
@@ -286,7 +307,15 @@ fun MyTubeRoot() {
                     onSearchClick = { navController.navigate("search") },
                 )
             }
-            composable("downloads") { DownloadsScreen() }
+            composable("downloads") {
+                DownloadsScreen(
+                    onOpen = { task ->
+                        task.outputUri?.let { uri ->
+                            navController.navigate(playerRoute(task.videoId, uri))
+                        }
+                    },
+                )
+            }
             composable("library") {
                 LibraryScreen(
                     onVideoClick = { videoId ->
@@ -321,13 +350,24 @@ fun MyTubeRoot() {
                     },
                 )
             }
-            composable("player/{videoId}") { entry ->
+            composable(
+                route = PLAYER_ROUTE,
+                arguments = listOf(
+                    navArgument("videoId") { type = NavType.StringType },
+                    navArgument("localUri") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    },
+                ),
+            ) { entry ->
                 PlayerScreen(
                     videoId = entry.arguments?.getString("videoId").orEmpty(),
+                    localUri = entry.arguments?.getString("localUri"),
                     onBack = { navController.popBackStack() },
                     onVideoClick = { videoId ->
-                        navController.navigate("player/$videoId") {
-                            popUpTo("player/{videoId}") { inclusive = true }
+                        navController.navigate(playerRoute(videoId)) {
+                            popUpTo(entry.destination.id) { inclusive = true }
                             launchSingleTop = true
                         }
                     },
@@ -371,4 +411,6 @@ fun MyTubeRoot() {
             }
         }
     }
+
+    UpdatePrompt()
 }
