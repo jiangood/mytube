@@ -10,6 +10,7 @@ import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:mytube/internal/global.dart';
+import 'package:mytube/internal/language_tag.dart';
 import 'package:timeago/timeago.dart' as timeago;
 
 import 'package:mytube/internal/models/content_wrapper.dart';
@@ -205,9 +206,9 @@ class _VideoPlayerContentState extends State<VideoPlayerContent> with TickerProv
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(infoItem?.name ?? videoInfo?.name ?? '', style: textStyle(context), maxLines: 2, overflow: TextOverflow.ellipsis),
+                        Text(videoInfo?.name ?? infoItem?.name ?? '', style: textStyle(context), maxLines: 2, overflow: TextOverflow.ellipsis),
                         const SizedBox(height: 2),
-                        Text((views.contains('-1') ? "" : ("$views  •  ${date.isNotEmpty ? timeago.format(DateTime.parse(date), locale: 'en') : ''}")), style: smallTextStyle(context, opacity: 0.6).copyWith(fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        Text((views.contains('-1') ? "" : ("$views  •  ${date.isNotEmpty ? timeago.format(DateTime.parse(date), locale: timeagoLocaleFor(appLanguageCode)) : ''}")), style: smallTextStyle(context, opacity: 0.6).copyWith(fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
                       ],
                     )
                   ),
@@ -280,7 +281,7 @@ class _VideoPlayerContentState extends State<VideoPlayerContent> with TickerProv
                                     ),
                                     Text(
                                       snapshot.data?.subscriberCount != null
-                                        ? '${NumberFormat().format(snapshot.data?.subscriberCount)} Subs'
+                                        ? '${NumberFormat().format(snapshot.data?.subscriberCount)} ${Languages.of(context)!.labelSubscribers}'
                                         : '',
                                       style: smallTextStyle(context, opacity: 0.6).copyWith(fontSize: 12),
                                       maxLines: 1, overflow: TextOverflow.ellipsis,

@@ -873,7 +873,7 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
                       children: [
                         AnimatedText(Languages.of(context)!.playingNextIn(autoplayCurrent), style: subtitleTextStyle(context, bold: true), auto: true),
                         Text('${nextStream.name}', style: smallTextStyle(context).copyWith(), maxLines: 2),
-                        Text('by ${nextStream.uploaderName}', style: smallTextStyle(context, opacity: 0.6).copyWith(fontSize: 12), maxLines: 1),
+                        Text('${Languages.of(context)!.labelBy} ${nextStream.uploaderName}', style: smallTextStyle(context, opacity: 0.6).copyWith(fontSize: 12), maxLines: 1),
                       ],
                     ),
                   )

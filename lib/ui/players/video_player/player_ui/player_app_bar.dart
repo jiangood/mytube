@@ -43,7 +43,7 @@ class VideoPlayerAppBar extends StatelessWidget {
         children: [
           const SizedBox(width: 6),
           Semantics(
-            label: 'Minimize player',
+            label: Languages.of(context)!.labelMinimizePlayer,
             child: IconButton(
               onPressed: () {
                 onMinimize();
@@ -98,7 +98,7 @@ class VideoPlayerAppBar extends StatelessWidget {
             ),
           ),
           Semantics(
-            label: 'Lock player interface',
+            label: Languages.of(context)!.labelLockPlayerInterface,
             child: IconButton(
               onPressed: () {
                 onLockInterface();

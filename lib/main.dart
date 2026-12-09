@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:receive_intent/receive_intent.dart' as intent;
 import 'package:mytube/providers/app_settings.dart';
@@ -36,6 +37,9 @@ void main() async {
 
   // Initialize Global Variables
   await initGlobals();
+
+  // Numbers and dates ("1.2万", "2 天前") follow the app language too.
+  Intl.defaultLocale = appLanguageCode;
 
   // Relative dates ("2 days ago") use the app language; register the Chinese
   // timeago messages so dates follow the UI language.

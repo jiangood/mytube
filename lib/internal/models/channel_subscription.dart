@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
+import 'package:mytube/internal/global.dart';
+import 'package:mytube/languages/languages.dart';
 
 class ChannelSubscription {
 
@@ -24,7 +26,7 @@ class ChannelSubscription {
     return ChannelSubscription(
       channel.url ?? '',
       channel.id ?? '',
-      channel.name ?? 'Unknown',
+      channel.name ?? languageFor(appLanguageCode).labelUnknown,
       channel.avatars ?? [],
       DateTime.now(),
       false

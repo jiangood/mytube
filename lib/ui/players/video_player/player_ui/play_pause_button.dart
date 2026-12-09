@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mytube/languages/languages.dart';
 import 'package:mytube/ui/animations/animated_icon.dart';
 
 class VideoPlayerPlayPauseButton extends StatelessWidget {
@@ -26,7 +27,7 @@ class VideoPlayerPlayPauseButton extends StatelessWidget {
           switchOutCurve: Curves.ease,
           child: isPlaying
             ? Semantics(
-              label: 'Pause',
+              label: Languages.of(context)!.labelPause,
               child: const AppAnimatedIcon(
                   Icons.pause,
                   size: 26,
@@ -34,7 +35,7 @@ class VideoPlayerPlayPauseButton extends StatelessWidget {
                 ),
             )
             : Semantics(
-              label: 'Play',
+              label: Languages.of(context)!.labelPlay,
               child: const AppAnimatedIcon(
                   Icons.play_arrow,
                   size: 26,

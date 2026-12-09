@@ -82,7 +82,7 @@ class _ChannelTileState extends State<ChannelTile> {
                   maxLines: 2,
                 ),
                 Text(
-                  widget.channel.subscriberCount != -1 && widget.channel.subscriberCount != null ? "${NumberFormat().format(widget.channel.subscriberCount)} Subs • " : '' '${widget.channel.streamCount} ${Languages.of(context)!.labelVideos}',
+                  widget.channel.subscriberCount != -1 && widget.channel.subscriberCount != null ? "${NumberFormat().format(widget.channel.subscriberCount)} ${Languages.of(context)!.labelSubscribers} • " : '' '${widget.channel.streamCount} ${Languages.of(context)!.labelVideos}',
                   style: smallTextStyle(context, opacity: 0.6).copyWith(fontSize: 12)
                 ),
               ],
@@ -128,7 +128,7 @@ class _ChannelTileState extends State<ChannelTile> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(widget.channel.name??'', style: smallTextStyle(context).copyWith(), maxLines: 1, textAlign: TextAlign.center),
-              Text(widget.channel.subscriberCount?.toString()??'Unknown Subs', style: smallTextStyle(context, opacity: 0.6).copyWith(fontSize: 12), maxLines: 1, textAlign: TextAlign.center),
+              Text(widget.channel.subscriberCount?.toString()??Languages.of(context)!.labelSubscribers, style: smallTextStyle(context, opacity: 0.6).copyWith(fontSize: 12), maxLines: 1, textAlign: TextAlign.center),
             ],
           ),
           const SizedBox(width: 8),

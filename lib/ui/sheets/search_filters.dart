@@ -57,8 +57,7 @@ class _SearchFiltersSheetState extends State<SearchFiltersSheet> {
                       checkColor: mediaProvider.currentColors.vibrant,
                       checkboxShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(100)),
                       title: Text(
-                        (filter[0].toUpperCase() + filter.substring(1))
-                          .replaceAll("_", " "),
+                        _filterLabel(context, filter),
                         style: subtitleTextStyle(context, bold: false)
                       ),
                       value: contentProvider.searchFilters.contains(filter),
@@ -84,7 +83,7 @@ class _SearchFiltersSheetState extends State<SearchFiltersSheet> {
                     child: Divider(endIndent: 12, color: Theme.of(context).dividerColor)),
                   Flexible(
                     flex: 2,
-                    child: Text('OPTIONS', style: tinyTextStyle(context, opacity: 0.2).copyWith(letterSpacing: 1, fontWeight: FontWeight.bold, fontSize: 10))),
+                    child: Text(Languages.of(context)!.labelOptions, style: tinyTextStyle(context, opacity: 0.2).copyWith(letterSpacing: 1, fontWeight: FontWeight.bold, fontSize: 10))),
                   Flexible(
                     flex: 3,
                     child: Divider(indent: 12, color: Theme.of(context).dividerColor)),
@@ -97,10 +96,10 @@ class _SearchFiltersSheetState extends State<SearchFiltersSheet> {
                 checkColor: mediaProvider.currentColors.vibrant,
                 checkboxShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(100)),
                 title: Text(
-                  'Persistent Filters',
+                  Languages.of(context)!.labelPersistentFilters,
                   style: subtitleTextStyle(context, bold: false)
                 ),
-                subtitle: Text('Search filters will be saved even on app restart', style: smallTextStyle(context, opacity: 0.6)),
+                subtitle: Text(Languages.of(context)!.labelPersistentFiltersDescription, style: smallTextStyle(context, opacity: 0.6)),
                 value: sharedPreferences.getBool('enablePersistentVideoSearchFilters') ?? false,
                 onChanged: (value) {
                   sharedPreferences.setBool('enablePersistentVideoSearchFilters', value!);
@@ -112,5 +111,16 @@ class _SearchFiltersSheetState extends State<SearchFiltersSheet> {
         );
       }
     );
+  }
+
+  /// Localized name of a search filter type.
+  String _filterLabel(BuildContext context, String filter) {
+    final languages = Languages.of(context)!;
+    if (filter == YoutubeSearchFilter.videos) return languages.labelVideos;
+    if (filter == YoutubeSearchFilter.channels) return languages.labelChannels;
+    if (filter == YoutubeSearchFilter.playlists) return languages.labelPlaylists;
+    if (filter == YoutubeSearchFilter.musicSongs) return languages.labelMusicSongs;
+    if (filter == YoutubeSearchFilter.musicVideos) return languages.labelMusicVideos;
+    return filter;
   }
 }

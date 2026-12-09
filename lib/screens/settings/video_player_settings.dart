@@ -22,25 +22,25 @@ class _VideoPlayerSettingsState extends State<VideoPlayerSettings> {
       children: [
         // Change view mode on video player suggestions
         SettingTileDropdown(
-          title: 'Suggestions View',
-          subtitle: 'Change view mode of video suggestions in the video player',
+          title: Languages.of(context)!.labelSuggestionsView,
+          subtitle: Languages.of(context)!.labelSuggestionsViewDescription,
           leadingIcon: LineIcons.photoVideo,
           currentValue: AppSettings.videoSuggestionsViewMode,
           onChange: (value) {
             AppSettings.videoSuggestionsViewMode = value ?? 'collapsed';
             setState(() {});
           },
-          items: const [
-            DropdownMenuItem(value: 'collapsed', child: Text('collapsed')),
-            DropdownMenuItem(value: 'expanded', child: Text('expanded')),
+          items: [
+            DropdownMenuItem(value: 'collapsed', child: Text(Languages.of(context)!.labelCollapsed)),
+            DropdownMenuItem(value: 'expanded', child: Text(Languages.of(context)!.labelExpanded)),
           ]
         ),
         // Hide system app bar when video player is expanded
         const SizedBox(height: 12),
         SettingTileCheckbox(
           leadingIcon: Icons.fullscreen,
-          title: 'Hide System AppBar',
-          subtitle: 'Hides system appbar when the video player is expanded',
+          title: Languages.of(context)!.labelHideSystemAppBar,
+          subtitle: Languages.of(context)!.labelHideSystemAppBarDescription,
           onChange: (value) => setState(() => appSettings.hideSystemAppBarOnVideoPlayerExpanded = value),
           value: appSettings.hideSystemAppBarOnVideoPlayerExpanded,
         ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:mytube/internal/global.dart';
 import 'package:mytube/internal/language_tag.dart';
 import 'package:mytube/languages/translations/languageEn.dart';
@@ -35,6 +36,11 @@ Future<Languages> _loadLocale(Locale locale) async {
       return LanguageEn();
   }
 }
+
+/// Language strings for [languageCode], for code that runs outside the widget
+/// tree such as background downloads and media notifications.
+Languages languageFor(String languageCode) =>
+    normalizeLanguageTag(languageCode) == 'zh' ? LanguageZhCN() : LanguageEn();
 
 // -------------------
 // Language Data Class
@@ -255,6 +261,54 @@ abstract class Languages {
   String get labelStopAfterCurrent;
   String get labelMinuteShort;
   String get labelMinutesLeft;
+  // Labels and descriptions that used to be hardcoded in English
+  String get labelSubscribers;
+  String get labelLikes;
+  String get labelUnknown;
+  String get labelUser;
+  String get labelBy;
+  String get labelChapters;
+  String get labelNoDescription;
+  String get labelGoBack;
+  String get labelPlay;
+  String get labelPause;
+  String get labelMinimizePlayer;
+  String get labelLockPlayerInterface;
+  String get labelFullscreen;
+  String get labelChangeLanguage;
+  String get labelDynamicColors;
+  String get labelDynamicColorsDescription;
+  String get labelFontFamily;
+  String get labelFontFamilyDescription;
+  String get labelInAppUpdates;
+  String get labelInAppUpdatesDescription;
+  String get labelInAppUpdatesBodyBefore;
+  String get labelInAppUpdatesBodyAfter;
+  String get labelSuggestionsView;
+  String get labelSuggestionsViewDescription;
+  String get labelCollapsed;
+  String get labelExpanded;
+  String get labelHideSystemAppBar;
+  String get labelHideSystemAppBarDescription;
+  String get labelDisclaimer;
+  String get labelDisclaimerBody;
+  String get labelPersistentFilters;
+  String get labelPersistentFiltersDescription;
+  String get labelOptions;
+  String get labelVideoPlaylists;
+  String get labelAreYouSureIrreversible;
+  String get labelOpenVideoPlayer;
+  String get labelShow;
+  String get labelDeviceIp;
+  String get labelInitializing;
+  String get labelQueued;
+  String get labelDownloadingVideo;
+  String get labelDownloadingAudio;
+  String get labelSavingDownload;
+  String get labelSharedFromApp;
+  String get labelChannels;
+  String get labelMusicSongs;
+  String get labelMusicVideos;
 }
 
 // ----------------------------------------
@@ -287,5 +341,7 @@ Locale _locale(String languageCode) {
 
 void changeLanguage(BuildContext context, String selectedLanguageCode) async {
   var locale = setLocale(selectedLanguageCode);
+  // Number and date formatting follow the language too.
+  Intl.defaultLocale = locale.languageCode;
   MyTube.setLocale(context, locale);
 }

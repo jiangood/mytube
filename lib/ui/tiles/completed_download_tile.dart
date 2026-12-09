@@ -46,7 +46,7 @@ class CompletedDownloadTile extends StatelessWidget {
         builder: (context, scrollController) {
           return CommonSheetWidget(
             title: Languages.of(context)!.labelDelete,
-            body: Text('Are you sure? This action is irreversible!', style: subtitleTextStyle(context)),
+            body: Text(Languages.of(context)!.labelAreYouSureIrreversible, style: subtitleTextStyle(context)),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, true),
@@ -54,7 +54,7 @@ class CompletedDownloadTile extends StatelessWidget {
               ),
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: Text('Cancel', style: smallTextStyle(context)),
+                child: Text(Languages.of(context)!.labelCancel, style: smallTextStyle(context)),
               ),
             ],
           );
@@ -74,7 +74,7 @@ class CompletedDownloadTile extends StatelessWidget {
   void _share() {
     SharePlus.instance.share(ShareParams(
       title: video.title,
-      text: '${video.title} - ${video.uploader ?? 'Unknown'}\n\nShared from MyTube',
+      text: '${video.title} - ${video.uploader ?? Languages.of(context)!.labelUnknown}\n\n${Languages.of(context)!.labelSharedFromApp}',
       files: [XFile(video.id, mimeType: 'video/*')],
     ));
   }
@@ -122,7 +122,7 @@ class CompletedDownloadTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(video.title, style: smallTextStyle(context), maxLines: 1),
-                  Text(video.uploader ?? 'Unknown', style: tinyTextStyle(context, opacity: 0.6), maxLines: 1),
+                  Text(video.uploader ?? Languages.of(context)!.labelUnknown, style: tinyTextStyle(context, opacity: 0.6), maxLines: 1),
                 ],
               ),
             ),
@@ -144,7 +144,7 @@ class CompletedDownloadTile extends StatelessWidget {
               },
               itemBuilder: (context) => [
                 if (video.videoId != null)
-                PopupMenuItem(value: 'video', child: Text('Open Video Player', style: smallTextStyle(context))),
+                PopupMenuItem(value: 'video', child: Text(Languages.of(context)!.labelOpenVideoPlayer, style: smallTextStyle(context))),
                 PopupMenuItem(value: 'share', child: Text(Languages.of(context)!.labelShareVideo, style: smallTextStyle(context))),
                 PopupMenuItem(value: 'delete', child: Text(Languages.of(context)!.labelDelete, style: smallTextStyle(context))),
               ],

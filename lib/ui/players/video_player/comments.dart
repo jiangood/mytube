@@ -182,7 +182,7 @@ class VideoPlayerCommentsExpanded extends StatelessWidget {
           Row(
             children: [
               Semantics(
-                label: 'Go back',
+                label: Languages.of(context)!.labelGoBack,
                 child: IconButton(
                   onPressed: onBack,
                   icon: const AppAnimatedIcon(Iconsax.arrow_left, size: 20)
@@ -256,7 +256,7 @@ class VideoPlayerCommentsExpanded extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Text(comment.author?.replaceRange(0, 1, '') ?? 'Unknown', style: smallTextStyle(context, opacity: 0.6)),
+                    Text(comment.author?.replaceRange(0, 1, '') ?? Languages.of(context)!.labelUnknown, style: smallTextStyle(context, opacity: 0.6)),
                     const SizedBox(width: 12),
                     if (comment.pinned ?? false)
                     Row(
@@ -304,7 +304,7 @@ class VideoPlayerCommentsExpanded extends StatelessWidget {
                     children: [
                       const AppAnimatedIcon(LineIcons.thumbsUp, size: 18),
                       const SizedBox(width: 6),
-                      Text((comment.likeCount == -1 ? "" : "${NumberFormat.compact().format(comment.likeCount)} Likes"), style: tinyTextStyle(context, opacity: 0.6)),
+                      Text((comment.likeCount == -1 ? "" : "${NumberFormat.compact().format(comment.likeCount)} ${Languages.of(context)!.labelLikes}"), style: tinyTextStyle(context, opacity: 0.6)),
                       if (comment.hearted ?? false)
                       Row(
                         mainAxisSize: MainAxisSize.min,

@@ -38,7 +38,7 @@ class _VideoDownloadMenuState extends State<VideoDownloadMenu> {
   void onDownload(VideoOnlyStream stream) {
     final downloadInfo = DownloadInfo(
       url: widget.video.videoInfo.url!,
-      name: widget.video.videoInfo.name ?? 'Unknown',
+      name: widget.video.videoInfo.name ?? Languages.of(context)!.labelUnknown,
       duration: widget.video.videoInfo.length!,
       uploader: widget.video.videoInfo.uploaderName,
       thumbnailUrl: widget.video.videoInfo.thumbnails.highestResOrNull,
@@ -120,14 +120,14 @@ class _VideoDownloadMenuState extends State<VideoDownloadMenu> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              widget.video.videoInfo.name ?? 'Unknown',
+                              widget.video.videoInfo.name ?? Languages.of(context)!.labelUnknown,
                               style: subtitleTextStyle(context),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              widget.video.videoInfo.uploaderName ?? 'Unknown',
+                              widget.video.videoInfo.uploaderName ?? Languages.of(context)!.labelUnknown,
                               style: smallTextStyle(context, opacity: 0.7),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,

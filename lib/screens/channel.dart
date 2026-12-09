@@ -145,7 +145,7 @@ class _ChannelPageState extends State<ChannelPage> {
                                     const SizedBox(width: 2),
                                   ],
                                 ),
-                                Text('${channel != null ? '${ NumberFormat().format(channel!.subscriberCount)} Subs • ' : ''}${widget.infoItem.streamCount} ${Languages.of(context)!.labelVideos}', style: smallTextStyle(context, opacity: 0.8)),
+                                Text('${channel != null ? '${ NumberFormat().format(channel!.subscriberCount)} ${Languages.of(context)!.labelSubscribers} • ' : ''}${widget.infoItem.streamCount} ${Languages.of(context)!.labelVideos}', style: smallTextStyle(context, opacity: 0.8)),
                                 const SizedBox(height: 2),
                                 ChannelSubscribeText(channelName: widget.infoItem.name??'', channel: widget.infoItem)
                               ],

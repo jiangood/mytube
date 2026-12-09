@@ -46,7 +46,7 @@ class InfoItemOptions extends StatelessWidget {
                     child: Divider(endIndent: 12, color: Theme.of(context).dividerColor)),
                   Flexible(
                     flex: 2,
-                    child: Text('OPTIONS', style: tinyTextStyle(context, opacity: 0.2).copyWith(letterSpacing: 1, fontWeight: FontWeight.bold, fontSize: 10))),
+                    child: Text(Languages.of(context)!.labelOptions, style: tinyTextStyle(context, opacity: 0.2).copyWith(letterSpacing: 1, fontWeight: FontWeight.bold, fontSize: 10))),
                   Flexible(
                     flex: 3,
                     child: Divider(indent: 12, color: Theme.of(context).dividerColor)),

@@ -35,12 +35,26 @@ class _PagesSettingsState extends State<PagesSettings> {
           items: List.generate(3, (index) {
             return DropdownMenuItem(
               value: landingPageName(index),
-              child: Text(landingPageName(index)),
+              child: Text(landingPageLabel(context, index)),
             );
           })
         ),
       ],
     );
+  }
+
+  // Localized name of the landing page shown in the dropdown. The stable
+  // English key is kept for [landingPageName] so stored settings keep working.
+  String landingPageLabel(BuildContext context, int index) {
+    final languages = Languages.of(context)!;
+    switch (index) {
+      case 1:
+        return languages.labelDownloads;
+      case 2:
+        return languages.labelLibrary;
+      default:
+        return languages.labelHome;
+    }
   }
 
   // Get landing page name from index

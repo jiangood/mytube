@@ -86,8 +86,8 @@ class _GeneralSettingsState extends State<GeneralSettings> {
         const SizedBox(height: 12),
         SettingTileCheckbox(
           leadingIcon: EvaIcons.colorPaletteOutline,
-          title: 'Dynamic Colors',
-          subtitle: 'Enable or disable accent color based on the video colors palette',
+          title: Languages.of(context)!.labelDynamicColors,
+          subtitle: Languages.of(context)!.labelDynamicColorsDescription,
           onChange: (_) {
             AppSettings.enableDynamicColors = !AppSettings.enableDynamicColors;
             mediaProvider.updateState();
@@ -97,8 +97,8 @@ class _GeneralSettingsState extends State<GeneralSettings> {
         const SizedBox(height: 12),
         // App's font family
         SettingTileCheckbox(
-          title: 'Font Family',
-          subtitle: 'Use default System font family',
+          title: Languages.of(context)!.labelFontFamily,
+          subtitle: Languages.of(context)!.labelFontFamilyDescription,
           leadingIcon: LineIcons.font,
           value: AppSettings.useSystemFontFamiliy,
           onChange: (value) {
@@ -139,8 +139,8 @@ class _GeneralSettingsState extends State<GeneralSettings> {
         const SizedBox(height: 12),
         SettingTileCheckbox(
           value: AppSettings.enableInAppUpdates,
-          title: 'In-App Updates',
-          subtitle: 'Allow mytube to check for updates in the background',
+          title: Languages.of(context)!.labelInAppUpdates,
+          subtitle: Languages.of(context)!.labelInAppUpdatesDescription,
           leadingIcon: LineIcons.checkCircle,
           onChange: (value) {
             setState(() {

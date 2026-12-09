@@ -10,6 +10,7 @@ import 'package:mytube/internal/global.dart';
 import 'package:mytube/internal/media_utils.dart';
 import 'package:mytube/internal/models/audio_track.dart';
 import 'package:mytube/internal/models/download/download_info.dart';
+import 'package:mytube/languages/languages.dart';
 import 'package:mytube/main.dart';
 import 'package:mytube/providers/content_provider.dart';
 import 'package:mytube/providers/download_provider.dart';
@@ -66,7 +67,7 @@ class LinkServer {
       // Build download
       final downloadInfo = DownloadInfo(
         url: videoDetails.videoInfo.url!,
-        name: videoDetails.videoInfo.name ?? 'Unknown',
+        name: videoDetails.videoInfo.name ?? languageFor(appLanguageCode).labelUnknown,
         duration: videoDetails.videoInfo.length!,
         uploader: videoDetails.videoInfo.uploaderName,
         thumbnailUrl: videoDetails.videoInfo.thumbnails.highestResOrNull,

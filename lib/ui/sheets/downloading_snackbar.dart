@@ -29,7 +29,7 @@ class DownloadingSnackbar extends StatelessWidget {
           padding: const EdgeInsets.all(8),
           color: Colors.transparent,
           child: AnimatedText(
-            'Show',
+            Languages.of(context)!.labelShow,
             style: smallTextStyle(context),
             auto: true,
           ),

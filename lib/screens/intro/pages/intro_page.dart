@@ -150,7 +150,10 @@ class _IntroPageState extends State<IntroPage> {
         hint: Padding(
           padding: const EdgeInsets.only(right: 8.0),
           child: Text(
-            Localizations.localeOf(context).languageCode.toUpperCase(),
+            supportedLanguages.firstWhere(
+                (element) => element.languageCode == Localizations.localeOf(context).languageCode,
+                orElse: () => supportedLanguages.first,
+              ).name,
             style: textStyle(context).copyWith(color: Colors.white, fontWeight: FontWeight.w900)
           ),
         ),

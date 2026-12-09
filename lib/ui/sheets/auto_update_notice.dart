@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:line_icons/line_icons.dart';
 import 'package:mytube/internal/global.dart';
+import 'package:mytube/languages/languages.dart';
 import 'package:mytube/providers/app_settings.dart';
 import 'package:mytube/ui/components/common_sheet_widget.dart';
 import 'package:mytube/ui/sheets/common_sheet.dart';
@@ -21,7 +22,7 @@ class _AutoUpdateNoticeSheetState extends State<AutoUpdateNoticeSheet> {
       useCustomScroll: false,
       builder: (context, _) {
         return CommonSheetWidget(
-          title: 'In-App Updates',
+          title: Languages.of(context)!.labelInAppUpdates,
           body: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -29,8 +30,8 @@ class _AutoUpdateNoticeSheetState extends State<AutoUpdateNoticeSheet> {
                 text: TextSpan(
                   style: subtitleTextStyle(context, opacity: 0.6),
                   children: [
-                    const TextSpan(
-                      text: 'MyTube performs an update check every time the app is opened, and its made from it\'s GitHub repo '
+                    TextSpan(
+                      text: Languages.of(context)!.labelInAppUpdatesBodyBefore,
                     ),
                     TextSpan(
                       text: 'https://github.com/jiangood/mytube',
@@ -38,10 +39,8 @@ class _AutoUpdateNoticeSheetState extends State<AutoUpdateNoticeSheet> {
                         color: Theme.of(context).primaryColor.withOpacity(0.8)
                       ),
                     ),
-                    const TextSpan(
-                      text: '. This allow us to inform you of the newest '
-                        'version as soon as its out, allowing you to download and install it in-app.\n\n'
-                        'This feature is enabled by default, but you can opt-out from this using the switch bellow.',
+                    TextSpan(
+                      text: Languages.of(context)!.labelInAppUpdatesBodyAfter,
                     ),
                   ]
                 ),
@@ -56,8 +55,8 @@ class _AutoUpdateNoticeSheetState extends State<AutoUpdateNoticeSheet> {
                 ),
                 child: SettingTileCheckbox(
                   value: AppSettings.enableInAppUpdates,
-                  title: 'In-App Updates',
-                  subtitle: 'Allow mytube to check for updates in the background',
+                  title: Languages.of(context)!.labelInAppUpdates,
+                  subtitle: Languages.of(context)!.labelInAppUpdatesDescription,
                   leadingIcon: LineIcons.checkCircle,
                   onChange: (value) {
                     setState(() {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:newpipeextractor_dart/models/infoItems/video.dart';
 import 'package:provider/provider.dart';
 import 'package:mytube/internal/models/content_wrapper.dart';
+import 'package:mytube/languages/languages.dart';
 import 'package:mytube/providers/content_provider.dart';
 import 'package:mytube/ui/animations/animated_icon.dart';
 import 'package:mytube/ui/text_styles.dart';
@@ -32,7 +33,7 @@ class _VideoPlayerCollapsedState extends State<VideoPlayerCollapsed> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text(
-                widget.content.infoItem is StreamInfoItem ? (widget.content.infoItem.name ?? '') : (widget.content.videoDetails?.videoInfo.name ?? ''),
+                widget.content.videoDetails?.videoInfo.name ?? (widget.content.infoItem is StreamInfoItem ? (widget.content.infoItem.name ?? '') : ''),
                 style: smallTextStyle(context).copyWith(fontWeight: FontWeight.bold),
                 overflow: TextOverflow.ellipsis,
                 maxLines: 2,
@@ -49,7 +50,7 @@ class _VideoPlayerCollapsedState extends State<VideoPlayerCollapsed> {
         ),
         const SizedBox(width: 4),
         Semantics(
-          label: (playerController?.value.isPlaying ?? false) ? 'Pause' : 'Play',
+          label: (playerController?.value.isPlaying ?? false) ? Languages.of(context)!.labelPause : Languages.of(context)!.labelPlay,
           child: IconButton(
             splashColor: Colors.transparent,
             icon: playerController?.value.isPlaying ?? false

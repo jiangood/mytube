@@ -46,7 +46,7 @@ class _VideoPlayerDescriptionState extends State<VideoPlayerDescription> {
               children: [
                 const SizedBox(width: 4),
                 Semantics(
-                  label: 'Go back',
+                  label: Languages.of(context)!.labelGoBack,
                   child: IconButton(
                     onPressed: widget.onBack,
                     icon: const AppAnimatedIcon(EvaIcons.arrowBackOutline, size: 20)
@@ -66,7 +66,7 @@ class _VideoPlayerDescriptionState extends State<VideoPlayerDescription> {
                         indicatorColor: provider.currentColors.vibrant,
                         tabs: [
                           Tab(text: Languages.of(context)!.labelDescription),
-                          const Tab(text: 'Chapters'),
+                          Tab(text: Languages.of(context)!.labelChapters),
                         ],
                       );
                     }
@@ -138,7 +138,7 @@ class _VideoPlayerDescriptionState extends State<VideoPlayerDescription> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
-                          segment.title ?? 'Unknown',
+                          segment.title ?? Languages.of(context)!.labelUnknown,
                           style: smallTextStyle(context),
                           maxLines: 2,
                         ),
@@ -172,7 +172,7 @@ class _VideoPlayerDescriptionState extends State<VideoPlayerDescription> {
           Row(
             children: [
               Semantics(
-                label: 'Go back',
+                label: Languages.of(context)!.labelGoBack,
                 child: IconButton(
                   onPressed: widget.onBack,
                   icon: const AppAnimatedIcon(Iconsax.arrow_left, size: 20)
@@ -241,7 +241,7 @@ class _VideoPlayerDescriptionState extends State<VideoPlayerDescription> {
         if (widget.info.description?.isEmpty ?? true)
         Center(child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Text('This video has no description', style: subtitleTextStyle(context, opacity: 0.6)),
+          child: Text(Languages.of(context)!.labelNoDescription, style: subtitleTextStyle(context, opacity: 0.6)),
         )),
         const SizedBox(height: kToolbarHeight*1.6)
       ],

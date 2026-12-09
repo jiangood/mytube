@@ -86,7 +86,7 @@ class _NewStreamPlaylistState extends State<NewStreamPlaylist> {
                   const SizedBox(width: 6),
                   TextButton(
                     onPressed: () {
-                      contentProvider.streamPlaylistCreate(controller.text, 'User', widget.fallbackStream == null ? [] : [widget.fallbackStream!]);
+                      contentProvider.streamPlaylistCreate(controller.text, Languages.of(context)!.labelUser, widget.fallbackStream == null ? [] : [widget.fallbackStream!]);
                       Navigator.pop(context);
                       if (widget.fallbackStream != null) {
                         UiUtils.showModal(

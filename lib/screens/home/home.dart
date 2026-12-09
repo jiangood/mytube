@@ -11,6 +11,7 @@ import 'package:mytube/main.dart';
 import 'package:mytube/internal/global.dart';
 import 'package:mytube/internal/media_utils.dart';
 import 'package:mytube/internal/models/audio_track.dart';
+import 'package:mytube/languages/languages.dart';
 import 'package:mytube/providers/app_settings.dart';
 import 'package:mytube/providers/content_provider.dart';
 import 'package:mytube/providers/ui_provider.dart';
@@ -140,7 +141,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               audioHandler.customAction('initBackgroundPlayback', {
                 'position': position,
                 'audioUrl': audioUrl,
-                'title': videoDetails!.videoInfo.name ?? 'Video',
+                'title': videoDetails!.videoInfo.name ?? Languages.of(context)!.labelVideo,
                 'duration': videoDetails.videoInfo.length ?? 0,
                 'artUrl': videoDetails.videoInfo.thumbnails.highestResOrNull,
               });

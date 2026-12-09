@@ -319,4 +319,115 @@ class LanguageEn extends Languages {
   String get labelMinuteShort => 'min';
   @override
   String get labelMinutesLeft => 'min left';
+  // Labels and descriptions that used to be hardcoded in English
+  @override
+  String get labelSubscribers => 'Subscribers';
+  @override
+  String get labelLikes => 'Likes';
+  @override
+  String get labelUnknown => 'Unknown';
+  @override
+  String get labelUser => 'User';
+  @override
+  String get labelBy => 'by';
+  @override
+  String get labelChapters => 'Chapters';
+  @override
+  String get labelNoDescription => 'This video has no description';
+  @override
+  String get labelGoBack => 'Go back';
+  @override
+  String get labelPlay => 'Play';
+  @override
+  String get labelPause => 'Pause';
+  @override
+  String get labelMinimizePlayer => 'Minimize player';
+  @override
+  String get labelLockPlayerInterface => 'Lock player interface';
+  @override
+  String get labelFullscreen => 'Fullscreen';
+  @override
+  String get labelChangeLanguage => 'Change language';
+  @override
+  String get labelDynamicColors => 'Dynamic Colors';
+  @override
+  String get labelDynamicColorsDescription =>
+      'Enable or disable accent color based on the video colors palette';
+  @override
+  String get labelFontFamily => 'Font Family';
+  @override
+  String get labelFontFamilyDescription => 'Use default System font family';
+  @override
+  String get labelInAppUpdates => 'In-App Updates';
+  @override
+  String get labelInAppUpdatesDescription =>
+      'Allow MyTube to check for updates in the background';
+  @override
+  String get labelInAppUpdatesBodyBefore =>
+      'MyTube performs an update check every time the app is opened, and its made from its GitHub repo ';
+  @override
+  String get labelInAppUpdatesBodyAfter =>
+      '. This allow us to inform you of the newest version as soon as its out, '
+      'allowing you to download and install it in-app.\n\n'
+      'This feature is enabled by default, but you can opt-out from this using the switch bellow.';
+  @override
+  String get labelSuggestionsView => 'Suggestions View';
+  @override
+  String get labelSuggestionsViewDescription =>
+      'Change view mode of video suggestions in the video player';
+  @override
+  String get labelCollapsed => 'Collapsed';
+  @override
+  String get labelExpanded => 'Expanded';
+  @override
+  String get labelHideSystemAppBar => 'Hide System AppBar';
+  @override
+  String get labelHideSystemAppBarDescription =>
+      'Hides system appbar when the video player is expanded';
+  @override
+  String get labelDisclaimer => 'Disclaimer';
+  @override
+  String get labelDisclaimerBody =>
+      'This Software is released "as-is", without any warranty, responsibility or liability. '
+      'In no event shall the Author of this Software be liable for any special, consequential, '
+      'incidental or indirect damages whatsoever (including, without limitation, damages for '
+      'loss of business profits, business interruption, loss of business information, or any '
+      'other pecuniary loss) arising out of the use of inability to use this product, even if '
+      'Author of this Software is aware of the possibility of such damages and known defect.';
+  @override
+  String get labelPersistentFilters => 'Persistent Filters';
+  @override
+  String get labelPersistentFiltersDescription =>
+      'Search filters will be saved even on app restart';
+  @override
+  String get labelOptions => 'OPTIONS';
+  @override
+  String get labelVideoPlaylists => 'VIDEO PLAYLISTS';
+  @override
+  String get labelAreYouSureIrreversible =>
+      'Are you sure? This action is irreversible!';
+  @override
+  String get labelOpenVideoPlayer => 'Open Video Player';
+  @override
+  String get labelShow => 'Show';
+  @override
+  String get labelDeviceIp => 'Device IP';
+  @override
+  String get labelInitializing => 'Initializing...';
+  @override
+  String get labelQueued => 'Queued';
+  @override
+  String get labelDownloadingVideo => 'Downloading Video...';
+  @override
+  String get labelDownloadingAudio => 'Downloading Audio...';
+  @override
+  String get labelSavingDownload => 'Saving download...';
+  @override
+  String get labelSharedFromApp => 'Shared from MyTube';
+  @override
+  String get labelChannels => 'Channels';
+  @override
+  String get labelMusicSongs => 'Music songs';
+  @override
+  String get labelMusicVideos => 'Music videos';
 }

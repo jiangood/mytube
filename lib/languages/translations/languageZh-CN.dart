@@ -321,4 +321,104 @@ class LanguageZhCN extends Languages {
   String get labelMinuteShort => '分钟';
   @override
   String get labelMinutesLeft => '分钟后关闭';
+  // Labels and descriptions that used to be hardcoded in English
+  @override
+  String get labelSubscribers => '订阅者';
+  @override
+  String get labelLikes => '赞';
+  @override
+  String get labelUnknown => '未知';
+  @override
+  String get labelUser => '我';
+  @override
+  String get labelBy => '来自';
+  @override
+  String get labelChapters => '章节';
+  @override
+  String get labelNoDescription => '此视频没有描述';
+  @override
+  String get labelGoBack => '返回';
+  @override
+  String get labelPlay => '播放';
+  @override
+  String get labelPause => '暂停';
+  @override
+  String get labelMinimizePlayer => '最小化播放器';
+  @override
+  String get labelLockPlayerInterface => '锁定播放器界面';
+  @override
+  String get labelFullscreen => '全屏';
+  @override
+  String get labelChangeLanguage => '更改语言';
+  @override
+  String get labelDynamicColors => '动态取色';
+  @override
+  String get labelDynamicColorsDescription => '根据视频封面的配色启用或禁用强调色';
+  @override
+  String get labelFontFamily => '字体';
+  @override
+  String get labelFontFamilyDescription => '使用系统默认字体';
+  @override
+  String get labelInAppUpdates => '应用内更新';
+  @override
+  String get labelInAppUpdatesDescription => '允许 MyTube 在后台检查更新';
+  @override
+  String get labelInAppUpdatesBodyBefore => 'MyTube 每次启动都会检查更新，项目托管在 GitHub：';
+  @override
+  String get labelInAppUpdatesBodyAfter =>
+      '。这样新版本一发布就能通知你，并可直接在应用内下载安装。\n\n此功能默认开启，可通过下方开关关闭。';
+  @override
+  String get labelSuggestionsView => '推荐内容视图';
+  @override
+  String get labelSuggestionsViewDescription => '更改播放器中视频推荐的显示方式';
+  @override
+  String get labelCollapsed => '折叠';
+  @override
+  String get labelExpanded => '展开';
+  @override
+  String get labelHideSystemAppBar => '隐藏系统栏';
+  @override
+  String get labelHideSystemAppBarDescription => '播放器展开时隐藏系统状态栏';
+  @override
+  String get labelDisclaimer => '免责声明';
+  @override
+  String get labelDisclaimerBody =>
+      '本软件按“原样”提供，不附带任何保证、责任或义务。'
+      '在任何情况下，作者均不对因使用或无法使用本产品而产生的任何特殊、间接、附带或后果性损害承担责任'
+      '（包括但不限于利润损失、业务中断、业务信息丢失或任何其他经济损失），'
+      '即使作者已被告知此类损害的可能性及已知缺陷。';
+  @override
+  String get labelPersistentFilters => '记住搜索筛选';
+  @override
+  String get labelPersistentFiltersDescription => '重启应用后仍保留搜索筛选';
+  @override
+  String get labelOptions => '选项';
+  @override
+  String get labelVideoPlaylists => '视频播放列表';
+  @override
+  String get labelAreYouSureIrreversible => '确定吗？此操作不可撤销！';
+  @override
+  String get labelOpenVideoPlayer => '打开视频播放器';
+  @override
+  String get labelShow => '查看';
+  @override
+  String get labelDeviceIp => '设备 IP';
+  @override
+  String get labelInitializing => '正在初始化...';
+  @override
+  String get labelQueued => '排队中';
+  @override
+  String get labelDownloadingVideo => '正在下载视频...';
+  @override
+  String get labelDownloadingAudio => '正在下载音频...';
+  @override
+  String get labelSavingDownload => '正在保存下载...';
+  @override
+  String get labelSharedFromApp => '来自 MyTube 的分享';
+  @override
+  String get labelChannels => '频道';
+  @override
+  String get labelMusicSongs => '音乐';
+  @override
+  String get labelMusicVideos => '音乐视频';
 }

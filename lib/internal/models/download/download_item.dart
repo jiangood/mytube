@@ -5,9 +5,11 @@ import 'package:newpipeextractor_dart/utils/httpClient.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:mytube/internal/ffmpeg/converter.dart';
+import 'package:mytube/internal/global.dart';
 import 'package:mytube/internal/media_utils.dart';
 import 'package:mytube/internal/models/download/download_info.dart';
 import 'package:mytube/internal/models/video_download.dart';
+import 'package:mytube/languages/languages.dart';
 import 'package:mytube/providers/app_settings.dart';
 import 'package:uuid/uuid.dart';
 
@@ -94,11 +96,12 @@ class DownloadItem {
   /// is true and stop this function as soon as possible.
   Future<void> initDownload() async {
     resetStreams();
-    downloadStatus.add('Initializing...');
+    final languages = languageFor(appLanguageCode);
+    downloadStatus.add(languages.labelInitializing);
 
     // Download video stream
     final videoFile = await _downloadStream(
-      downloadInfo.videoStream, context: 'Downloading Video...');
+      downloadInfo.videoStream, context: languages.labelDownloadingVideo);
     if (videoFile == null) {
       onDownloadCancelled(id);
       return;
@@ -106,7 +109,7 @@ class DownloadItem {
 
     // Download audio stream
     final audioFile = await _downloadStream(
-      downloadInfo.audioStream, context: 'Downloading Audio...');
+      downloadInfo.audioStream, context: languages.labelDownloadingAudio);
     if (audioFile == null) {
       onDownloadCancelled(id);
       return;
@@ -118,7 +121,7 @@ class DownloadItem {
 
     // Move to user video directory (if this fails the download is kept in the
     // app's internal storage, the user can move it out later)
-    downloadStatus.add('Saving download...');
+    downloadStatus.add(languages.labelSavingDownload);
     downloadFile = await copyDownload() ?? downloadFile;
 
     // Deem this download as completed
@@ -184,7 +187,7 @@ class DownloadItem {
     await for (var data in streamData) {
       if (canceled) {
         ioSink.close();
-        downloadStatus.add('Canceled');
+        downloadStatus.add(languageFor(appLanguageCode).labelCancelled);
         onDownloadCancelled(id);
         return null;
       }

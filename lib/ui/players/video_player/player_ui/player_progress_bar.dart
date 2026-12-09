@@ -186,7 +186,7 @@ class _VideoPlayerProgressBarState extends State<VideoPlayerProgressBar> with Ti
                   ),
                   // FullScreen Button
                   Semantics(
-                    label: 'Fullscreen',
+                    label: Languages.of(context)!.labelFullscreen,
                     child: GestureDetector(
                       onTap: widget.onFullScreenTap,
                       child: Container(

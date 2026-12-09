@@ -67,7 +67,7 @@ class _ConfigurationScreenState extends State<ConfigurationScreen> with TickerPr
               children: [
                 const SizedBox(width: 4),
                 Semantics(
-                  label: 'Go back',
+                  label: Languages.of(context)!.labelGoBack,
                   child: IconButton(
                     icon: Icon(Iconsax.arrow_left, color: Theme.of(context).iconTheme.color),
                     onPressed: () {
@@ -102,14 +102,17 @@ class _ConfigurationScreenState extends State<ConfigurationScreen> with TickerPr
     return Padding(
       padding: const EdgeInsets.all(16).copyWith(top: 8),
       child: Semantics(
-        label: 'Change language',
+        label: Languages.of(context)!.labelChangeLanguage,
         child: DropdownButton<LanguageData>(
           alignment: Alignment.centerRight,
           iconSize: 26,
           hint: Padding(
             padding: const EdgeInsets.only(right: 8.0),
             child: Text(
-              Localizations.localeOf(context).languageCode.toUpperCase(),
+              supportedLanguages.firstWhere(
+                (element) => element.languageCode == Localizations.localeOf(context).languageCode,
+                orElse: () => supportedLanguages.first,
+              ).name,
               style: subtitleTextStyle(context).copyWith(fontWeight: FontWeight.w900)
             ),
           ),

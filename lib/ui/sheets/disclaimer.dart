@@ -14,15 +14,9 @@ class DisclaimerSheet extends StatelessWidget {
       useCustomScroll: false,
       builder: (context, scrollController) {
         return CommonSheetWidget(
-          title: 'Disclaimer',
+          title: Languages.of(context)!.labelDisclaimer,
           body: Text(
-            // ignore: prefer_interpolation_to_compose_strings
-            "This Software is released \"as-is\", without any warranty, responsibility or liability. " +
-            "In no event shall the Author of this Software be liable for any special, consequential, " +
-            "incidental or indirect damages whatsoever (including, without limitation, damages for "   +
-            "loss of business profits, business interruption, loss of business information, or any "   +
-            "other pecuniary loss) arising out of the use of inability to use this product, even if "  +
-            "Author of this Sotware is aware of the possibility of such damages and known defect.",
+            Languages.of(context)!.labelDisclaimerBody,
             textAlign: TextAlign.justify,
             style: subtitleTextStyle(context, opacity: 0.6).copyWith(fontSize: 14),
           ),

@@ -155,7 +155,7 @@ class _HomeLibraryState extends State<HomeLibrary> {
                                 alignment: Alignment.topLeft,
                                 child: Padding(
                                   padding: const EdgeInsets.only(top: 12),
-                                  child: Text('Device IP: ${snapshot.data}', style: subtitleTextStyle(context, opacity: 1).copyWith(fontSize: 13)),
+                                  child: Text('${Languages.of(context)!.labelDeviceIp}: ${snapshot.data}', style: subtitleTextStyle(context, opacity: 1).copyWith(fontSize: 13)),
                                 )),
                             ),
                           ],

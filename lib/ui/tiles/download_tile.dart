@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mytube/internal/models/download/download_item.dart';
+import 'package:mytube/languages/languages.dart';
 import 'package:mytube/ui/animations/animated_text.dart';
 import 'package:mytube/ui/text_styles.dart';
 import 'package:transparent_image/transparent_image.dart';
@@ -56,7 +57,8 @@ class _DownloadQueueTileState extends State<DownloadQueueTile> {
                             stream: widget.item.downloadStatus.stream,
                             builder: (context, snapshot) {
                               final status = snapshot.data;
-                              return AnimatedText(status ?? '', style: tinyTextStyle(context, opacity: 0.8).copyWith(letterSpacing: 0.4), auto: true);
+                              final label = status == 'queued' ? Languages.of(context)!.labelQueued : status;
+                              return AnimatedText(label ?? '', style: tinyTextStyle(context, opacity: 0.8).copyWith(letterSpacing: 0.4), auto: true);
                             },
                           ),
                           const SizedBox(width: 4),
@@ -92,7 +94,7 @@ class _DownloadQueueTileState extends State<DownloadQueueTile> {
 
   Widget _subtitle() {
     return Text(
-      widget.item.downloadInfo.uploader ?? 'Unknown',
+      widget.item.downloadInfo.uploader ?? Languages.of(context)!.labelUnknown,
       style: smallTextStyle(context, opacity: 0.6).copyWith(fontSize: 12),
       maxLines: 1,
     );

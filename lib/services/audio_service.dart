@@ -1,5 +1,7 @@
 import 'package:audio_service/audio_service.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:mytube/internal/global.dart';
+import 'package:mytube/languages/languages.dart';
 
 /// Minimal audio handler used only for background listening.
 ///
@@ -72,7 +74,7 @@ class StAudioHandler extends BaseAudioHandler with SeekHandler {
       final audioUrl = extras['audioUrl'] as String;
       final item = MediaItem(
         id: audioUrl,
-        title: extras['title'] as String? ?? 'Video',
+        title: extras['title'] as String? ?? languageFor(appLanguageCode).labelVideo,
         duration: Duration(
           seconds: (extras['duration'] as num?)?.toInt() ?? 0),
         artUri: extras['artUrl'] != null
