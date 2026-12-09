@@ -12,6 +12,7 @@ import 'package:mytube/languages/languages.dart';
 import 'package:mytube/main.dart';
 import 'package:mytube/internal/global.dart';
 import 'package:mytube/internal/media_utils.dart';
+import 'package:mytube/internal/models/audio_track.dart';
 import 'package:mytube/providers/app_settings.dart';
 import 'package:mytube/providers/content_provider.dart';
 import 'package:mytube/providers/ui_provider.dart';
@@ -136,7 +137,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final controller = playingContent?.videoPlayerController.videoPlayerController;
         if (AppSettings.enableBackgroundListening) {
           final videoDetails = playingContent?.videoDetails;
-          final audioUrl = videoDetails?.audioWithBestAacQuality?.url;
+          final audioUrl = videoDetails?.originalAudioWithBestAacQuality?.url;
           if ((controller?.value.isPlaying ?? false) && audioUrl != null) {
             final position = controller!.value.position.inSeconds;
             controller.pause().then((_) {

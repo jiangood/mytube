@@ -8,6 +8,7 @@ import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
 import 'package:newpipeextractor_dart/utils/httpClient.dart';
 import 'package:provider/provider.dart';
 import 'package:roundcheckbox/roundcheckbox.dart';
+import 'package:mytube/internal/models/audio_track.dart';
 import 'package:mytube/internal/models/download/download_info.dart';
 import 'package:mytube/languages/languages.dart';
 import 'package:mytube/providers/download_provider.dart';
@@ -40,7 +41,7 @@ class _VideoDownloadMenuState extends State<VideoDownloadMenu> {
       duration: widget.video.videoInfo.length!,
       uploader: widget.video.videoInfo.uploaderName,
       thumbnailUrl: widget.video.videoInfo.thumbnails.highestResOrNull,
-      audioStream: widget.video.getAudioStreamWithBestMatchForVideoStream(stream) ?? widget.video.audioWithHighestQuality!,
+      audioStream: widget.video.originalAudioWithBestMatchForVideoStream(stream) ?? widget.video.audioWithHighestQuality!,
       videoStream: stream,
     );
     final downloadProvider = Provider.of<DownloadProvider>(context, listen: false);
@@ -143,7 +144,7 @@ class _VideoDownloadMenuState extends State<VideoDownloadMenu> {
                 child: SizedBox(
                   height: MediaQuery.of(context).size.height*0.5,
                   child: FutureBuilder<int?>(
-                    future: ExtractorHttpClient.getContentLength(widget.video.audioWithHighestQuality!.url!),
+                    future: ExtractorHttpClient.getContentLength((widget.video.originalAudioWithHighestQuality ?? widget.video.audioWithHighestQuality)!.url!),
                     builder: (context, audioStreamData) {
                       return GroupedListView<VideoOnlyStream, String>(
                         stickyHeaderBackgroundColor: Theme.of(context)

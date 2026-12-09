@@ -2,6 +2,7 @@
 import 'dart:convert';
 
 import 'package:newpipeextractor_dart/models/video.dart';
+import 'package:mytube/internal/models/audio_track.dart';
 
 class VideoPlaybackQuality {
 
@@ -22,8 +23,9 @@ class VideoPlaybackQuality {
   // Fetch a list of video only qualities from a YoutubeVideo
   static List<VideoPlaybackQuality> fetchAllVideoOnlyQuality(YoutubeVideo video) {
     // Video only streams need an audio track to go along with them, without one
-    // there's nothing to pair them with
-    final audio = video.audioWithHighestQuality;
+    // there's nothing to pair them with. Use the original track so a dub or an
+    // audio description never replaces the video's own audio.
+    final audio = video.originalAudioWithHighestQuality;
     if (audio == null) {
       return [];
     }
