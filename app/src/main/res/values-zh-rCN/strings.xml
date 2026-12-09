@@ -32,7 +32,6 @@
     <string name="no_favorites">还没有收藏</string>
     <string name="no_subscriptions">还没有订阅</string>
     <string name="remove">移除</string>
-    <string name="unsubscribe">取消订阅</string>
     <string name="download">下载</string>
     <string name="download_quality">选择清晰度</string>
     <string name="download_started">已加入下载队列</string>
@@ -128,8 +127,6 @@
     <string name="clear_completed">清除已结束</string>
     <string name="confirm_clear_history_title">清空观看历史？</string>
     <string name="confirm_clear_history_message">这将从本设备删除你的观看历史。</string>
-    <string name="confirm_unsubscribe_title">取消订阅「%1$s」？</string>
-    <string name="confirm_unsubscribe_message">该频道的视频将不再出现在订阅动态中。</string>
     <string name="confirm_restore_title">恢复备份？</string>
     <string name="confirm_restore_message">这将用所选备份替换当前的资料库和下载列表。</string>
     <string name="fullscreen">全屏</string>

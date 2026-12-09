@@ -34,7 +34,6 @@
     <string name="no_favorites">No favorites yet</string>
     <string name="no_subscriptions">No subscriptions yet</string>
     <string name="remove">Remove</string>
-    <string name="unsubscribe">Unsubscribe</string>
     <string name="download">Download</string>
     <string name="download_quality">Choose quality</string>
     <string name="download_started">Download queued</string>
@@ -129,8 +128,6 @@
     <string name="clear_completed">Clear finished</string>
     <string name="confirm_clear_history_title">Clear watch history?</string>
     <string name="confirm_clear_history_message">This removes your watch history from this device.</string>
-    <string name="confirm_unsubscribe_title">Unsubscribe from %1$s?</string>
-    <string name="confirm_unsubscribe_message">Their videos will stop appearing in your subscription feed.</string>
     <string name="confirm_restore_title">Restore backup?</string>
     <string name="confirm_restore_message">This replaces your library and download list with the selected backup.</string>
     <string name="fullscreen">Fullscreen</string>

@@ -70,7 +70,6 @@ fun LibraryScreen(
     val data by viewModel.data.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var showClearHistory by remember { mutableStateOf(false) }
-    var pendingUnsubscribe by remember { mutableStateOf<StoredChannel?>(null) }
 
     Scaffold(
         topBar = {
@@ -136,7 +135,6 @@ fun LibraryScreen(
                 else -> SubscriptionList(
                     subscriptions = data.subscriptions,
                     onChannelClick = onChannelClick,
-                    onUnsubscribe = { channel -> pendingUnsubscribe = channel },
                 )
             }
         }
@@ -159,31 +157,6 @@ fun LibraryScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showClearHistory = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-        )
-    }
-
-    pendingUnsubscribe?.let { channel ->
-        AlertDialog(
-            onDismissRequest = { pendingUnsubscribe = null },
-            title = {
-                Text(stringResource(R.string.confirm_unsubscribe_title, channel.name))
-            },
-            text = { Text(stringResource(R.string.confirm_unsubscribe_message)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        pendingUnsubscribe = null
-                        viewModel.unsubscribe(channel.channelId)
-                    },
-                ) {
-                    Text(stringResource(R.string.unsubscribe))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingUnsubscribe = null }) {
                     Text(stringResource(R.string.cancel))
                 }
             },
@@ -236,7 +209,6 @@ private fun VideoList(
 private fun SubscriptionList(
     subscriptions: List<StoredChannel>,
     onChannelClick: (String) -> Unit,
-    onUnsubscribe: (StoredChannel) -> Unit,
 ) {
     if (subscriptions.isEmpty()) {
         EmptyView(text = stringResource(R.string.no_subscriptions))
@@ -261,14 +233,6 @@ private fun SubscriptionList(
                             .background(MaterialTheme.colorScheme.surfaceVariant),
                         contentScale = ContentScale.Crop,
                     )
-                },
-                trailingContent = {
-                    IconButton(onClick = { onUnsubscribe(channel) }) {
-                        Icon(
-                            Icons.Outlined.Close,
-                            contentDescription = stringResource(R.string.unsubscribe),
-                        )
-                    }
                 },
                 modifier = Modifier
                     .fillMaxWidth()

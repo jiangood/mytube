@@ -670,17 +670,22 @@ private fun PlayerContent(
                             details.uploaderId?.let(onChannelClick)
                         },
                         onToggleSubscription = {
-                            scope.launch {
-                                library.toggleSubscription(
-                                    ChannelDetails(
-                                        channelId = details.uploaderId.orEmpty(),
-                                        name = details.uploader.orEmpty(),
-                                        avatarUrl = details.uploaderAvatarUrl,
-                                        bannerUrl = null,
-                                        subscriberCount = details.uploaderSubscriberCount,
-                                        description = details.description,
-                                    ),
-                                )
+                            if (isSubscribed) {
+                                // Unsubscribing is only available on the channel page.
+                                details.uploaderId?.let(onChannelClick)
+                            } else {
+                                scope.launch {
+                                    library.toggleSubscription(
+                                        ChannelDetails(
+                                            channelId = details.uploaderId.orEmpty(),
+                                            name = details.uploader.orEmpty(),
+                                            avatarUrl = details.uploaderAvatarUrl,
+                                            bannerUrl = null,
+                                            subscriberCount = details.uploaderSubscriberCount,
+                                            description = details.description,
+                                        ),
+                                    )
+                                }
                             }
                         },
                     )

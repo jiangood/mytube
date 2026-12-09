@@ -121,14 +121,6 @@ class LibraryRepository(private val store: LibraryStore) {
         }
     }
 
-    suspend fun unsubscribe(channelId: String) {
-        store.update { current ->
-            current.copy(
-                subscriptions = current.subscriptions.filterNot { it.channelId == channelId },
-            )
-        }
-    }
-
     suspend fun replaceAll(data: LibraryData) {
         store.update { data }
     }
