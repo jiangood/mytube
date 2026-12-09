@@ -2,10 +2,20 @@
 
 ## 2.5.1
 
+### Player
+- Portrait playback now shows quality, playback speed, picture-in-picture and
+  download actions as chips below the video instead of hiding them in the
+  player's overflow menu.
+- Listen mode lays out 20, 40 and 60 minute sleep timer buttons directly on the
+  page, with the active option highlighted, a live countdown and a turn-off
+  action.
+
 ### Downloads
 - Downloading now resumes from the saved partial file after a cancel, a
   failure or an app restart instead of starting from the beginning. Update
   APK downloads resume the same way.
+- Download rows now show the transferred and total size instead of a progress
+  bar, and completed downloads show their final file size.
 
 ## 2.5.0
 
