@@ -11,8 +11,8 @@ data.
 + Search with suggestions, filters, pagination and a clear action, including
   pasted YouTube video and playlist links
 + Channels with Videos/About tabs, and playlists with cover, author and count
-+ Portrait player with inline title, actions, channel, description, comments and
-+ related videos; landscape or tap enters immersive fullscreen
++ Portrait player with inline title, actions, channel, comments and related
+  videos; landscape or tap enters immersive fullscreen
 + Player controls with 10-second skip, speed, quality, audio tracks, auto-play
 + next and picture-in-picture
 + Background playback, picture-in-picture and a global mini player with progress
