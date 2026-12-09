@@ -9,9 +9,18 @@ import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:validators/validators.dart';
 import 'package:http/http.dart' as http;
+import 'package:mytube/internal/global.dart';
 import 'package:mytube/internal/media_utils.dart';
+import 'package:mytube/services/localized_metadata.dart';
 
 class ContentService {
+
+  /// Applies YouTube's localized title and description, matching the device
+  /// language, to a freshly extracted video.
+  static Future<YoutubeVideo> _localized(YoutubeVideo video) async {
+    await LocalizedMetadata.apply(video, appLanguageCode);
+    return video;
+  }
 
   // Get list of trending videos 
   static Future<List<StreamInfoItem>?> getTrendingPage() async {
@@ -35,7 +44,7 @@ class ContentService {
     } else {
       try {
         final video = await VideoExtractor.getStream(url);
-        return video;
+        return await _localized(video);
       } catch (e) {
         if (kDebugMode) {
           print(e);
@@ -47,7 +56,7 @@ class ContentService {
   // Fetch a Video from StreamItem
   static Future<YoutubeVideo?> fetchVideoFromInfoItem(StreamInfoItem infoItem) async {
     try {
-      return await VideoExtractor.getStream(infoItem.url);
+      return await _localized(await VideoExtractor.getStream(infoItem.url));
     } catch (e) {
       if (kDebugMode) {
         print(e);
