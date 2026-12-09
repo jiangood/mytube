@@ -111,7 +111,11 @@ object UpdateChecker {
         return false
     }
 
-    suspend fun download(context: Context, info: UpdateInfo): File =
+    suspend fun download(
+        context: Context,
+        info: UpdateInfo,
+        onProgress: (downloaded: Long, total: Long, bytesPerSecond: Long) -> Unit = { _, _, _ -> },
+    ): File =
         withContext(Dispatchers.IO) {
             val url = info.downloadUrl ?: error("Release has no APK")
             AppLog.i("Update", "Downloading ${info.versionName} from $url")
@@ -134,9 +138,40 @@ object UpdateChecker {
                 if (!response.isSuccessful) error("HTTP ${response.code}")
                 val body = response.body ?: error("Empty response")
                 val expected = body.contentLength()
-                partial.outputStream().use { output ->
-                    body.byteStream().use { input -> input.copyTo(output) }
+                val total = expected.takeIf { it > 0 } ?: -1L
+                var downloaded = 0L
+                var sampleBytes = 0L
+                var sampleTime = System.currentTimeMillis()
+                var smoothedRate = 0.0
+                var lastUpdate = 0L
+                body.byteStream().use { input ->
+                    partial.outputStream().use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            output.write(buffer, 0, read)
+                            downloaded += read
+                            val now = System.currentTimeMillis()
+                            if (now - lastUpdate > 300) {
+                                lastUpdate = now
+                                val elapsed = now - sampleTime
+                                if (elapsed > 0) {
+                                    val instant = (downloaded - sampleBytes) * 1000.0 / elapsed
+                                    smoothedRate = if (smoothedRate <= 0.0) {
+                                        instant
+                                    } else {
+                                        smoothedRate * 0.7 + instant * 0.3
+                                    }
+                                    sampleBytes = downloaded
+                                    sampleTime = now
+                                }
+                                onProgress(downloaded, total, smoothedRate.toLong())
+                            }
+                        }
+                    }
                 }
+                onProgress(downloaded, total, 0L)
                 if (expected >= 0 && partial.length() != expected) {
                     partial.delete()
                     error("Incomplete download: ${partial.length()} of $expected bytes")

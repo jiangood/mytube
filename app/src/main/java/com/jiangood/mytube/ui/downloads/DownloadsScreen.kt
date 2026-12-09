@@ -3,6 +3,7 @@ package com.jiangood.mytube.ui.downloads
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -140,7 +141,7 @@ private fun DownloadRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = statusText(task),
+                    text = statusText(task, context),
                     style = MaterialTheme.typography.labelMedium,
                     color = if (task.status == DownloadStatus.ERROR) {
                         MaterialTheme.colorScheme.error
@@ -210,12 +211,20 @@ private fun DownloadRow(
 }
 
 @Composable
-private fun statusText(task: DownloadTask): String = when (task.status) {
-    DownloadStatus.QUEUED -> stringResource(R.string.download_queued)
-    DownloadStatus.DOWNLOADING -> stringResource(R.string.download_downloading)
-    DownloadStatus.MUXING -> stringResource(R.string.download_muxing)
-    DownloadStatus.SAVING -> stringResource(R.string.download_saving)
-    DownloadStatus.COMPLETED -> stringResource(R.string.download_completed)
-    DownloadStatus.CANCELED -> stringResource(R.string.download_canceled)
-    DownloadStatus.ERROR -> stringResource(R.string.download_error)
+private fun statusText(task: DownloadTask, context: android.content.Context): String {
+    val status = when (task.status) {
+        DownloadStatus.QUEUED -> stringResource(R.string.download_queued)
+        DownloadStatus.DOWNLOADING -> stringResource(R.string.download_downloading)
+        DownloadStatus.MUXING -> stringResource(R.string.download_muxing)
+        DownloadStatus.SAVING -> stringResource(R.string.download_saving)
+        DownloadStatus.COMPLETED -> stringResource(R.string.download_completed)
+        DownloadStatus.CANCELED -> stringResource(R.string.download_canceled)
+        DownloadStatus.ERROR -> stringResource(R.string.download_error)
+    }
+    return if (task.status == DownloadStatus.DOWNLOADING && task.bytesPerSecond > 0) {
+        val speed = Formatter.formatShortFileSize(context, task.bytesPerSecond)
+        status + " · " + stringResource(R.string.download_speed, speed)
+    } else {
+        status
+    }
 }

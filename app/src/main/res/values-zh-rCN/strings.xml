@@ -39,6 +39,7 @@
     <string name="download_channel">下载</string>
     <string name="download_queued">排队中</string>
     <string name="download_downloading">正在下载…</string>
+    <string name="download_speed">%1$s/秒</string>
     <string name="download_muxing">正在合并音视频…</string>
     <string name="download_saving">正在保存…</string>
     <string name="download_completed">已完成</string>

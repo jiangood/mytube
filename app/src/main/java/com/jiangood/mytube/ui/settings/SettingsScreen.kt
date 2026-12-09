@@ -4,6 +4,7 @@ import android.app.LocaleManager
 import android.content.Intent
 import android.net.Uri
 import android.os.LocaleList
+import android.text.format.Formatter
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -24,6 +25,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -36,6 +38,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -92,6 +95,9 @@ fun SettingsScreen(onBack: () -> Unit, onLogsClick: () -> Unit) {
     var checkingUpdate by remember { mutableStateOf(false) }
     var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
     var downloadingUpdate by remember { mutableStateOf(false) }
+    var updateDownloaded by remember { mutableLongStateOf(0L) }
+    var updateTotal by remember { mutableLongStateOf(-1L) }
+    var updateSpeed by remember { mutableLongStateOf(0L) }
     var pendingRestore by remember { mutableStateOf<Uri?>(null) }
     var maxDownloads by remember(settings.maxConcurrentDownloads) {
         mutableFloatStateOf(settings.maxConcurrentDownloads.toFloat())
@@ -398,6 +404,52 @@ fun SettingsScreen(onBack: () -> Unit, onLogsClick: () -> Unit) {
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
+                    if (downloadingUpdate) {
+                        Column(modifier = Modifier.padding(top = 12.dp)) {
+                            if (updateTotal > 0) {
+                                LinearProgressIndicator(
+                                    progress = {
+                                        (updateDownloaded.toFloat() / updateTotal)
+                                            .coerceIn(0f, 1f)
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            } else {
+                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            }
+                            val details = buildList {
+                                if (updateTotal > 0) {
+                                    val percent =
+                                        (updateDownloaded * 100 / updateTotal).coerceIn(0, 100)
+                                    add("$percent%")
+                                }
+                                if (updateSpeed > 0) {
+                                    add(
+                                        stringResource(
+                                            R.string.download_speed,
+                                            Formatter.formatShortFileSize(context, updateSpeed),
+                                        ),
+                                    )
+                                }
+                            }
+                            Text(
+                                text = details.joinToString(" · ")
+                                    .ifBlank { stringResource(R.string.download_downloading) },
+                                modifier = Modifier.padding(top = 6.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (updateTotal > 0) {
+                                Text(
+                                    text = Formatter.formatShortFileSize(context, updateDownloaded) +
+                                        " / " +
+                                        Formatter.formatShortFileSize(context, updateTotal),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
                 }
             },
             confirmButton = {
@@ -406,9 +458,16 @@ fun SettingsScreen(onBack: () -> Unit, onLogsClick: () -> Unit) {
                     onClick = {
                         if (info.downloadUrl == null) return@TextButton
                         downloadingUpdate = true
+                        updateDownloaded = 0L
+                        updateTotal = -1L
+                        updateSpeed = 0L
                         scope.launch {
                             runCatching {
-                                val file = UpdateChecker.download(context, info)
+                                val file = UpdateChecker.download(context, info) { downloaded, total, speed ->
+                                    updateDownloaded = downloaded
+                                    updateTotal = total
+                                    updateSpeed = speed
+                                }
                                 UpdateChecker.install(context, file)
                             }.onSuccess {
                                 updateInfo = null

@@ -61,6 +61,7 @@ data class DownloadTask(
     val container: String = "mp4",
     val status: DownloadStatus = DownloadStatus.QUEUED,
     val progress: Float = 0f,
+    val bytesPerSecond: Long = 0L,
     val outputUri: String? = null,
     val error: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
@@ -114,7 +115,7 @@ class DownloadRepository(private val context: Context) {
                         DownloadStatus.SAVING,
                     )
                 ) {
-                    task.copy(status = DownloadStatus.QUEUED, progress = 0f)
+                    task.copy(status = DownloadStatus.QUEUED, progress = 0f, bytesPerSecond = 0L)
                 } else {
                     task
                 }
@@ -163,7 +164,12 @@ class DownloadRepository(private val context: Context) {
         _tasks.update { tasks ->
             tasks.map {
                 if (it.id == id) {
-                    it.copy(status = DownloadStatus.QUEUED, progress = 0f, error = null)
+                    it.copy(
+                        status = DownloadStatus.QUEUED,
+                        progress = 0f,
+                        bytesPerSecond = 0L,
+                        error = null,
+                    )
                 } else {
                     it
                 }
@@ -245,7 +251,11 @@ class DownloadRepository(private val context: Context) {
                             .take(slots)
                             .forEach { task ->
                                 update(task.id) {
-                                    it.copy(status = DownloadStatus.DOWNLOADING, progress = 0f)
+                                    it.copy(
+                                        status = DownloadStatus.DOWNLOADING,
+                                        progress = 0f,
+                                        bytesPerSecond = 0L,
+                                    )
                                 }
                                 launch { runTask(task) }
                             }
@@ -269,7 +279,9 @@ class DownloadRepository(private val context: Context) {
         val audioFile = File(tempDir, "${task.id}-audio.m4a")
         val outputFile = File(tempDir, "${task.id}-merged.$extension")
         try {
-            update(task.id) { it.copy(status = DownloadStatus.DOWNLOADING, progress = 0f) }
+            update(task.id) {
+                it.copy(status = DownloadStatus.DOWNLOADING, progress = 0f, bytesPerSecond = 0L)
+            }
 
             download(task.videoUrl, videoFile, task.id, 0f, if (task.audioUrl != null) 0.45f else 0.9f)
             if (task.audioUrl != null) {
@@ -278,7 +290,13 @@ class DownloadRepository(private val context: Context) {
 
             if (taskCanceled(task.id)) throw CancellationException("Canceled")
             val source = if (task.audioUrl != null) {
-                update(task.id) { it.copy(status = DownloadStatus.MUXING, progress = 0.92f) }
+                update(task.id) {
+                    it.copy(
+                        status = DownloadStatus.MUXING,
+                        progress = 0.92f,
+                        bytesPerSecond = 0L,
+                    )
+                }
                 mux(videoFile, audioFile, outputFile, task.container)
                 outputFile
             } else {
@@ -286,22 +304,26 @@ class DownloadRepository(private val context: Context) {
             }
 
             if (taskCanceled(task.id)) throw CancellationException("Canceled")
-            update(task.id) { it.copy(status = DownloadStatus.SAVING, progress = 0.96f) }
+            update(task.id) {
+                it.copy(status = DownloadStatus.SAVING, progress = 0.96f, bytesPerSecond = 0L)
+            }
             val uri = publish(source, task, extension)
             update(task.id) {
                 it.copy(
                     status = DownloadStatus.COMPLETED,
                     progress = 1f,
+                    bytesPerSecond = 0L,
                     outputUri = uri.toString(),
                     error = null,
                 )
             }
         } catch (canceled: CancellationException) {
-            update(task.id) { it.copy(status = DownloadStatus.CANCELED) }
+            update(task.id) { it.copy(status = DownloadStatus.CANCELED, bytesPerSecond = 0L) }
         } catch (error: Exception) {
             update(task.id) {
                 it.copy(
                     status = DownloadStatus.ERROR,
+                    bytesPerSecond = 0L,
                     error = error.message ?: error.javaClass.simpleName,
                 )
             }
@@ -338,6 +360,9 @@ class DownloadRepository(private val context: Context) {
             val body = response.body ?: error("Empty response")
             val total = body.contentLength().takeIf { it > 0 } ?: 0L
             var downloaded = 0L
+            var sampleBytes = 0L
+            var sampleTime = System.currentTimeMillis()
+            var smoothedRate = 0.0
             body.byteStream().use { input ->
                 FileOutputStream(target).use { output ->
                     val buffer = ByteArray(64 * 1024)
@@ -351,13 +376,26 @@ class DownloadRepository(private val context: Context) {
                         val now = System.currentTimeMillis()
                         if (now - lastUpdate > 300) {
                             lastUpdate = now
+                            val elapsed = now - sampleTime
+                            if (elapsed > 0) {
+                                val instant = (downloaded - sampleBytes) * 1000.0 / elapsed
+                                smoothedRate = if (smoothedRate <= 0.0) {
+                                    instant
+                                } else {
+                                    smoothedRate * 0.7 + instant * 0.3
+                                }
+                                sampleBytes = downloaded
+                                sampleTime = now
+                            }
                             val fraction = if (total > 0) {
                                 (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f)
                             } else {
                                 0f
                             }
                             val progress = progressStart + (progressEnd - progressStart) * fraction
-                            update(taskId) { it.copy(progress = progress) }
+                            update(taskId) {
+                                it.copy(progress = progress, bytesPerSecond = smoothedRate.toLong())
+                            }
                         }
                     }
                 }
