@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bounce/flutter_bounce.dart';
 import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
 import 'package:provider/provider.dart';
-import 'package:mytube/internal/global.dart';
 import 'package:mytube/internal/models/content_wrapper.dart';
 import 'package:mytube/languages/languages.dart';
 import 'package:mytube/providers/content_provider.dart';
@@ -100,34 +98,6 @@ class _VideoPlayerPlaylistContentState extends State<VideoPlayerPlaylistContent>
                             Text(widget.content.playlistDetails == null ? Languages.of(context)!.labelLoadingPlaylist : hasNextVideo ? '${Languages.of(context)!.labelNext}: ${nextVideo.name}' : Languages.of(context)!.labelPlaylistReachedTheEnd, maxLines: 1, style: smallTextStyle(context, bold: true), overflow: TextOverflow.ellipsis),
                             Text('${(widget.content.infoItem as PlaylistInfoItem).name}', maxLines: 1, style: smallTextStyle(context, opacity: 0.6).copyWith(fontSize: 12), overflow: TextOverflow.ellipsis),
                           ],
-                        )
-                      ),
-                      Bounce(
-                        duration: kAnimationShortDuration,
-                        onPressed: () {
-                          final containsPlaylist = contentProvider.streamPlaylists.any((element) => element.name == widget.content.playlistDetails?.name);
-                          if (containsPlaylist) {
-                            contentProvider.streamPlaylistRemove(widget.content.playlistDetails!.name!);
-                          } else {
-                            contentProvider.streamPlaylistCreate(widget.content.playlistDetails!.name!, widget.content.playlistDetails!.uploaderName!, widget.content.playlistDetails!.streams!);
-                          }
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.all(12).copyWith(left: 16, right: 16),
-                          child: Builder(
-                            builder: (context) {
-                              final containsPlaylist = contentProvider.streamPlaylists.any((element) => element.name == widget.content.playlistDetails?.name);
-                              return AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 300),
-                                child: AppAnimatedIcon(
-                                  containsPlaylist ? Icons.favorite : Icons.favorite_border,
-                                  key: ValueKey(containsPlaylist),
-                                  size: 20,
-                                  color: containsPlaylist ? null : Theme.of(context).iconTheme.color?.withOpacity(0.6),
-                                )
-                              );
-                            }
-                          ),
                         )
                       ),
                     ],

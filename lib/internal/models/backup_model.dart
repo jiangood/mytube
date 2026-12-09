@@ -22,9 +22,6 @@ class BackupModel {
   // Watch History
   final List<StreamInfoItem> watchHistory;
 
-  // Playlists
-  final List<YoutubePlaylist> playlists;
-
   // Subscriptions
   final List<ChannelSubscription> subscriptions;
 
@@ -34,7 +31,6 @@ class BackupModel {
   BackupModel({
     required this.favorites,
     required this.watchHistory,
-    required this.playlists,
     required this.subscriptions,
     required this.downloads,
   });
@@ -46,7 +42,6 @@ class BackupModel {
     final backup = BackupModel(
       favorites: contentProvider.favoriteVideos,
       watchHistory: CacheUtils.watchHistory,
-      playlists: contentProvider.streamPlaylists,
       subscriptions: contentProvider.channelSubscriptions,
       downloads: downloadProvider.downloadedVideos,
     ).toJson();
@@ -86,7 +81,6 @@ class BackupModel {
         // ignore: use_build_context_synchronously
         final contentProvider = Provider.of<ContentProvider>(context, listen: false);
         contentProvider.favoriteVideos = backup.favorites;
-        contentProvider.streamPlaylists = backup.playlists;
         contentProvider.channelSubscriptions = backup.subscriptions;
         CacheUtils.watchHistory = backup.watchHistory;
         // ignore: use_build_context_synchronously
@@ -106,14 +100,12 @@ class BackupModel {
   BackupModel copyWith({
     List<StreamInfoItem>? favorites,
     List<StreamInfoItem>? watchHistory,
-    List<YoutubePlaylist>? playlists,
     List<ChannelSubscription>? subscriptions,
     List<VideoDownload>? downloads,
   }) {
     return BackupModel(
       favorites: favorites ?? this.favorites,
       watchHistory: watchHistory ?? this.watchHistory,
-      playlists: playlists ?? this.playlists,
       subscriptions: subscriptions ?? this.subscriptions,
       downloads: downloads ?? this.downloads,
     );
@@ -123,7 +115,6 @@ class BackupModel {
     return <String, dynamic>{
       'favorites': favorites.map((x) => x.toMap()).toList(),
       'watchHistory': watchHistory.map((x) => x.toMap()).toList(),
-      'playlists': playlists.map((x) => x.toMap()).toList(),
       'subscriptions': subscriptions.map((x) => x.toMap()).toList(),
       'downloads': downloads.map((x) => x.toMap()).toList(),
     };
@@ -133,7 +124,6 @@ class BackupModel {
     return BackupModel(
       favorites: List<StreamInfoItem>.from((map['favorites'] as List<dynamic>).map<StreamInfoItem>((x) => StreamInfoItem.fromMap(x as Map<String,dynamic>),),),
       watchHistory: List<StreamInfoItem>.from((map['watchHistory'] as List<dynamic>).map<StreamInfoItem>((x) => StreamInfoItem.fromMap(x as Map<String,dynamic>),),),
-      playlists: List<YoutubePlaylist>.from((map['playlists'] as List<dynamic>).map<YoutubePlaylist>((x) => YoutubePlaylist.fromMap(x as Map<String,dynamic>),),),
       subscriptions: List<ChannelSubscription>.from((map['subscriptions'] as List<dynamic>).map<ChannelSubscription>((x) => ChannelSubscription.fromMap(x as Map<String,dynamic>),),),
       downloads: List<VideoDownload>.from((map['downloads'] as List<dynamic>).map<VideoDownload>((x) => VideoDownload.fromMap(x as Map<String,dynamic>),),),
     );
@@ -145,7 +135,7 @@ class BackupModel {
 
   @override
   String toString() {
-    return 'BackupModel(favorites: $favorites, watchHistory: $watchHistory, playlists: $playlists, subscriptions: $subscriptions, downloads: $downloads)';
+    return 'BackupModel(favorites: $favorites, watchHistory: $watchHistory, subscriptions: $subscriptions, downloads: $downloads)';
   }
 
   @override
@@ -155,7 +145,6 @@ class BackupModel {
     return
       listEquals(other.favorites, favorites) &&
       listEquals(other.watchHistory, watchHistory) &&
-      listEquals(other.playlists, playlists) &&
       listEquals(other.subscriptions, subscriptions) &&
       listEquals(other.downloads, downloads);
   }
@@ -164,7 +153,6 @@ class BackupModel {
   int get hashCode {
     return favorites.hashCode ^
       watchHistory.hashCode ^
-      playlists.hashCode ^
       subscriptions.hashCode ^
       downloads.hashCode;
   }

@@ -275,57 +275,6 @@ class ContentProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ------------------------------------
-  // Stream Playlists Creation/Management
-  // ------------------------------------
-  void loadLocalPlaylist(int index) {
-    final playlist = streamPlaylists[index];
-    playingContent = ContentWrapper(infoItem: playlist.toPlaylistInfoItem())..playlistDetails = playlist;
-    notifyListeners();
-  }
-  set streamPlaylists(List<YoutubePlaylist> playlist) {
-    String json = playlist.isNotEmpty ? jsonEncode(playlist.map((e) => e.toMap()).toList()) : jsonEncode({});
-    sharedPreferences.setString('videoplaylists', json);
-    notifyListeners();
-  }
-  List<YoutubePlaylist> get streamPlaylists {
-    String? json = sharedPreferences.getString('videoplaylists');
-    if (json != null) {
-      final map = jsonDecode(json);
-      return List<YoutubePlaylist>.generate(map.length, (index) {
-        final playlist = YoutubePlaylist.fromMap(map[index]);
-        return playlist..streamCount = playlist.streams!.length;
-      });
-    } else {
-      return [];
-    }
-  }
-  void streamPlaylistCreate(String name, String author, List<StreamInfoItem> streams, {String? thumbnail}) {
-    final playlist =  YoutubePlaylist(null, name, null, author, null, null, null, thumbnail != null ? [thumbnail] : streams.first.thumbnails?.toList(), streams.length)..streams = streams;
-    streamPlaylists = streamPlaylists..add(playlist);
-  }
-  void streamPlaylistRemove(String name) {
-    int index = streamPlaylists.indexWhere((element) => element.name == name);
-    if (index == -1) return;
-    streamPlaylists = streamPlaylists..removeAt(index);
-  }
-  void streamPlaylistsInsertStream(String name, StreamInfoItem stream) {
-    int index = streamPlaylists.indexWhere((element) => element.name == name);
-    if (index == -1) return;
-    final newPlaylist = streamPlaylists[index]..streams!.add(stream);
-    newPlaylist.thumbnails ??= [stream.thumbnails!.hqdefault];
-    streamPlaylists = streamPlaylists..[index] = newPlaylist;
-  }
-  void streamPlaylistRemoveStream(String name, StreamInfoItem stream) {
-    int index = streamPlaylists.indexWhere((element) => element.name == name);
-    if (index == -1) return;
-    final newPlaylist = streamPlaylists[index]..streams!.removeWhere((element) => element.id == stream.id);
-    if (newPlaylist.streams!.isEmpty) {
-      newPlaylist.thumbnails = null;
-    }
-    streamPlaylists = streamPlaylists..[index] = newPlaylist;
-  }
-
   // --------------------
   // Subscriptions Stuff
   // --------------------

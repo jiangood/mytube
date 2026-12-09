@@ -11,8 +11,6 @@ import 'package:mytube/providers/ui_provider.dart';
 import 'package:mytube/screens/home/home_default/pages/favorites_page.dart';
 import 'package:mytube/screens/home/home_default/pages/search_page.dart';
 import 'package:mytube/screens/home/home_default/pages/subscriptions_page.dart';
-import 'package:mytube/screens/home/home_default/pages/trending_page.dart';
-import 'package:mytube/screens/home/home_default/pages/video_playlists_page.dart';
 import 'package:mytube/ui/animations/animated_icon.dart';
 import 'package:mytube/ui/animations/show_up.dart';
 import 'package:mytube/ui/components/custom_inkwell.dart';
@@ -33,7 +31,7 @@ class HomeDefault extends StatefulWidget {
 class _HomeDefaultState extends State<HomeDefault> with TickerProviderStateMixin, WidgetsBindingObserver {
 
   // TabBar Controller
-  late TabController tabController = TabController(length: 4, vsync: this);
+  late TabController tabController = TabController(length: 2, vsync: this);
 
   // SearchBar Controller
   late TextEditingController searchController = TextEditingController()..addListener(() {
@@ -60,11 +58,11 @@ class _HomeDefaultState extends State<HomeDefault> with TickerProviderStateMixin
   Widget build(BuildContext context) {
     ContentProvider contentProvider = Provider.of(context);
     UiProvider uiProvider = Provider.of(context);
-    if (tabController.length == 5 && (contentProvider.searchContent == null)) {
-      tabController = TabController(length: 4, vsync: this);
+    if (tabController.length == 3 && (contentProvider.searchContent == null && !contentProvider.searchingContent)) {
+      tabController = TabController(length: 2, vsync: this);
     }
-    if (tabController.length == 4 && (contentProvider.searchContent != null || contentProvider.searchingContent)) {
-      tabController = TabController(length: 5, vsync: this);
+    if (tabController.length == 2 && (contentProvider.searchContent != null || contentProvider.searchingContent)) {
+      tabController = TabController(length: 3, vsync: this);
     }
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -240,12 +238,8 @@ class _HomeDefaultState extends State<HomeDefault> with TickerProviderStateMixin
         tabs: [
           if (contentProvider.searchContent != null || contentProvider.searchingContent)
           Tab(child: Text(Languages.of(context)!.labelSearch)),
-          // Trending
-          Tab(child: Text(Languages.of(context)!.labelTrending)),
           // Subscriptions
           Tab(child: Text(Languages.of(context)!.labelSubscriptions)),
-          // Favorites
-          Tab(child: Text(Languages.of(context)!.labelPlaylists)),
           // Watch Later
           Tab(child: Text(Languages.of(context)!.labelFavorites)),
         ],
@@ -258,17 +252,13 @@ class _HomeDefaultState extends State<HomeDefault> with TickerProviderStateMixin
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 300),
       child: TabBarView(
-        key: ValueKey((contentProvider.searchContent != null || contentProvider.searchingContent) ? 'tabBar5' : 'tabBar4'),
+        key: ValueKey((contentProvider.searchContent != null || contentProvider.searchingContent) ? 'tabBar3' : 'tabBar2'),
         controller: tabController,
         children: [
           if (contentProvider.searchContent != null || contentProvider.searchingContent)
           const SearchPage(),
-          // Trending Page
-          const TrendingPage(),
           // Subscriptions Page
           const SubscriptionsPage(),
-          // Video Playlists Page
-          const VideoPlaylistPage(),
           // Favorites Page
           const FavoritesPage(),
         ]

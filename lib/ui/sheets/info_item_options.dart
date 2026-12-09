@@ -6,16 +6,13 @@ import 'package:provider/provider.dart';
 import 'package:mytube/languages/languages.dart';
 import 'package:mytube/main.dart';
 import 'package:mytube/providers/content_provider.dart';
-import 'package:mytube/services/content_service.dart';
 import 'package:mytube/ui/animations/animated_icon.dart';
 import 'package:mytube/ui/info_item_renderer.dart';
 import 'package:mytube/ui/menus/download_content_menu.dart';
-import 'package:mytube/ui/sheets/add_to_stream_playlist.dart';
 import 'package:mytube/ui/sheets/common_sheet.dart';
 import 'package:mytube/ui/sheets/snack_bar.dart';
 import 'package:mytube/ui/text_styles.dart';
 import 'package:mytube/ui/ui_utils.dart';
-import 'package:mytube/internal/media_utils.dart';
 
 class InfoItemOptions extends StatelessWidget {
   const InfoItemOptions({
@@ -51,41 +48,6 @@ class InfoItemOptions extends StatelessWidget {
                     flex: 3,
                     child: Divider(indent: 12, color: Theme.of(context).dividerColor)),
                 ],
-              ),
-              if (infoItem is PlaylistInfoItem)
-              Builder(
-                builder: (context) {
-                  final hasPlaylist = contentProvider.streamPlaylists.any((element) => element.name == infoItem.name);
-                  return _optionTile(context,
-                    title: hasPlaylist ? Languages.of(context)!.labelRemoveFromPlaylists : Languages.of(context)!.labelAddToPlaylists,
-                    subtitle: hasPlaylist ? Languages.of(context)!.labelThisActionCannotBeUndone : Languages.of(context)!.labelEditableOnceSaved,
-                    icon: LineIcons.heart,
-                    onTap: () async {
-                      Navigator.pop(context);
-                      showSnackbar(customSnackBar: CustomSnackBar(icon: hasPlaylist ? LineIcons.heartBroken : LineIcons.heart, title: hasPlaylist ? Languages.of(context)!.labelPlaylistRemoved : Languages.of(context)!.labelPlaylistSaved));
-                      if (hasPlaylist) {
-                        contentProvider.streamPlaylistRemove(infoItem.name);
-                      } else {
-                        final details = await ContentService.fetchPlaylistFromInfoItem(infoItem);
-                        await details!.getStreams();
-                        contentProvider.streamPlaylistCreate(infoItem.name, infoItem.uploaderName!, details.streams!, thumbnail: details.thumbnails.highestResOrNull);
-                      }
-                    }
-                  );
-                }
-              ),
-              if (infoItem is StreamInfoItem)
-              _optionTile(context,
-                title: Languages.of(context)!.labelAddVideoToPlaylist,
-                subtitle: Languages.of(context)!.labelAddVideoToPlaylistDescription,
-                icon: LineIcons.list,
-                onTap: () {
-                  Navigator.pop(context);
-                  UiUtils.showModal(
-                    context: internalNavigatorKey.currentContext!,
-                    modal: AddToStreamPlaylist(stream: infoItem),
-                  );
-                }
               ),
               if (infoItem is StreamInfoItem)
               Builder(

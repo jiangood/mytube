@@ -27,7 +27,6 @@ import 'package:mytube/ui/components/text_icon_button.dart';
 import 'package:mytube/ui/menus/download_content_menu.dart';
 import 'package:mytube/ui/players/video_player/comments.dart';
 import 'package:mytube/ui/players/video_player/description.dart';
-import 'package:mytube/ui/sheets/add_to_stream_playlist.dart';
 import 'package:mytube/ui/sheets/snack_bar.dart';
 import 'package:mytube/ui/text_styles.dart';
 import 'package:mytube/ui/ui_utils.dart';
@@ -381,18 +380,6 @@ class _VideoPlayerContentState extends State<VideoPlayerContent> with TickerProv
                 ),
               );
             }
-          ),
-          const SizedBox(width: 8),
-          // Add to Playlist Button
-          TextIconSlimButton(
-            icon: const AppAnimatedIcon(Icons.add_circle_outline, size: 18),
-            text: Languages.of(context)!.labelPlaylist,
-            onTap: () {
-              UiUtils.showModal(
-                context: internalNavigatorKey.currentContext!,
-                modal: AddToStreamPlaylist(stream: widget.content.videoDetails!.toStreamInfoItem()),
-              );
-            },
           ),
         ],
       ),
