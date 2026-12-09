@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.3.0
+
+### Player
+- The player now uses Media3's Compose UI for the video surface and standard
+  controls, replacing the custom control layer. Double-tap seeking and captions
+  are no longer available.
+
 ## 2.2.0
 
 ### Search
