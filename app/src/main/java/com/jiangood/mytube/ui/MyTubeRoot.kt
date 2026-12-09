@@ -1,5 +1,6 @@
 package com.jiangood.mytube.ui
 
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +42,7 @@ import com.jiangood.mytube.link.LinkRequest
 import com.jiangood.mytube.link.LinkServer
 import com.jiangood.mytube.link.RecaptchaActivity
 import com.jiangood.mytube.link.RecaptchaStore
+import com.jiangood.mytube.util.AppLog
 import com.jiangood.mytube.util.YouTubeUrl
 import com.jiangood.mytube.ui.channel.ChannelScreen
 import com.jiangood.mytube.ui.downloads.DownloadsScreen
@@ -129,6 +131,29 @@ fun MyTubeRoot() {
         } else {
             navController.navigate("player/$videoId")
         }
+    }
+
+    fun openChannel(channelId: String) {
+        AppLog.i("Navigation", "Opening channel: $channelId")
+        if (channelId.isBlank()) {
+            AppLog.w("Navigation", "Ignoring blank channel id")
+            android.widget.Toast.makeText(
+                context,
+                R.string.error_generic,
+                android.widget.Toast.LENGTH_SHORT,
+            ).show()
+            return
+        }
+        val route = "channel/${Uri.encode(channelId)}"
+        runCatching { navController.navigate(route) }
+            .onFailure { error ->
+                AppLog.e("Navigation", "Failed to open channel $channelId", error)
+                android.widget.Toast.makeText(
+                    context,
+                    R.string.error_generic,
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
+            }
     }
 
     LaunchedEffect(Unit) {
@@ -255,7 +280,7 @@ fun MyTubeRoot() {
                         navController.navigate("player/$videoId")
                     },
                     onChannelClick = { channelId ->
-                        navController.navigate("channel/$channelId")
+                        openChannel(channelId)
                     },
                     onSearchClick = { navController.navigate("search") },
                 )
@@ -267,7 +292,7 @@ fun MyTubeRoot() {
                         navController.navigate("player/$videoId")
                     },
                     onChannelClick = { channelId ->
-                        navController.navigate("channel/$channelId")
+                        openChannel(channelId)
                     },
                     onSettingsClick = { navController.navigate("settings") },
                 )
@@ -288,7 +313,7 @@ fun MyTubeRoot() {
                         navController.navigate("player/$videoId")
                     },
                     onChannelClick = { channelId ->
-                        navController.navigate("channel/$channelId")
+                        openChannel(channelId)
                     },
                 )
             }
@@ -303,7 +328,7 @@ fun MyTubeRoot() {
                         }
                     },
                     onChannelClick = { channelId ->
-                        navController.navigate("channel/$channelId")
+                        openChannel(channelId)
                     },
                     onListenClick = { videoId ->
                         navController.navigate("listen/$videoId")
@@ -324,7 +349,7 @@ fun MyTubeRoot() {
                         navController.navigate("player/$videoId")
                     },
                     onChannelClick = { channelId ->
-                        navController.navigate("channel/$channelId")
+                        openChannel(channelId)
                     },
                 )
             }
@@ -336,7 +361,7 @@ fun MyTubeRoot() {
                         navController.navigate("player/$videoId")
                     },
                     onChannelClick = { channelId ->
-                        navController.navigate("channel/$channelId")
+                        openChannel(channelId)
                     },
                 )
             }

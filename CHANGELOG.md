@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.1.4
+
+### Fixes
+- Channel links are now URI-encoded before navigation, so channel IDs
+  containing reserved characters no longer crash the app.
+- Empty or invalid channel IDs are ignored with a friendly message and written
+  to the in-app log instead of attempting an invalid route.
+- Channel URLs now support canonical IDs, handles, legacy user/custom paths and
+  full URLs.
+- Subscriptions can no longer be saved with an empty channel ID.
+
 ## 2.1.3
 
 ### Diagnostics

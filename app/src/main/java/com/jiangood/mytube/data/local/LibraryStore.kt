@@ -156,6 +156,7 @@ class LibraryRepository(private val store: LibraryStore) {
     }
 
     suspend fun toggleSubscription(channel: ChannelDetails) {
+        if (channel.channelId.isBlank()) return
         store.update { current ->
             if (current.subscriptions.any { it.channelId == channel.channelId }) {
                 current.copy(

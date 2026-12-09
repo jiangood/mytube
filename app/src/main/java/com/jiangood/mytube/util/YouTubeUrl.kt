@@ -59,7 +59,17 @@ object YouTubeUrl {
 
     fun watchUrl(videoId: String) = "https://www.youtube.com/watch?v=$videoId"
 
-    fun channelUrl(channelId: String) = "https://www.youtube.com/channel/$channelId"
+    fun channelUrl(channelId: String): String {
+        val raw = channelId.trim()
+        return when {
+            raw.startsWith("http://") || raw.startsWith("https://") -> raw
+            raw.startsWith("@") -> "https://www.youtube.com/$raw"
+            raw.startsWith("channel/") ||
+                raw.startsWith("user/") ||
+                raw.startsWith("c/") -> "https://www.youtube.com/$raw"
+            else -> "https://www.youtube.com/channel/$raw"
+        }
+    }
 
     private fun looksLikeId(value: String) = value.matches(Regex("[A-Za-z0-9_-]{11}"))
 }
