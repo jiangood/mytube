@@ -4,41 +4,40 @@ import android.net.Uri
 
 object YouTubeUrl {
 
-    private val videoIdPattern = Regex("([A-Za-z0-9_-]{11})")
+    private val idPattern = Regex("[A-Za-z0-9_-]{11}")
+    private val urlPattern = Regex("https?://\\S+", RegexOption.IGNORE_CASE)
 
     fun videoId(text: String?): String? {
         val raw = text?.trim().orEmpty()
         if (raw.isEmpty()) return null
-        return runCatching {
-            val uri = Uri.parse(raw)
-            when {
-                uri.host?.endsWith("youtu.be") == true ->
-                    uri.pathSegments.firstOrNull()?.takeIf(::looksLikeId)
-                uri.host?.contains("youtube.com") == true -> {
-                    val v = uri.getQueryParameter("v")
-                    if (v != null && looksLikeId(v)) {
-                        v
-                    } else {
-                        val first = uri.pathSegments.firstOrNull()
-                        if (first == "shorts" || first == "live" || first == "embed") {
-                            uri.pathSegments.getOrNull(1)?.takeIf(::looksLikeId)
+        if (looksLikeId(raw)) return raw
+        val uri = parseUrl(raw) ?: return null
+        val host = uri.host?.lowercase()
+        return when {
+            isShortHost(host) ->
+                uri.pathSegments.firstOrNull()?.takeIf(::looksLikeId)
+            isVideoHost(host) -> {
+                uri.getQueryParameter("v")?.takeIf(::looksLikeId)
+                    ?: uri.pathSegments.let { segments ->
+                        if (segments.firstOrNull() in setOf("shorts", "live", "embed")) {
+                            segments.getOrNull(1)?.takeIf(::looksLikeId)
                         } else {
                             null
                         }
                     }
-                }
-                else -> videoIdPattern.find(raw)?.value?.takeIf(::looksLikeId)
             }
-        }.getOrNull()
+            else -> null
+        }
     }
 
-    fun playlistId(text: String?): String? {
-        val raw = text?.trim().orEmpty()
-        if (raw.isEmpty()) return null
-        return runCatching { Uri.parse(raw).getQueryParameter("list") }
-            .getOrNull()
-            ?.takeIf { it.isNotBlank() }
+    fun isYouTubeUrl(text: String?): Boolean {
+        val host = parseUrl(text?.trim().orEmpty())?.host?.lowercase() ?: return false
+        return isShortHost(host) || isVideoHost(host)
     }
+
+    fun playlistId(text: String?): String? = parseUrl(text?.trim().orEmpty())
+        ?.getQueryParameter("list")
+        ?.takeIf { it.isNotBlank() }
 
     fun channelId(text: String?): String? {
         val raw = text?.trim().orEmpty()
@@ -71,5 +70,29 @@ object YouTubeUrl {
         }
     }
 
-    private fun looksLikeId(value: String) = value.matches(Regex("[A-Za-z0-9_-]{11}"))
+    private fun parseUrl(raw: String): Uri? {
+        if (raw.isEmpty()) return null
+        val matched = urlPattern.find(raw)?.value
+            ?.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '}', '>', '"', '\'')
+        val candidate = matched ?: raw.takeIf { it.none(Char::isWhitespace) } ?: return null
+        val normalized = if (candidate.startsWith("http://", true) ||
+            candidate.startsWith("https://", true)
+        ) {
+            candidate
+        } else {
+            "https://$candidate"
+        }
+        return runCatching { Uri.parse(normalized) }.getOrNull()
+    }
+
+    private fun isShortHost(host: String?) =
+        host == "youtu.be" || host?.endsWith(".youtu.be") == true
+
+    private fun isVideoHost(host: String?) =
+        host == "youtube.com" ||
+            host?.endsWith(".youtube.com") == true ||
+            host == "youtube-nocookie.com" ||
+            host?.endsWith(".youtube-nocookie.com") == true
+
+    private fun looksLikeId(value: String) = idPattern.matches(value)
 }

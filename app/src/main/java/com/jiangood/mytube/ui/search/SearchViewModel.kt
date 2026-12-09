@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jiangood.mytube.data.model.VideoItem
 import com.jiangood.mytube.data.repo.ContentRepository
+import com.jiangood.mytube.util.YouTubeUrl
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +24,7 @@ data class SearchUiState(
     val requestId: Int = 0,
     val nextPage: Any? = null,
     val filter: String? = null,
+    val openPlaylistId: String? = null,
 )
 
 class SearchViewModel(private val repository: ContentRepository) : ViewModel() {
@@ -36,7 +38,7 @@ class SearchViewModel(private val repository: ContentRepository) : ViewModel() {
     fun onQueryChange(query: String) {
         _state.update { it.copy(query = query) }
         suggestJob?.cancel()
-        if (query.length < 2) {
+        if (query.length < 2 || YouTubeUrl.isYouTubeUrl(query)) {
             _state.update { it.copy(suggestions = emptyList()) }
             return
         }
@@ -73,6 +75,44 @@ class SearchViewModel(private val repository: ContentRepository) : ViewModel() {
             )
         }
         searchJob = viewModelScope.launch {
+            if (YouTubeUrl.isYouTubeUrl(trimmed)) {
+                val videoId = YouTubeUrl.videoId(trimmed)
+                if (videoId != null) {
+                    runCatching { repository.videoItem(videoId) }
+                        .onSuccess { item ->
+                            _state.update {
+                                it.copy(
+                                    results = listOf(item),
+                                    loading = false,
+                                    nextPage = null,
+                                )
+                            }
+                        }
+                        .onFailure {
+                            _state.update {
+                                it.copy(
+                                    loading = false,
+                                    error = true,
+                                    results = emptyList(),
+                                )
+                            }
+                        }
+                    return@launch
+                }
+                val playlistId = YouTubeUrl.playlistId(trimmed)
+                if (playlistId != null) {
+                    _state.update {
+                        it.copy(
+                            loading = false,
+                            hasSearched = false,
+                            results = emptyList(),
+                            nextPage = null,
+                            openPlaylistId = playlistId,
+                        )
+                    }
+                    return@launch
+                }
+            }
             runCatching { repository.search(trimmed, _state.value.filter) }
                 .onSuccess { page ->
                     _state.update {
@@ -124,6 +164,12 @@ class SearchViewModel(private val repository: ContentRepository) : ViewModel() {
         if (_state.value.filter == filter) return
         _state.update { it.copy(filter = filter) }
         if (_state.value.hasSearched) submit()
+    }
+
+    fun consumeOpenPlaylist() {
+        if (_state.value.openPlaylistId != null) {
+            _state.update { it.copy(openPlaylistId = null) }
+        }
     }
 
     fun clearQuery() {

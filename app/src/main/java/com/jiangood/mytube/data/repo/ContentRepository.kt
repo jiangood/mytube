@@ -115,6 +115,23 @@ class ContentRepository(context: Context) {
         )
     }
 
+    suspend fun videoItem(videoId: String): VideoItem {
+        val details = video(videoId)
+        return VideoItem(
+            videoId = details.videoId,
+            title = details.title,
+            uploader = details.uploader,
+            uploaderId = details.uploaderId,
+            uploaderAvatarUrl = details.uploaderAvatarUrl,
+            thumbnailUrl = details.thumbnailUrl,
+            durationSeconds = details.durationSeconds,
+            viewCount = details.viewCount,
+            uploaded = details.uploadDate,
+            uploadedAt = details.uploadedAt,
+            isLive = details.isLive,
+        )
+    }
+
     suspend fun channel(channelId: String): ChannelPage = withContext(Dispatchers.IO) {
         val service = Extractor.service
         val url = YouTubeUrl.channelUrl(channelId)

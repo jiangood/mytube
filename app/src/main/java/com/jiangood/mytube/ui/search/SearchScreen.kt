@@ -60,6 +60,7 @@ fun SearchScreen(
     onBack: () -> Unit,
     onVideoClick: (String) -> Unit,
     onChannelClick: (String) -> Unit,
+    onPlaylistClick: (String) -> Unit,
 ) {
     val repository = rememberContentRepository()
     val viewModel: SearchViewModel = viewModel(
@@ -75,6 +76,12 @@ fun SearchScreen(
 
     LaunchedEffect(state.requestId) {
         if (state.requestId > 0) listState.scrollToItem(0)
+    }
+
+    LaunchedEffect(state.openPlaylistId) {
+        val playlistId = state.openPlaylistId ?: return@LaunchedEffect
+        viewModel.consumeOpenPlaylist()
+        onPlaylistClick(playlistId)
     }
 
     LaunchedEffect(listState, state.results.size) {

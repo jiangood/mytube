@@ -8,7 +8,8 @@ data.
 ## Features
 
 + Subscription feed with a chronological, adaptive video grid and pull-to-refresh
-+ Search with suggestions, filters, pagination and a clear action
++ Search with suggestions, filters, pagination and a clear action, including
+  pasted YouTube video and playlist links
 + Channels with Videos/About tabs, and playlists with cover, author and count
 + Portrait player with inline title, actions, channel, description, comments and
 + related videos; landscape or tap enters immersive fullscreen

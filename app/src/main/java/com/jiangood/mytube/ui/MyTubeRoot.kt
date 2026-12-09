@@ -315,6 +315,9 @@ fun MyTubeRoot() {
                     onChannelClick = { channelId ->
                         openChannel(channelId)
                     },
+                    onPlaylistClick = { playlistId ->
+                        navController.navigate("playlist/$playlistId")
+                    },
                 )
             }
             composable("player/{videoId}") { entry ->
