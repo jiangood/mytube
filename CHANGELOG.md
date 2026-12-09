@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.2.0
+
+### Search
+- The search box now accepts pasted YouTube links: `youtu.be`, `watch?v=`,
+  `shorts`, `live` and `embed` links resolve to the linked video, and playlist
+  links open the playlist directly.
+- Link input skips suggestions, works without an `https://` prefix, and is
+  recognized when pasted inside shared text.
+
+### Player
+- Video descriptions are shown as clean text: HTML entities and non-breaking
+  spaces are normalized, URLs are tappable, and timestamps seek the player.
+- Reduced the title size so long video titles fit better in portrait.
+
 ## 2.1.5
 
 ### Updates
