@@ -61,16 +61,37 @@ jobs:
       - name: Build release APK
         run: flutter build apk --release
 
+      - name: Add v1 (JAR) signature
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          # AGP 9 only emits a v2 signature. Some OEM package installers look
+          # for the legacy JAR signature (v1) and reject v2-only APKs as
+          # unsigned, so re-sign with v1, v2 and v3 using the same key.
+          "$APKSIGNER" sign \
+            --ks android/app/mytube-release.jks \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass "env:KEYSTORE_PASSWORD" \
+            --key-pass "env:KEY_PASSWORD" \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            "$APK"
+
       - name: Verify signing certificate
         env:
           EXPECTED_CERT_SHA256: ${{ vars.EXPECTED_CERT_SHA256 }}
         run: |
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
           APK=build/app/outputs/flutter-apk/app-release.apk
-          VERIFY_OUTPUT=$("$APKSIGNER" verify -v --print-certs "$APK")
+          # apksigner skips v1 verification for apps with minSdk >= 24 unless a
+          # lower min SDK is requested, even when the v1 signature is present.
+          VERIFY_OUTPUT=$("$APKSIGNER" verify -v --min-sdk-version 21 --print-certs "$APK")
           echo "$VERIFY_OUTPUT"
-          # Some OEM installers only inspect the legacy JAR signature and claim
-          # the APK is unsigned when it only carries the v2 block.
           if ! grep -q 'Verified using v1 scheme (JAR signing): true' <<< "$VERIFY_OUTPUT"; then
             echo "APK is missing the v1 (JAR) signature" >&2
             exit 1
