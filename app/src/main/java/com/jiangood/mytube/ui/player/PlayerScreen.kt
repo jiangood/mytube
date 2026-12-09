@@ -140,6 +140,7 @@ import com.jiangood.mytube.ui.rememberLibraryRepository
 import com.jiangood.mytube.ui.rememberSettingsRepository
 import com.jiangood.mytube.ui.subscriberLabel
 import com.jiangood.mytube.ui.viewCountLabel
+import com.jiangood.mytube.util.Formats
 import com.jiangood.mytube.util.YouTubeUrl
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -1133,10 +1134,12 @@ private fun VideoInfoHeader(
     onShare: () -> Unit,
 ) {
     val views = if (details.viewCount > 0) viewCountLabel(details.viewCount) else null
-    val meta = listOfNotNull(
-        views,
-        details.uploadDate?.takeIf { it.isNotBlank() },
-    ).joinToString(" · ")
+    val uploadDate = Formats.uploadDate(
+        epochMillis = details.uploadedAt,
+        fallback = details.uploadDate,
+        includeTime = details.uploadDate?.contains('T') == true,
+    )
+    val meta = listOfNotNull(views, uploadDate).joinToString(" · ")
 
     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
         Text(
