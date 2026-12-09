@@ -82,6 +82,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -110,6 +112,9 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
 import androidx.media3.ui.compose.material3.Player as Media3Player
 import androidx.media3.ui.compose.material3.PlayerDefaults
+import androidx.media3.ui.compose.material3.buttons.PlayPauseButton
+import androidx.media3.ui.compose.material3.buttons.SeekBackButton
+import androidx.media3.ui.compose.material3.buttons.SeekForwardButton
 import androidx.media3.ui.compose.material3.indicator.DurationText
 import androidx.media3.ui.compose.material3.indicator.PositionText
 import androidx.media3.ui.compose.material3.indicator.ProgressSlider
@@ -164,29 +169,7 @@ fun PlayerScreen(
 
     when {
         state.loading && state.details == null -> {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black),
-            ) {
-                CircularProgressIndicator(
-                    modifier = Modifier.align(Alignment.Center),
-                    color = Color.White,
-                )
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .statusBarsPadding()
-                        .padding(8.dp),
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = stringResource(R.string.back),
-                        tint = Color.White,
-                    )
-                }
-            }
+            PlayerLoadingPlaceholder(videoId = videoId, onBack = onBack)
         }
 
         state.error && state.details == null -> {
@@ -195,17 +178,20 @@ fun PlayerScreen(
                     .fillMaxSize()
                     .background(Color.Black),
             ) {
+                PlayerBackdrop(videoId = videoId)
                 IconButton(
                     onClick = onBack,
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .statusBarsPadding()
-                        .padding(8.dp),
+                        .padding(4.dp)
+                        .size(40.dp),
                 ) {
                     Icon(
                         Icons.AutoMirrored.Outlined.ArrowBack,
                         contentDescription = stringResource(R.string.back),
                         tint = Color.White,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
                 Column(
@@ -242,6 +228,75 @@ fun PlayerScreen(
         }
     }
 }
+
+@Composable
+private fun PlayerLoadingPlaceholder(
+    videoId: String,
+    onBack: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black),
+    ) {
+        PlayerBackdrop(videoId = videoId)
+        CircularProgressIndicator(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .size(32.dp),
+            color = Color.White,
+            strokeWidth = 3.dp,
+        )
+        IconButton(
+            onClick = onBack,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .statusBarsPadding()
+                .padding(4.dp)
+                .size(40.dp),
+        ) {
+            Icon(
+                Icons.AutoMirrored.Outlined.ArrowBack,
+                contentDescription = stringResource(R.string.back),
+                tint = Color.White,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlayerBackdrop(
+    videoId: String,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier.fillMaxSize()) {
+        AsyncImage(
+            model = videoThumbnailUrl(videoId),
+            contentDescription = null,
+            modifier = Modifier
+                .fillMaxSize()
+                .blur(24.dp)
+                .alpha(0.6f),
+            contentScale = ContentScale.Crop,
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.Black.copy(alpha = 0.35f),
+                            Color.Black.copy(alpha = 0.88f),
+                        ),
+                    ),
+                ),
+        )
+    }
+}
+
+private fun videoThumbnailUrl(videoId: String): String =
+    "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -509,6 +564,7 @@ private fun PlayerContent(
         isFullscreen = !isFullscreen
     }
 
+    val posterUrl = details.thumbnailUrl ?: videoThumbnailUrl(details.videoId)
     val playerSurfaceModifier = if (fullscreen || inPip) {
         Modifier.fillMaxSize()
     } else {
@@ -527,6 +583,7 @@ private fun PlayerContent(
                 fullscreen = true,
                 controlsVisible = controlsVisible,
                 title = details.title,
+                posterUrl = posterUrl,
                 speed = speed,
                 qualitiesAvailable = details.qualities.isNotEmpty(),
                 pipSupported = pipSupported,
@@ -562,6 +619,7 @@ private fun PlayerContent(
                 fullscreen = false,
                 controlsVisible = controlsVisible,
                 title = details.title,
+                posterUrl = posterUrl,
                 speed = speed,
                 qualitiesAvailable = details.qualities.isNotEmpty(),
                 pipSupported = pipSupported,
@@ -712,6 +770,7 @@ private fun PlayerSurface(
     fullscreen: Boolean,
     controlsVisible: Boolean,
     title: String,
+    posterUrl: String?,
     speed: Float,
     qualitiesAvailable: Boolean,
     pipSupported: Boolean,
@@ -767,6 +826,34 @@ private fun PlayerSurface(
             player = controller,
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Fit,
+            shutter = {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black),
+                ) {
+                    if (!posterUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = posterUrl,
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color.Black.copy(alpha = 0.08f),
+                                        Color.Black.copy(alpha = 0.45f),
+                                    ),
+                                ),
+                            ),
+                    )
+                }
+            },
             showControls = showControls,
             topControls = { _, _ ->
                 PlayerDefaults.TopControls(
@@ -778,11 +865,15 @@ private fun PlayerSurface(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        IconButton(onClick = onBack) {
+                        IconButton(
+                            onClick = onBack,
+                            modifier = Modifier.size(40.dp),
+                        ) {
                             Icon(
                                 Icons.AutoMirrored.Outlined.ArrowBack,
                                 contentDescription = stringResource(R.string.back),
                                 tint = Color.White,
+                                modifier = Modifier.size(20.dp),
                             )
                         }
                         Text(
@@ -795,7 +886,10 @@ private fun PlayerSurface(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        IconButton(onClick = onFullscreen) {
+                        IconButton(
+                            onClick = onFullscreen,
+                            modifier = Modifier.size(40.dp),
+                        ) {
                             Icon(
                                 imageVector = if (fullscreen) {
                                     Icons.Outlined.FullscreenExit
@@ -806,15 +900,20 @@ private fun PlayerSurface(
                                     if (fullscreen) R.string.exit_fullscreen else R.string.fullscreen,
                                 ),
                                 tint = Color.White,
+                                modifier = Modifier.size(20.dp),
                             )
                         }
                         if (fullscreen) {
                             Box {
-                                IconButton(onClick = { showMenu = true }) {
+                                IconButton(
+                                    onClick = { showMenu = true },
+                                    modifier = Modifier.size(40.dp),
+                                ) {
                                     Icon(
                                         Icons.Outlined.MoreVert,
                                         contentDescription = stringResource(R.string.more),
                                         tint = Color.White,
+                                        modifier = Modifier.size(20.dp),
                                     )
                                 }
                                 DropdownMenu(
@@ -882,7 +981,41 @@ private fun PlayerSurface(
                     player = controller,
                     visible = showControls,
                     modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(
+                        20.dp,
+                        Alignment.CenterHorizontally,
+                    ),
                     backSecondary = {},
+                    back = { player ->
+                        SeekBackButton(
+                            player = player,
+                            modifier = Modifier
+                                .size(42.dp)
+                                .background(Color.Black.copy(alpha = 0.42f), CircleShape),
+                            iconSize = 20.dp,
+                            tint = Color.White,
+                        )
+                    },
+                    central = { player ->
+                        PlayPauseButton(
+                            player = player,
+                            modifier = Modifier
+                                .size(54.dp)
+                                .background(Color.Black.copy(alpha = 0.5f), CircleShape),
+                            iconSize = 28.dp,
+                            tint = Color.White,
+                        )
+                    },
+                    forward = { player ->
+                        SeekForwardButton(
+                            player = player,
+                            modifier = Modifier
+                                .size(42.dp)
+                                .background(Color.Black.copy(alpha = 0.42f), CircleShape),
+                            iconSize = 20.dp,
+                            tint = Color.White,
+                        )
+                    },
                     forwardSecondary = {},
                 )
             },
@@ -970,8 +1103,11 @@ private fun PlayerSurface(
 
         if (isBuffering && !playbackError && !inPip) {
             CircularProgressIndicator(
-                modifier = Modifier.align(Alignment.Center),
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(32.dp),
                 color = Color.White,
+                strokeWidth = 3.dp,
             )
         }
     }

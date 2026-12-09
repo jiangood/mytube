@@ -2,6 +2,13 @@
 
 ## 2.5.2
 
+### Player
+- Reduced the size of the player's top bar icons and transport controls so
+  they take less space over the video.
+- The player now shows the video thumbnail while it is loading instead of a
+  black surface, and the page uses a blurred cover backdrop while details
+  load.
+
 ### Fixes
 - The mini player now stays clear of the system navigation bar on pages
   without the bottom tab bar, such as Settings, Search, playlists and channels.
