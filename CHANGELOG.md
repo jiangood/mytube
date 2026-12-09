@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.5.2
+
+### Fixes
+- The mini player now stays clear of the system navigation bar on pages
+  without the bottom tab bar, such as Settings, Search, playlists and channels.
+
 ## 2.5.1
 
 ### Player

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,6 +42,9 @@ import com.jiangood.mytube.playback.PlaybackStateHolder
 fun MiniPlayer(
     onOpen: (String) -> Unit,
     onClose: () -> Unit,
+    // Pads the content when the mini player is the bottom-most element and the
+    // app's own navigation bar (which handles the inset itself) is not shown.
+    navigationBarInset: Boolean = false,
 ) {
     val details by NowPlaying.details.collectAsStateWithLifecycle()
     val isPlaying by PlaybackStateHolder.isPlaying.collectAsStateWithLifecycle()
@@ -57,7 +61,13 @@ fun MiniPlayer(
         tonalElevation = 3.dp,
         shadowElevation = 6.dp,
     ) {
-        Column {
+        Column(
+            modifier = if (navigationBarInset) {
+                Modifier.navigationBarsPadding()
+            } else {
+                Modifier
+            },
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

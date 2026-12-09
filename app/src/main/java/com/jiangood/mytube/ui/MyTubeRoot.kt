@@ -231,6 +231,7 @@ fun MyTubeRoot() {
                     MiniPlayer(
                         onOpen = { videoId -> navController.navigate("player/$videoId") },
                         onClose = { },
+                        navigationBarInset = !showBottomBar,
                     )
                 }
                 if (showBottomBar) {
