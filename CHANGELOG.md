@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.5.5
+
+### Downloads
+- Completed downloads now open in the in-app player instead of an external
+  app, and play directly from the downloaded file, even without a connection.
+- The mini player keeps using the downloaded file when you leave the player and
+  reopen it, instead of falling back to streaming.
+
+### Player
+- The player's top bar has been removed. The back button now floats over the
+  video, and fullscreen, overflow (quality, speed, listen mode, download,
+  picture-in-picture) and the progress controls share one compact bottom row.
+
+### Updates
+- The app now checks for new releases on launch when in-app updates are
+  enabled, and the update dialog stays open with its download progress while
+  you move between pages.
+
 ## 2.5.4
 
 ### Player
