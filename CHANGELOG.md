@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.5.4
+
+### Player
+- Playback controls are now a compact row: the play/pause button sits to the
+  left of the progress bar, and the progress bar and its thumb are smaller.
+- The center of the player no longer shows rewind and fast-forward buttons.
+
+### Downloads
+- Active and completed downloads are now separated into tabs.
+- Interrupted downloads can be continued, and canceled, failed or completed
+  downloads can be started over from scratch.
+
 ## 2.5.3
 
 ### Subscriptions
