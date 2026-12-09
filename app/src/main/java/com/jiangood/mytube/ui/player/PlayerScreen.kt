@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Bundle
+import android.text.Html
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -83,6 +84,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -95,8 +97,14 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -694,6 +702,7 @@ private fun PlayerContent(
                         details = details,
                         expanded = descriptionExpanded,
                         onToggle = { descriptionExpanded = !descriptionExpanded },
+                        onSeekTo = { positionMs -> controller?.seekTo(positionMs) },
                     )
                 }
                 item {
@@ -1232,7 +1241,7 @@ private fun VideoInfoHeader(
     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
         Text(
             text = details.title,
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
         )
         if (meta.isNotEmpty()) {
@@ -1350,9 +1359,21 @@ private fun DescriptionSection(
     details: VideoDetails,
     expanded: Boolean,
     onToggle: () -> Unit,
+    onSeekTo: (Long) -> Unit,
 ) {
     val noDescription = stringResource(R.string.no_description)
-    val description = details.description.ifBlank { noDescription }
+    val description = remember(details.description, noDescription) {
+        details.description
+            .let { Html.fromHtml(it, Html.FROM_HTML_MODE_LEGACY).toString() }
+            .replace('\u00A0', ' ')
+            .trim()
+            .ifBlank { noDescription }
+    }
+    val linkColor = MaterialTheme.colorScheme.primary
+    val currentOnSeekTo by rememberUpdatedState(onSeekTo)
+    val annotatedDescription = remember(description, linkColor) {
+        buildDescriptionText(description, linkColor) { currentOnSeekTo(it) }
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1364,7 +1385,7 @@ private fun DescriptionSection(
             .padding(12.dp),
     ) {
         Text(
-            text = description,
+            text = annotatedDescription,
             style = MaterialTheme.typography.bodyMedium,
             maxLines = if (expanded) Int.MAX_VALUE else 3,
             overflow = TextOverflow.Ellipsis,
@@ -1381,6 +1402,64 @@ private fun DescriptionSection(
                 )
             }
         }
+    }
+}
+
+private val descriptionLinkPattern = Regex(
+    """(https?://\S+|www\.\S+)|((?:\d{1,2}:)?\d{1,2}:\d{2})""",
+)
+
+private fun buildDescriptionText(
+    description: String,
+    linkColor: Color,
+    onSeekTo: (Long) -> Unit,
+) = buildAnnotatedString {
+    val linkStyles = TextLinkStyles(
+        style = SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline),
+    )
+    val timestampStyles = TextLinkStyles(style = SpanStyle(color = linkColor))
+    var cursor = 0
+    descriptionLinkPattern.findAll(description).forEach { match ->
+        append(description, cursor, match.range.first)
+        val url = match.groups[1]?.value
+        val timestamp = match.groups[2]?.value
+        when {
+            url != null -> {
+                val href = if (url.startsWith("http", ignoreCase = true)) url else "https://$url"
+                withLink(LinkAnnotation.Url(href, linkStyles)) { append(url) }
+            }
+            timestamp != null -> {
+                val seconds = parseTimestamp(timestamp)
+                if (seconds != null) {
+                    withLink(
+                        LinkAnnotation.Clickable(
+                            tag = "seek:$seconds",
+                            styles = timestampStyles,
+                            linkInteractionListener = { onSeekTo(seconds * 1000) },
+                        ),
+                    ) { append(timestamp) }
+                } else {
+                    append(timestamp)
+                }
+            }
+        }
+        cursor = match.range.last + 1
+    }
+    append(description, cursor, description.length)
+}
+
+private fun parseTimestamp(text: String): Long? {
+    val parts = text.split(':').map { it.toIntOrNull() ?: return null }
+    return when (parts.size) {
+        2 -> {
+            val (minutes, seconds) = parts
+            if (seconds < 60) minutes * 60L + seconds else null
+        }
+        3 -> {
+            val (hours, minutes, seconds) = parts
+            if (minutes < 60 && seconds < 60) hours * 3600L + minutes * 60L + seconds else null
+        }
+        else -> null
     }
 }
 
