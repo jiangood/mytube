@@ -50,7 +50,10 @@ import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -589,9 +592,14 @@ private fun PlayerContent(
                     VideoInfoHeader(
                         details = details,
                         isFavorite = isFavorite,
+                        speed = speed,
+                        pipSupported = pipSupported,
                         onToggleFavorite = { scope.launch { library.toggleFavorite(details) } },
+                        onQuality = { showQualitySheet = true },
+                        onSpeed = { showSpeedSheet = true },
                         onDownload = { showDownloadSheet = true },
                         onListen = { onListenClick(details.videoId) },
+                        onPip = { (context.findActivity() as? MainActivity)?.enterPipMode() },
                         onShare = { shareVideo(context, details.videoId) },
                     )
                 }
@@ -799,65 +807,69 @@ private fun PlayerSurface(
                                 tint = Color.White,
                             )
                         }
-                        Box {
-                            IconButton(onClick = { showMenu = true }) {
-                                Icon(
-                                    Icons.Outlined.MoreVert,
-                                    contentDescription = stringResource(R.string.more),
-                                    tint = Color.White,
-                                )
-                            }
-                            DropdownMenu(
-                                expanded = showMenu,
-                                onDismissRequest = { showMenu = false },
-                            ) {
-                                if (qualitiesAvailable) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.quality_audio)) },
-                                        onClick = {
-                                            showMenu = false
-                                            onQuality()
-                                        },
+                        if (fullscreen) {
+                            Box {
+                                IconButton(onClick = { showMenu = true }) {
+                                    Icon(
+                                        Icons.Outlined.MoreVert,
+                                        contentDescription = stringResource(R.string.more),
+                                        tint = Color.White,
                                     )
                                 }
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            stringResource(
-                                                R.string.speed_value,
-                                                formatSpeed(speed),
-                                            ),
+                                DropdownMenu(
+                                    expanded = showMenu,
+                                    onDismissRequest = { showMenu = false },
+                                ) {
+                                    if (qualitiesAvailable) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.quality_audio)) },
+                                            onClick = {
+                                                showMenu = false
+                                                onQuality()
+                                            },
                                         )
-                                    },
-                                    onClick = {
-                                        showMenu = false
-                                        onSpeed()
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.listen_mode)) },
-                                    onClick = {
-                                        showMenu = false
-                                        onListen()
-                                    },
-                                )
-                                if (qualitiesAvailable) {
+                                    }
                                     DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.download)) },
+                                        text = {
+                                            Text(
+                                                stringResource(
+                                                    R.string.speed_value,
+                                                    formatSpeed(speed),
+                                                ),
+                                            )
+                                        },
                                         onClick = {
                                             showMenu = false
-                                            onDownload()
+                                            onSpeed()
                                         },
                                     )
-                                }
-                                if (pipSupported) {
                                     DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.picture_in_picture)) },
+                                        text = { Text(stringResource(R.string.listen_mode)) },
                                         onClick = {
                                             showMenu = false
-                                            onPip()
+                                            onListen()
                                         },
                                     )
+                                    if (qualitiesAvailable) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.download)) },
+                                            onClick = {
+                                                showMenu = false
+                                                onDownload()
+                                            },
+                                        )
+                                    }
+                                    if (pipSupported) {
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(stringResource(R.string.picture_in_picture))
+                                            },
+                                            onClick = {
+                                                showMenu = false
+                                                onPip()
+                                            },
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -968,9 +980,14 @@ private fun PlayerSurface(
 private fun VideoInfoHeader(
     details: VideoDetails,
     isFavorite: Boolean,
+    speed: Float,
+    pipSupported: Boolean,
     onToggleFavorite: () -> Unit,
+    onQuality: () -> Unit,
+    onSpeed: () -> Unit,
     onDownload: () -> Unit,
     onListen: () -> Unit,
+    onPip: () -> Unit,
     onShare: () -> Unit,
 ) {
     val views = if (details.viewCount > 0) viewCountLabel(details.viewCount) else null
@@ -1022,6 +1039,24 @@ private fun VideoInfoHeader(
             )
             if (details.qualities.isNotEmpty()) {
                 AssistChip(
+                    onClick = onQuality,
+                    label = { Text(stringResource(R.string.quality_audio)) },
+                    leadingIcon = {
+                        Icon(Icons.Outlined.Tune, contentDescription = null)
+                    },
+                )
+            }
+            AssistChip(
+                onClick = onSpeed,
+                label = {
+                    Text(stringResource(R.string.speed_value, formatSpeed(speed)))
+                },
+                leadingIcon = {
+                    Icon(Icons.Outlined.Speed, contentDescription = null)
+                },
+            )
+            if (details.qualities.isNotEmpty()) {
+                AssistChip(
                     onClick = onDownload,
                     label = { Text(stringResource(R.string.download)) },
                     leadingIcon = {
@@ -1036,6 +1071,15 @@ private fun VideoInfoHeader(
                     Icon(Icons.Outlined.Headphones, contentDescription = null)
                 },
             )
+            if (pipSupported) {
+                AssistChip(
+                    onClick = onPip,
+                    label = { Text(stringResource(R.string.picture_in_picture)) },
+                    leadingIcon = {
+                        Icon(Icons.Outlined.PictureInPictureAlt, contentDescription = null)
+                    },
+                )
+            }
             AssistChip(
                 onClick = onShare,
                 label = { Text(stringResource(R.string.share)) },
