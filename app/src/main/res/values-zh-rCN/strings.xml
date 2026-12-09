@@ -86,6 +86,7 @@
     <string name="up_to_date">已是最新版本</string>
     <string name="update_available">发现新版本</string>
     <string name="update_download">下载并安装</string>
+    <string name="update_view_release">在 GitHub 查看</string>
     <string name="update_failed">无法下载更新</string>
     <string name="videos">视频</string>
     <string name="home_welcome_title">欢迎使用 MyTube</string>

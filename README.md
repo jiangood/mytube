@@ -54,9 +54,11 @@ keyPassword=...
 
 Pushing a `v*` tag runs `.github/workflows/release.yml`, builds a signed release
 APK, re-signs it with v1 + v2 + v3 schemes, and publishes
-`MyTube-<version>-native.apk` plus its SHA-256 to the GitHub release. The
-`Android native CI` workflow runs unit tests and builds the debug APK on pushes
-and pull requests.
+`MyTube-<version>-native.apk` plus its SHA-256 to the GitHub release. The release
+body is copied from the matching `## <version>` section in `CHANGELOG.md`, so
+update `CHANGELOG.md` before tagging; if the section is missing, the commit
+subjects since the previous tag are used instead. The `Android native CI`
+workflow runs unit tests and builds the debug APK on pushes and pull requests.
 
 ## Architecture
 

@@ -8,11 +8,14 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
@@ -39,6 +42,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -54,6 +58,7 @@ import com.jiangood.mytube.ui.rememberLibraryRepository
 import com.jiangood.mytube.ui.rememberSettingsRepository
 import com.jiangood.mytube.update.UpdateChecker
 import com.jiangood.mytube.update.UpdateInfo
+import com.jiangood.mytube.update.formatReleaseNotes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -357,16 +362,21 @@ fun SettingsScreen(onBack: () -> Unit, onLogsClick: () -> Unit) {
     }
 
     updateInfo?.let { info ->
+        val notes = remember(info.notes) { formatReleaseNotes(info.notes) }
+        val uriHandler = LocalUriHandler.current
         AlertDialog(
             onDismissRequest = { if (!downloadingUpdate) updateInfo = null },
             title = { Text(stringResource(R.string.update_available)) },
             text = {
                 Column {
                     Text("${BuildConfig.VERSION_NAME} → ${info.versionName}")
-                    if (info.notes.isNotBlank()) {
+                    if (notes.isNotBlank()) {
                         Text(
-                            text = info.notes.take(1500),
-                            modifier = Modifier.padding(top = 8.dp),
+                            text = notes,
+                            modifier = Modifier
+                                .padding(top = 8.dp)
+                                .heightIn(max = 320.dp)
+                                .verticalScroll(rememberScrollState()),
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
@@ -404,8 +414,15 @@ fun SettingsScreen(onBack: () -> Unit, onLogsClick: () -> Unit) {
                 }
             },
             dismissButton = {
-                TextButton(onClick = { updateInfo = null }) {
-                    Text(stringResource(R.string.cancel))
+                Row {
+                    if (info.releaseUrl.isNotBlank()) {
+                        TextButton(onClick = { uriHandler.openUri(info.releaseUrl) }) {
+                            Text(stringResource(R.string.update_view_release))
+                        }
+                    }
+                    TextButton(onClick = { updateInfo = null }) {
+                        Text(stringResource(R.string.cancel))
+                    }
                 }
             },
         )
