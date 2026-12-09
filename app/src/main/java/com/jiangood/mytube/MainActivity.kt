@@ -92,6 +92,9 @@ class MainActivity : ComponentActivity() {
                     launch {
                         PlaybackStateHolder.aspectRatio.collect { updatePipParams() }
                     }
+                    launch {
+                        PlaybackStateHolder.listenModeFlow.collect { updatePipParams() }
+                    }
                 }
             }
         }
@@ -110,7 +113,7 @@ class MainActivity : ComponentActivity() {
     }
 
     fun enterPipMode(): Boolean {
-        if (!pipSupported) return false
+        if (!pipSupported || PlaybackStateHolder.listenMode) return false
         return runCatching {
             updatePipParams()
             enterPictureInPictureMode(buildPipParams())
@@ -168,7 +171,9 @@ class MainActivity : ComponentActivity() {
                 android.graphics.Rect(0, 0, metrics.widthPixels, videoHeight),
             )
             .setAutoEnterEnabled(
-                PlaybackStateHolder.autoEnterPip && PlaybackStateHolder.isPlaying.value,
+                PlaybackStateHolder.autoEnterPip &&
+                    PlaybackStateHolder.isPlaying.value &&
+                    !PlaybackStateHolder.listenMode,
             )
             .setSeamlessResizeEnabled(true)
         return builder.build()

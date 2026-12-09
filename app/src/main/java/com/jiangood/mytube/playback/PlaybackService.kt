@@ -270,10 +270,16 @@ object PlaybackStateHolder {
         }
     }
 
+    private val _listenMode = kotlinx.coroutines.flow.MutableStateFlow(false)
+    val listenModeFlow: kotlinx.coroutines.flow.StateFlow<Boolean> = _listenMode
+
     @Volatile var autoEnterPip: Boolean = true
     @Volatile var backgroundPlaybackEnabled: Boolean = true
     @Volatile var listenMode: Boolean = false
-    @Volatile var hasVideo: Boolean = true
+        set(value) {
+            field = value
+            _listenMode.value = value
+        }
 
     private var player: Player? = null
     private val listener = object : Player.Listener {
