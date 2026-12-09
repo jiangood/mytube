@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.1.2
+
+### Fixes
+- Home subscription feeds now resolve each channel and its videos tab the same way
+  as the channel screen before loading the first page, instead of relying on a
+  manually built tab handler.
+- Added a warning log with the channel name and ID when a subscription feed
+  request fails.
+
 ## 2.1.1
 
 ### Fixes

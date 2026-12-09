@@ -146,26 +146,28 @@ class ContentRepository(context: Context) {
 
     suspend fun channelVideos(channelId: String, page: Any? = null): PagedVideos =
         withContext(Dispatchers.IO) {
-            val service = Extractor.service
-            val url = YouTubeUrl.channelUrl(channelId)
-            val handler = ListLinkHandler(
-                "$url/videos",
-                "$url/videos",
-                channelId,
-                listOf("videos"),
-                "",
-            )
             if (page is Page) {
+                val service = Extractor.service
+                val url = YouTubeUrl.channelUrl(channelId)
+                val handler = ListLinkHandler(
+                    "$url/videos",
+                    "$url/videos",
+                    channelId,
+                    listOf("videos"),
+                    "",
+                )
                 val more = ChannelTabInfo.getMoreItems(service, handler, page)
                 PagedVideos(
                     items = more.items.filterIsInstance<StreamInfoItem>().map(::toVideoItem),
                     nextPage = more.nextPage,
                 )
             } else {
-                val info = ChannelTabInfo.getInfo(service, handler)
+                // Use the same path as the channel screen: resolve the channel and its real
+                // videos tab before loading the first page.
+                val channelPage = channel(channelId)
                 PagedVideos(
-                    items = info.relatedItems.filterIsInstance<StreamInfoItem>().map(::toVideoItem),
-                    nextPage = info.nextPage,
+                    items = channelPage.videos,
+                    nextPage = channelPage.nextPage,
                 )
             }
         }

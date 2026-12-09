@@ -1,5 +1,6 @@
 package com.jiangood.mytube.ui.home
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jiangood.mytube.data.local.LibraryData
@@ -78,6 +79,12 @@ class HomeViewModel(
                         semaphore.withPermit {
                             runCatching {
                                 contentRepository.channelVideos(channel.channelId, null).items
+                            }.onFailure { error ->
+                                Log.w(
+                                    "HomeFeed",
+                                    "Failed to load ${channel.name} (${channel.channelId})",
+                                    error,
+                                )
                             }
                         }
                     }
