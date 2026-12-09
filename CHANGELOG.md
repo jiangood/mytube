@@ -11,6 +11,8 @@
   action.
 
 ### Downloads
+- Video cards now include a Download action in the overflow menu, which opens
+  the quality picker without leaving the list.
 - Downloading now resumes from the saved partial file after a cancel, a
   failure or an app restart instead of starting from the beginning. Update
   APK downloads resume the same way.

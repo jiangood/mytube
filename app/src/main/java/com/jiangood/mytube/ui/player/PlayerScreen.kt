@@ -127,6 +127,7 @@ import com.jiangood.mytube.playback.PlaybackCommands
 import com.jiangood.mytube.playback.PlaybackService
 import com.jiangood.mytube.playback.PlaybackStateHolder
 import com.jiangood.mytube.playback.SleepTimer
+import com.jiangood.mytube.ui.components.DownloadSheet
 import com.jiangood.mytube.ui.components.VideoCard
 import com.jiangood.mytube.ui.rememberContentRepository
 import com.jiangood.mytube.ui.rememberDownloadRepository
@@ -1218,67 +1219,6 @@ private fun QualitySheet(
                         modifier = Modifier.clickable { onSelectAudio(index) },
                     )
                 }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun DownloadSheet(
-    details: VideoDetails,
-    selectedAudioIndex: Int,
-    onDownload: (com.jiangood.mytube.data.model.VideoQuality) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding(),
-            contentPadding = PaddingValues(bottom = 24.dp),
-        ) {
-            item {
-                Text(
-                    text = stringResource(R.string.download_quality),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            items(details.qualities, key = { it.label }) { quality ->
-                val audioUrl = when {
-                    quality.isVideoOnly ->
-                        details.audioTracks.getOrNull(selectedAudioIndex)?.url
-                            ?: quality.audioUrl
-                    else -> quality.audioUrl
-                }
-                ListItem(
-                    headlineContent = { Text(quality.label) },
-                    supportingContent = {
-                        val kind = stringResource(
-                            if (quality.isVideoOnly) {
-                                R.string.quality_video_only
-                            } else {
-                                R.string.quality_muxed
-                            },
-                        )
-                        Text(
-                            buildString {
-                                append(kind)
-                                quality.codec?.let { append(" · $it") }
-                            },
-                        )
-                    },
-                    modifier = Modifier.clickable {
-                        val selected = if (audioUrl != quality.audioUrl) {
-                            quality.copy(audioUrl = audioUrl)
-                        } else {
-                            quality
-                        }
-                        onDownload(selected)
-                    },
-                )
             }
         }
     }
