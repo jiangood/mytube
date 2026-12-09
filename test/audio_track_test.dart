@@ -39,6 +39,16 @@ void main() {
       expect(audioTrackTypeFromUrl(_url('not-base64-%%%')), isNull);
       expect(audioTrackTypeFromUrl(null), isNull);
       expect(audioTrackTypeFromUrl('not a url'), isNull);
+      expect(audioTrackLanguageFromUrl(_url(null)), isNull);
+      expect(audioTrackLanguageFromUrl(_url('not-base64-%%%')), isNull);
+      expect(audioTrackLanguageFromUrl(null), isNull);
+      expect(audioTrackLanguageFromUrl('not a url'), isNull);
+    });
+
+    test('reads the track language, normalized to its primary subtag', () {
+      expect(audioTrackLanguageFromUrl(_url(_originalXtags)), 'en');
+      expect(audioTrackLanguageFromUrl(_url(_dubbedXtags)), 'ar');
+      expect(audioTrackLanguageFromUrl(_url(_descriptiveXtags)), isNull);
     });
   });
 
@@ -103,6 +113,69 @@ void main() {
       ]);
 
       expect(video.originalAudioWithHighestQuality?.url, _url(_dubbedXtags));
+    });
+  });
+
+  group('YoutubeVideo audio language', () {
+    test('prefers the track in the user language over the original', () {
+      final video = _video([
+        _audio(_originalXtags, bitrate: 256),
+        _audio(_dubbedXtags, bitrate: 128),
+      ]);
+
+      // Arabic (the dub) for an Arabic user, without losing quality selection.
+      expect(
+        video.audioWithHighestQualityForLanguage('ar')?.url,
+        _url(_dubbedXtags),
+      );
+      // Tags with a region or script still match the primary subtag.
+      expect(
+        video.audioWithHighestQualityForLanguage('ar-EG')?.url,
+        _url(_dubbedXtags),
+      );
+      // English and unsupported languages keep the original audio.
+      expect(
+        video.audioWithHighestQualityForLanguage('en')?.url,
+        _url(_originalXtags),
+      );
+      expect(
+        video.audioWithHighestQualityForLanguage('zh')?.url,
+        _url(_originalXtags),
+      );
+    });
+
+    test('pairs the user language track with the video container', () {
+      final video = _video([
+        _audio(_originalXtags, bitrate: 256),
+        _audio(_dubbedXtags, bitrate: 128),
+        AudioOnlyStream(
+          null,
+          '${_url(_dubbedXtags)}&m4a=1',
+          128,
+          'm4a',
+          'mp4',
+          'audio/mp4',
+        ),
+      ]);
+      final mp4Video = VideoOnlyStream(
+        null,
+        'https://example.com/video.mp4',
+        '1080p',
+        'mp4',
+        'mp4',
+        'video/mp4',
+      );
+
+      expect(
+        video.audioWithBestMatchForVideoStream(mp4Video, languageCode: 'ar')
+            ?.formatName,
+        'm4a',
+      );
+      expect(
+        video.audioWithBestMatchForVideoStream(mp4Video, languageCode: 'en')
+            ?.url,
+        _url(_originalXtags),
+      );
     });
   });
 }

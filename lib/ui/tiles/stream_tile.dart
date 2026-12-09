@@ -3,6 +3,8 @@ import 'package:image_fade/image_fade.dart';
 import 'package:intl/intl.dart';
 import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
 import 'package:provider/provider.dart';
+import 'package:mytube/internal/global.dart';
+import 'package:mytube/internal/language_tag.dart';
 import 'package:mytube/languages/languages.dart';
 import 'package:mytube/providers/content_provider.dart';
 import 'package:mytube/providers/ui_provider.dart';
@@ -115,7 +117,7 @@ class StreamTileCollapsed extends StatelessWidget {
                   return Container(
                     padding: const EdgeInsets.only(left: 8),
                     child: Text(
-                      date != null ? timeago.format(date, locale: 'en') : '',
+                      date != null ? timeago.format(date, locale: timeagoLocaleFor(appLanguageCode)) : '',
                       style: smallTextStyle(context, bold: false, opacity: 0.6).copyWith(fontSize: 12),
                       overflow: TextOverflow.clip,
                       maxLines: 1,

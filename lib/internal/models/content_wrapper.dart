@@ -1,4 +1,5 @@
 import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
+import 'package:mytube/internal/global.dart';
 import 'package:mytube/internal/models/playback_quality.dart';
 import 'package:mytube/services/content_service.dart';
 import 'package:mytube/ui/players/video_player/player_widget.dart';
@@ -19,7 +20,7 @@ class ContentWrapper {
 
   // Video Quality
   List<VideoPlaybackQuality>? get videoOnlyOptions =>
-    videoDetails != null ? VideoPlaybackQuality.fetchAllVideoOnlyQuality(videoDetails!) : null;
+    videoDetails != null ? VideoPlaybackQuality.fetchAllVideoOnlyQuality(videoDetails!, languageCode: appLanguageCode) : null;
 
   // Video Quality
   List<VideoPlaybackQuality>? get videoOptions =>

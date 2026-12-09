@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:newpipeextractor_dart/extractors/videos.dart';
 import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
 import 'package:provider/provider.dart';
+import 'package:mytube/internal/global.dart';
 import 'package:mytube/internal/media_utils.dart';
 import 'package:mytube/internal/models/audio_track.dart';
 import 'package:mytube/internal/models/download/download_info.dart';
@@ -69,7 +70,7 @@ class LinkServer {
         duration: videoDetails.videoInfo.length!,
         uploader: videoDetails.videoInfo.uploaderName,
         thumbnailUrl: videoDetails.videoInfo.thumbnails.highestResOrNull,
-        audioStream: videoDetails.originalAudioWithBestMatchForVideoStream(videoStream)
+        audioStream: videoDetails.audioWithBestMatchForVideoStream(videoStream, languageCode: appLanguageCode)
           ?? videoDetails.audioWithHighestQuality!,
         videoStream: videoStream,
       );

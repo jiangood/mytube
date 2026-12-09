@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:audio_service/audio_service.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:mytube/internal/language_tag.dart';
 import 'package:mytube/internal/models/update/update_manger.dart';
 import 'package:mytube/providers/app_settings.dart';
 
@@ -37,6 +40,19 @@ late int androidSdk;
 
 // Shared Preferences for user settings and app caching and stuff
 late SharedPreferences sharedPreferences;
+
+// Language chosen for the app UI
+const String prefSelectedLanguageCode = "SelectedLanguageCode";
+
+// Primary subtag (e.g. `en`, `zh`) of the app language, used to prefer the
+// audio tracks and text the user actually understands.
+String get appLanguageCode {
+  final selected =
+      normalizeLanguageTag(sharedPreferences.getString(prefSelectedLanguageCode));
+  if (selected != null) return selected;
+  // Before the user picks a language the UI follows the device language.
+  return normalizeLanguageTag(Platform.localeName) ?? 'en';
+}
 
 // App initial Route getter and setter (First time default route is Intro Screen)
 String get initialRoute =>

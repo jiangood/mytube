@@ -21,11 +21,14 @@ class VideoPlaybackQuality {
   final double framerate;
 
   // Fetch a list of video only qualities from a YoutubeVideo
-  static List<VideoPlaybackQuality> fetchAllVideoOnlyQuality(YoutubeVideo video) {
+  static List<VideoPlaybackQuality> fetchAllVideoOnlyQuality(
+    YoutubeVideo video, {
+    String? languageCode,
+  }) {
     // Video only streams need an audio track to go along with them, without one
-    // there's nothing to pair them with. Use the original track so a dub or an
-    // audio description never replaces the video's own audio.
-    final audio = video.originalAudioWithHighestQuality;
+    // there's nothing to pair them with. Use the track in the user's language
+    // so a dub never replaces the video's own audio unless the user expects it.
+    final audio = video.audioWithHighestQualityForLanguage(languageCode);
     if (audio == null) {
       return [];
     }

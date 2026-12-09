@@ -24,6 +24,7 @@ import 'package:mytube/ui/players/video_player.dart';
 import 'package:mytube/ui/themes/adaptive.dart';
 import 'package:mytube/ui/themes/dark.dart';
 import 'package:mytube/ui/themes/light.dart';
+import 'package:timeago/timeago.dart' as timeago;
 
 final internalNavigatorKey = GlobalKey<NavigatorState>();
 final navigatorKey = GlobalKey<NavigatorState>();
@@ -35,6 +36,10 @@ void main() async {
 
   // Initialize Global Variables
   await initGlobals();
+
+  // Relative dates ("2 days ago") use the app language; register the Chinese
+  // timeago messages so dates follow the UI language.
+  timeago.setLocaleMessages('zh', timeago.ZhCnMessages());
 
   // Initialize App Settings
   await AppSettings.initSettings();
@@ -89,6 +94,13 @@ class _MyTubeState extends State<MyTube> {
     setState(() {
       _locale = locale;
     });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // Keep using the language the user picked instead of the device language.
+    _locale = getSelectedLocale();
   }
 
   @override

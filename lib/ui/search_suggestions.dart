@@ -4,6 +4,8 @@ import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
+import 'package:mytube/internal/global.dart';
+import 'package:mytube/internal/language_tag.dart';
 import 'package:mytube/providers/content_provider.dart';
 import 'package:mytube/ui/animations/animated_icon.dart';
 import 'package:mytube/ui/text_styles.dart';
@@ -44,7 +46,7 @@ class _SearchSuggestionsState extends State<SearchSuggestions> {
           'user-agent':
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
             '(KHTML, like Gecko) Chrome/86.0.4240.111 Safari/537.36',
-          'accept-language': 'en-US,en;q=1.0',
+          'accept-language': acceptLanguageHeaderFor(appLanguageCode),
         }
       ) : null,
       builder: (context, AsyncSnapshot<http.Response> suggestions) {

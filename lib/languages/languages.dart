@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mytube/internal/global.dart';
+import 'package:mytube/internal/language_tag.dart';
 import 'package:mytube/languages/translations/languageEn.dart';
 import 'package:mytube/languages/translations/languageZh-CN.dart';
 import 'package:mytube/main.dart';
@@ -260,8 +261,6 @@ abstract class Languages {
 // Methods To Get, Set an Save App Language
 // ----------------------------------------
 
-const String prefSelectedLanguageCode = "SelectedLanguageCode";
-
 Locale setLocale(String languageCode) {
   sharedPreferences.setString(prefSelectedLanguageCode, languageCode);
   return _locale(languageCode);
@@ -273,10 +272,17 @@ Locale getLocale() {
   return _locale(languageCode);
 }
 
+/// Locale the app should start with: the language picked by the user, or null
+/// when they have not picked one yet (the device language is used then).
+Locale? getSelectedLocale() {
+  final languageCode = sharedPreferences.getString(prefSelectedLanguageCode);
+  if (languageCode == null || languageCode.isEmpty) return null;
+  return _locale(languageCode);
+}
+
 Locale _locale(String languageCode) {
-  return languageCode.isNotEmpty
-      ? Locale(languageCode, '')
-      : const Locale('en', '');
+  final code = normalizeLanguageTag(languageCode) ?? '';
+  return code.isNotEmpty ? Locale(code, '') : const Locale('en', '');
 }
 
 void changeLanguage(BuildContext context, String selectedLanguageCode) async {

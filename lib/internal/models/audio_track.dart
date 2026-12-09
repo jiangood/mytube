@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
+import 'package:mytube/internal/language_tag.dart';
 
 /// Which kind of audio track a YouTube stream carries.
 ///
@@ -40,6 +41,25 @@ AudioTrackType? audioTrackTypeFromUrl(String? url) {
     return null;
   }
 }
+
+/// Language of the audio track encoded in the `lang` key of the stream's
+/// `xtags`, normalized to a primary subtag (`zh-CN` -> `zh`), or null when the
+/// stream is not tagged with a language.
+String? audioTrackLanguageFromUrl(String? url) {
+  final xtags = _xtagsFromUrl(url);
+  if (xtags == null || xtags.isEmpty) return null;
+  try {
+    final bytes = base64Url.decode(base64Url.normalize(xtags));
+    return normalizeLanguageTag(_readKeyValue(bytes, 'lang'));
+  } catch (_) {
+    // Malformed metadata must never break playback.
+    return null;
+  }
+}
+
+/// Language of an extracted [AudioOnlyStream], or null when it is untagged.
+String? audioTrackLanguageOf(AudioOnlyStream stream) =>
+    audioTrackLanguageFromUrl(stream.url);
 
 extension YoutubeVideoAudioTracks on YoutubeVideo {
   /// Audio streams of the original track, never of a dub or audio
@@ -91,6 +111,53 @@ extension YoutubeVideoAudioTracks on YoutubeVideo {
     if (formatName == null) return originalAudioWithHighestQuality;
     return _highestBitrateOfFormat(originalAudioStreams, formatName) ??
         originalAudioWithHighestQuality;
+  }
+
+  /// Audio streams to play for a user whose language is [languageCode].
+  ///
+  /// The tracks tagged by YouTube with a matching language win, dub or not, so
+  /// a Chinese user watching an English video hears the Chinese dub. Audio
+  /// descriptions are never picked here since they narrate the video. When
+  /// nothing matches, the original audio is kept, so videos without dubs (and
+  /// users of the video's own language) play exactly as before.
+  List<AudioOnlyStream> audioStreamsForLanguage(String? languageCode) {
+    final language = normalizeLanguageTag(languageCode);
+    if (language != null) {
+      final matching = (audioOnlyStreams ?? const <AudioOnlyStream>[])
+          .where((stream) => audioTrackLanguageOf(stream) == language)
+          .where((stream) => audioTrackTypeOf(stream) != AudioTrackType.descriptive)
+          .toList();
+      if (matching.isNotEmpty) return matching;
+    }
+    return originalAudioStreams;
+  }
+
+  /// Audio stream in the user's language with the highest bitrate.
+  AudioOnlyStream? audioWithHighestQualityForLanguage(String? languageCode) =>
+      _highestBitrate(audioStreamsForLanguage(languageCode));
+
+  /// Audio stream in the user's language with the best AAC (m4a) quality,
+  /// falling back to the best track in that language.
+  AudioOnlyStream? audioWithBestAacQualityForLanguage(String? languageCode) =>
+      _highestBitrateOfFormat(audioStreamsForLanguage(languageCode), 'm4a') ??
+      audioWithHighestQualityForLanguage(languageCode);
+
+  /// Audio stream in the user's language matching the container of
+  /// [videoStream] (m4a for mp4 videos, webm for webm videos), falling back to
+  /// the best track in that language.
+  AudioOnlyStream? audioWithBestMatchForVideoStream(
+    VideoOnlyStream videoStream, {
+    String? languageCode,
+  }) {
+    final streams = audioStreamsForLanguage(languageCode);
+    final formatName = switch (videoStream.formatSuffix) {
+      'mp4' => 'm4a',
+      'webm' => 'webm',
+      _ => null,
+    };
+    if (formatName == null) return _highestBitrate(streams);
+    return _highestBitrateOfFormat(streams, formatName) ??
+        _highestBitrate(streams);
   }
 }
 
