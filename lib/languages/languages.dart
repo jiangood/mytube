@@ -209,6 +209,8 @@ abstract class Languages {
   String get labelDescription;
   String get labelViews;
   String get labelPlayingNextIn;
+  /// Autoplay countdown, e.g. "Playing next in 10" / "10 秒后播放下一个".
+  String playingNextIn(int seconds) => '$labelPlayingNextIn $seconds';
   String get labelPlayNow;
   String get labelLoadingPlaylist;
   String get labelPlaylistReachedTheEnd;
@@ -245,6 +247,12 @@ abstract class Languages {
   String get labelSearchFilters;
   String get labelContains;
   String get labelPlaybackSpeed;
+  // Sleep timer
+  String get labelSleepTimer;
+  String get labelSleepTimerOff;
+  String get labelStopAfterCurrent;
+  String get labelMinuteShort;
+  String get labelMinutesLeft;
 }
 
 // ----------------------------------------

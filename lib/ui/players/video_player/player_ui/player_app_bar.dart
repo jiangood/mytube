@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:mytube/languages/languages.dart';
 import 'package:mytube/providers/sleep_timer_provider.dart';
 import 'package:mytube/ui/animations/animated_icon.dart';
 import 'package:mytube/ui/text_styles.dart';
@@ -21,7 +22,9 @@ class VideoPlayerAppBar extends StatelessWidget {
 
   // Show the sleep timer selection sheet
   void _showSleepTimerSheet(BuildContext context, SleepTimerProvider timer) {
-    final options = <int>[5, 10, 15, 30, 45, 60, 90];
+    final languages = Languages.of(context)!;
+    // Audiobook-style presets: start at 20 minutes and go up from there.
+    final options = <int>[20, 30, 45, 60, 90];
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Theme.of(context).cardColor,
@@ -29,33 +32,52 @@ class VideoPlayerAppBar extends StatelessWidget {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (sheetContext) {
         return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 16, bottom: 8),
-                child: Text('Sleep timer', style: subtitleTextStyle(context, bold: true)),
-              ),
-              if (timer.isActive)
-              ListTile(
-                leading: Icon(Icons.timer_off_outlined, color: Theme.of(context).iconTheme.color),
-                title: Text('Turn off timer', style: smallTextStyle(context)),
-                subtitle: Text('${timer.remaining.inMinutes + 1} min left', style: tinyTextStyle(context, opacity: 0.6)),
-                onTap: () {
-                  timer.cancel();
-                  Navigator.pop(sheetContext);
-                },
-              ),
-              ...options.map((minutes) => ListTile(
-                leading: Icon(Icons.bedtime_outlined, color: Theme.of(context).iconTheme.color),
-                title: Text('$minutes minutes', style: smallTextStyle(context)),
-                onTap: () {
-                  timer.start(Duration(minutes: minutes), onExpire: onSleepTimerExpire);
-                  Navigator.pop(sheetContext);
-                },
-              )),
-              const SizedBox(height: 8),
-            ],
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 16, bottom: 8),
+                  child: Text(languages.labelSleepTimer, style: subtitleTextStyle(context, bold: true)),
+                ),
+                if (timer.isActive)
+                ListTile(
+                  leading: Icon(Icons.timer_off_outlined, color: Theme.of(context).iconTheme.color),
+                  title: Text(languages.labelSleepTimerOff, style: smallTextStyle(context)),
+                  subtitle: Text(
+                    timer.stopAfterCurrent
+                      ? languages.labelStopAfterCurrent
+                      : '${timer.remainingMinutes} ${languages.labelMinutesLeft}',
+                    style: tinyTextStyle(context, opacity: 0.6),
+                  ),
+                  onTap: () {
+                    timer.cancel();
+                    Navigator.pop(sheetContext);
+                  },
+                ),
+                ListTile(
+                  leading: Icon(Icons.hourglass_bottom, color: Theme.of(context).iconTheme.color),
+                  title: Text(languages.labelStopAfterCurrent, style: smallTextStyle(context)),
+                  trailing: timer.stopAfterCurrent
+                    ? Icon(Icons.check, color: Theme.of(context).primaryColor)
+                    : null,
+                  onTap: () {
+                    timer.startAfterCurrent(onExpire: onSleepTimerExpire);
+                    Navigator.pop(sheetContext);
+                  },
+                ),
+                const Divider(height: 1),
+                ...options.map((minutes) => ListTile(
+                  leading: Icon(Icons.timer_outlined, color: Theme.of(context).iconTheme.color),
+                  title: Text('$minutes ${languages.labelMinuteShort}', style: smallTextStyle(context)),
+                  onTap: () {
+                    timer.start(Duration(minutes: minutes), onExpire: onSleepTimerExpire);
+                    Navigator.pop(sheetContext);
+                  },
+                )),
+                const SizedBox(height: 8),
+              ],
+            ),
           ),
         );
       },
@@ -64,6 +86,7 @@ class VideoPlayerAppBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final languages = Languages.of(context)!;
     final sleepTimer = Provider.of<SleepTimerProvider>(context);
     return Container(
       margin: const EdgeInsets.all(12).copyWith(left: 0, top: 0, right: 4),
@@ -94,16 +117,18 @@ class VideoPlayerAppBar extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(right: 2),
             child: Text(
-              '${sleepTimer.remaining.inMinutes + 1}m',
+              sleepTimer.stopAfterCurrent
+                ? languages.labelStopAfterCurrent
+                : '${sleepTimer.remainingMinutes} ${languages.labelMinuteShort}',
               style: smallTextStyle(context, bold: true).copyWith(color: Colors.white, fontSize: 12),
             ),
           ),
           Semantics(
-            label: 'Sleep timer',
+            label: languages.labelSleepTimer,
             child: IconButton(
               onPressed: () => _showSleepTimerSheet(context, sleepTimer),
               icon: Icon(
-                sleepTimer.isActive ? Icons.bedtime : Icons.bedtime_outlined,
+                sleepTimer.isActive ? Icons.nights_stay : Icons.nights_stay_outlined,
                 size: 20,
                 color: sleepTimer.isActive ? Theme.of(context).primaryColor : Colors.white,
               ),

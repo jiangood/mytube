@@ -42,7 +42,7 @@ class LanguageZhCN extends Languages {
   @override
   String get labelSettings => "设置";
   @override
-  String get labelTheme => "主体";
+  String get labelTheme => "主题";
   @override
   String get labelUseSystemTheme => "跟随系统";
   @override
@@ -86,7 +86,7 @@ class LanguageZhCN extends Languages {
   @override
   String get labelPlaylists => "播放列表";
   @override
-  String get labelQuality => "品质";
+  String get labelQuality => "画质";
   @override
   String get labelSubscribe => "订阅";
 
@@ -124,9 +124,9 @@ class LanguageZhCN extends Languages {
   @override
   String get labelSearchDownloads => '搜索下载的内容';
   @override
-  String get labelWatchHistory => '查看历史记录';
+  String get labelWatchHistory => '观看历史';
   @override
-  String get labelWatchHistoryDescription => '查看你已经看过的视频';
+  String get labelWatchHistoryDescription => '查看你看过的视频';
   @override
   String get labelBackupAndRestore => '备份与恢复';
   @override
@@ -156,7 +156,7 @@ class LanguageZhCN extends Languages {
   @override
   String get labelStorageRead => '访问\n存储';
   @override
-  String get labelStorageReadDescription => '这将扫描您的音乐，提取高质量的艺术品，并允许您个性化您的音乐';
+  String get labelStorageReadDescription => '允许访问存储空间，以便 MyTube 保存下载的视频';
   @override
   String get labelContinue => '继续';
   @override
@@ -164,17 +164,17 @@ class LanguageZhCN extends Languages {
   @override
   String get labelSelectYourPreferred => '选择您的首选';
   @override
-  String get labelLight => '亮';
+  String get labelLight => '浅色';
   @override
-  String get labelDark => '暗';
+  String get labelDark => '深色';
   @override
-  String get labelSimultaneousDownloads => '多线程下载';
+  String get labelSimultaneousDownloads => '同时下载数量';
   @override
-  String get labelSimultaneousDownloadsDescription => '设置同时允许下载的内容数量';
+  String get labelSimultaneousDownloadsDescription => '设置同时下载的数量';
   @override
   String get labelItems => '项目';
   @override
-  String get labelCurrent => '当前的';
+  String get labelCurrent => '当前';
   @override
   String get labelPauseWatchHistory => '暂停记录播放历史';
   @override
@@ -184,9 +184,9 @@ class LanguageZhCN extends Languages {
   @override
   String get labelLockNavigationBarDescription => '锁定导航栏，使其不会在滚动时自动隐藏和显示';
   @override
-  String get labelBackgroundPlaybackAlpha => '背景播放（实验性）';
+  String get labelBackgroundPlaybackAlpha => '后台播放';
   @override
-  String get labelBackgroundPlaybackAlphaDescription => '切换背景播放功能。由于插件的限制，只能在后台播放当前视频';
+  String get labelBackgroundPlaybackAlphaDescription => '切换后台播放功能，离开应用后继续播放当前视频';
   @override
   String get labelHomeScreen => '主页';
   @override
@@ -203,7 +203,7 @@ class LanguageZhCN extends Languages {
   @override
   String get labelDelete => '删除';
   @override
-  String get labelAppUpdate => 'App 更新';
+  String get labelAppUpdate => '应用更新';
   @override
   String get labelWhatsNew => '新增功能';
   @override
@@ -217,7 +217,7 @@ class LanguageZhCN extends Languages {
   @override
   String get labelVideoDownloadDescription =>  '从列表中选择视频质量并下载';
   @override
-  String get labelCurrentQuality => '当前质量';
+  String get labelCurrentQuality => '当前画质';
   @override
   String get labelFastStreamingOptions => '快速流媒体选项';
   @override
@@ -225,15 +225,17 @@ class LanguageZhCN extends Languages {
   @override
   String get labelComments => '评论';
   @override
-  String get labelPinned => '固定';
+  String get labelPinned => '置顶';
   @override
-  String get labelLikedByAuthor => '作者喜欢的';
+  String get labelLikedByAuthor => '作者点赞';
   @override
   String get labelDescription => '描述';
   @override
-  String get labelViews => '查看';
+  String get labelViews => '播放次数';
   @override
   String get labelPlayingNextIn => '接下来播放';
+  @override
+  String playingNextIn(int seconds) => '$seconds 秒后播放';
   @override
   String get labelPlayNow => '现在播放';
   @override
@@ -245,7 +247,7 @@ class LanguageZhCN extends Languages {
   @override
   String get labelLike => '喜欢';
   @override
-  String get labelVideoRemovedFromFavorites => '将视频从收藏夹中移除';
+  String get labelVideoRemovedFromFavorites => '视频已从收藏夹移除';
   @override
   String get labelVideoAddedToFavorites => '视频已添加至收藏夹';
   @override
@@ -257,15 +259,15 @@ class LanguageZhCN extends Languages {
   @override
   String get labelBackupDescription => '将所有本地数据备份到一个文件中，以便以后进行恢复';
   @override
-  String get labelBackupCreated => '创建的备份';
+  String get labelBackupCreated => '备份已创建';
   @override
-  String get labelBackupRestored => '备份恢复';
+  String get labelBackupRestored => '备份已恢复';
   @override
   String get labelRestoreDescription => '从备份文件中恢复所有数据';
   @override
   String get labelChannelSuggestions => '推荐的频道';
   @override
-  String get labelFetchingChannels => '加载频道';
+  String get labelFetchingChannels => '正在获取频道';
   @override
   String get labelShareVideo => '分享视频';
   @override
@@ -301,9 +303,20 @@ class LanguageZhCN extends Languages {
   @override
   String get labelCreateVideoPlaylist => '创建视频播放列表';
   @override
-  String get labelSearchFilters => '搜索过滤器';
+  String get labelSearchFilters => '搜索筛选';
   @override
   String get labelContains => '包含';
   @override
   String get labelPlaybackSpeed => '回放速度';
+  // 定时关闭
+  @override
+  String get labelSleepTimer => '定时关闭';
+  @override
+  String get labelSleepTimerOff => '关闭定时';
+  @override
+  String get labelStopAfterCurrent => '播完再停';
+  @override
+  String get labelMinuteShort => '分钟';
+  @override
+  String get labelMinutesLeft => '分钟后关闭';
 }

@@ -15,7 +15,7 @@ video experience.
 + Watch history (can be paused in settings)
 + Video player with quality selection, comments, description and suggestions
 + Resume playback
-+ Sleep timer (stops playback after a chosen amount of time)
++ Sleep timer (stops after a chosen time, or after the current video finishes)
 + Background playback (keeps the current video's audio playing when the app is in the background)
 + Picture-in-Picture support
 + Download videos up to full quality

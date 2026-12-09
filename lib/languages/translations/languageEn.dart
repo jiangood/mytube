@@ -156,7 +156,7 @@ class LanguageEn extends Languages {
   @override
   String get labelStorageRead => 'Storage\nRead';
   @override
-  String get labelStorageReadDescription => 'This will scan your music, extract high quality artworks and allow you to personalize your music';
+  String get labelStorageReadDescription => 'Allow access to your storage so MyTube can save downloaded videos';
   @override
   String get labelContinue => 'Continue';
   @override
@@ -184,9 +184,9 @@ class LanguageEn extends Languages {
   @override
   String get labelLockNavigationBarDescription => 'Locks the navigation bar from hiding and showing automatically on scroll';
   @override
-  String get labelBackgroundPlaybackAlpha => 'Background Playback (Alpha)';
+  String get labelBackgroundPlaybackAlpha => 'Background Playback';
   @override
-  String get labelBackgroundPlaybackAlphaDescription => 'Toggle background playback feature. Due to plugin limitations, only current video can be played in the background';
+  String get labelBackgroundPlaybackAlphaDescription => 'Keep the current video playing while the app is in the background';
   @override
   String get labelHomeScreen => 'Home Screen';
   @override
@@ -306,4 +306,15 @@ class LanguageEn extends Languages {
   String get labelContains => 'Contains';
   @override
   String get labelPlaybackSpeed => 'Playback speed';
+  // Sleep timer
+  @override
+  String get labelSleepTimer => 'Sleep timer';
+  @override
+  String get labelSleepTimerOff => 'Turn off timer';
+  @override
+  String get labelStopAfterCurrent => 'Stop after this video';
+  @override
+  String get labelMinuteShort => 'min';
+  @override
+  String get labelMinutesLeft => 'min left';
 }

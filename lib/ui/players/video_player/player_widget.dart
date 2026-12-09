@@ -396,6 +396,12 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
           if (!finishedPlaying) {
             finishedPlaying = true;
             controller?.pause();
+            // "Stop after this video" ends playback here instead of
+            // suggesting the next video.
+            if (_sleepTimer?.stopAfterCurrent ?? false) {
+              _sleepTimer?.notifyPlaybackCompleted();
+              return;
+            }
             setState(() {
               showAutoplay = true;
             });
@@ -853,7 +859,7 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
                       mainAxisAlignment: MainAxisAlignment.start,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        AnimatedText('${Languages.of(context)!.labelPlayingNextIn} $autoplayCurrent', style: subtitleTextStyle(context, bold: true), auto: true),
+                        AnimatedText(Languages.of(context)!.playingNextIn(autoplayCurrent), style: subtitleTextStyle(context, bold: true), auto: true),
                         Text('${nextStream.name}', style: smallTextStyle(context).copyWith(), maxLines: 2),
                         Text('by ${nextStream.uploaderName}', style: smallTextStyle(context, opacity: 0.6).copyWith(fontSize: 12), maxLines: 1),
                       ],
