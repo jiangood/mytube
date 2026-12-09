@@ -1,0 +1,206 @@
+package com.jiangood.mytube.ui.search
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.jiangood.mytube.R
+import com.jiangood.mytube.ui.components.EmptyView
+import com.jiangood.mytube.ui.components.ErrorView
+import com.jiangood.mytube.ui.components.LoadingView
+import com.jiangood.mytube.ui.components.VideoCard
+import com.jiangood.mytube.ui.rememberContentRepository
+import kotlinx.coroutines.flow.distinctUntilChanged
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SearchScreen(
+    onBack: () -> Unit,
+    onVideoClick: (String) -> Unit,
+) {
+    val repository = rememberContentRepository()
+    val viewModel: SearchViewModel = viewModel(
+        factory = viewModelFactory { initializer { SearchViewModel(repository) } },
+    )
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val listState = rememberLazyListState()
+    var showSuggestions by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+
+    LaunchedEffect(listState, state.results.size) {
+        snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
+            .distinctUntilChanged()
+            .collect { index ->
+                if (index != null && index >= state.results.lastIndex - 2) {
+                    viewModel.loadNextPage()
+                }
+            }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = stringResource(R.string.back),
+                        )
+                    }
+                },
+                title = {
+                    OutlinedTextField(
+                        value = state.query,
+                        onValueChange = {
+                            showSuggestions = true
+                            viewModel.onQueryChange(it)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester),
+                        placeholder = { Text(stringResource(R.string.search_hint)) },
+                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                        singleLine = true,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            imeAction = ImeAction.Search,
+                        ),
+                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                            onSearch = {
+                                showSuggestions = false
+                                focusManager.clearFocus()
+                                viewModel.submit()
+                            },
+                        ),
+                    )
+                },
+            )
+        },
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    selected = state.filter == null,
+                    onClick = { viewModel.setFilter(null) },
+                    label = { Text(stringResource(R.string.filter_all)) },
+                )
+                FilterChip(
+                    selected = state.filter == "videos",
+                    onClick = { viewModel.setFilter("videos") },
+                    label = { Text(stringResource(R.string.filter_videos)) },
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .weight(1f),
+            ) {
+            when {
+                state.loading -> LoadingView()
+
+                state.error != null -> ErrorView(
+                    message = state.error ?: stringResource(R.string.error_generic),
+                    onRetry = { viewModel.submit() },
+                )
+
+                state.hasSearched && state.results.isEmpty() -> EmptyView(
+                    text = stringResource(R.string.no_results),
+                )
+
+                else -> LazyColumn(state = listState) {
+                    items(state.results, key = { it.videoId }) { item ->
+                        VideoCard(item = item, onClick = { onVideoClick(item.videoId) })
+                    }
+                    if (state.loadingMore) {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(24.dp),
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.padding(start = 16.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (showSuggestions && state.query.isNotBlank() && state.suggestions.isNotEmpty()) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = 4.dp),
+                ) {
+                    items(state.suggestions, key = { it }) { suggestion ->
+                        ListItem(
+                            headlineContent = { Text(suggestion) },
+                            leadingContent = {
+                                Icon(Icons.Outlined.Search, contentDescription = null)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    showSuggestions = false
+                                    focusManager.clearFocus()
+                                    viewModel.useSuggestion(suggestion)
+                                },
+                        )
+                    }
+                }
+            }
+            }
+        }
+    }
+}

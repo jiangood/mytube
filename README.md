@@ -1,55 +1,67 @@
 # MyTube
 
-MyTube is a video client for YouTube, forked from
-[SongTube](https://github.com/SongTube/SongTube-App). The original app bundled a
-full music player; this fork removes the music/audio-only features and keeps the
-video experience.
+MyTube is a native Android client for YouTube, focused on browsing, watching and
+downloading videos. It is a from-scratch Kotlin + Jetpack Compose rewrite of the
+original Flutter app, using the same `NewPipeExtractor` upstream for YouTube
+data.
 
 ## Features
 
-+ Search videos with filters
-+ Open and play YouTube playlists
-+ Subscribe to channels
-+ Save videos to favorites
-+ Watch history (can be paused in settings)
-+ Video player with quality selection, comments, description and suggestions
-+ Resume playback
-+ Background listening (switches to audio-only playback automatically when the app is minimized)
-+ Listen to video mode (audio-only player with cover, playback speed and a sleep timer, playable with the screen off)
-+ Picture-in-Picture support
-+ Download videos up to full quality
-+ Custom download folder for videos
-+ System, Light & Dark themes
-+ UI customizations
-+ English and Simplified Chinese languages
-+ Backup & restore local data
++ Subscription feed and favorites on the home screen
++ Search with suggestions, filters and pagination
++ Channels and playlists
++ Video player with quality and audio-track selection
++ Background playback, picture-in-picture and a global mini player
++ Listen mode with playback speed and a sleep timer (including end of video)
++ Favorites, watch history, subscriptions and resume progress
++ Download queue with foreground notifications, video + audio muxing and
++ MediaStore saving to `Movies/MyTube`
++ System, light and dark themes with optional Material You colors
++ English and Simplified Chinese, with in-app language switching
++ Backup and restore, plus one-time import of the Flutter app's local data
++ MyTube Link (port 1458), share/view intents and reCAPTCHA verification
++ In-app update check with APK download and install
 
-## Removed from the original app
+## Requirements
 
-The following music-oriented features were intentionally removed in this fork:
-
-+ Music player
-+ Music library, albums and artists
-+ Audio-only downloads and audio format conversion (MP3, OGG, AAC, WAV)
-+ Audio tags, artwork editor and MusicBrainz metadata
-+ Equalizer and loudness enhancements
++ Android 16 or later (`minSdk 36`)
++ JDK 21
++ Android SDK 36
 
 ## Build
 
-MyTube targets Android only. Requirements: Flutter 3.x and the Android SDK.
-
-Some older plugins are not AGP 9-ready. After fetching dependencies, run the
-compatibility patch once, then build:
-
 ```bash
-flutter pub get
-./tool/patch_agp9_plugins.sh
-flutter build apk
+./gradlew :app:assembleDebug
+./gradlew :app:assembleRelease
 ```
 
-Official releases are built by GitHub Actions from `v*` tags. The APK is signed
-with the release keystore stored in the repository secrets, and the workflow
-verifies the certificate fingerprint before publishing.
+Release signing reads `key.properties` from the repository root (or the legacy
+`android/key.properties` path). The file is not committed:
+
+```properties
+storeFile=/absolute/path/to/mytube-release.jks
+storePassword=...
+keyAlias=...
+keyPassword=...
+```
+
+## Release
+
+Pushing a `v*` tag runs `.github/workflows/release.yml`, builds a signed release
+APK, re-signs it with v1 + v2 + v3 schemes, and publishes
+`MyTube-<version>-native.apk` plus its SHA-256 to the GitHub release. The
+`Android native CI` workflow runs unit tests and builds the debug APK on pushes
+and pull requests.
+
+## Architecture
+
++ `app/src/main/java/com/jiangood/mytube/data` — NewPipeExtractor bridge,
+  repositories, DataStore and download pipeline
++ `app/src/main/java/com/jiangood/mytube/playback` — Media3 session service,
+  playback state, listen mode and sleep timer
++ `app/src/main/java/com/jiangood/mytube/ui` — Compose screens and components
++ `app/src/main/java/com/jiangood/mytube/link` — MyTube Link server, intents and
+  reCAPTCHA WebView
 
 ## Credits
 

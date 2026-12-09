@@ -1,0 +1,187 @@
+package com.jiangood.mytube.data.local
+
+import android.content.Context
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.jiangood.mytube.data.model.ChannelDetails
+import com.jiangood.mytube.data.model.VideoDetails
+import com.jiangood.mytube.data.model.VideoItem
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+private val Context.libraryDataStore by preferencesDataStore(name = "mytube_library")
+
+@Serializable
+data class StoredVideo(
+    val videoId: String,
+    val title: String,
+    val uploader: String? = null,
+    val uploaderId: String? = null,
+    val thumbnailUrl: String? = null,
+    val durationSeconds: Long = 0,
+    val viewCount: Long = 0,
+    val uploaded: String? = null,
+    val addedAt: Long = 0,
+)
+
+@Serializable
+data class StoredChannel(
+    val channelId: String,
+    val name: String,
+    val avatarUrl: String? = null,
+    val subscriberCount: Long = 0,
+    val subscribedAt: Long = 0,
+)
+
+@Serializable
+data class LibraryData(
+    val favorites: List<StoredVideo> = emptyList(),
+    val history: List<StoredVideo> = emptyList(),
+    val subscriptions: List<StoredChannel> = emptyList(),
+    val progress: Map<String, Long> = emptyMap(),
+)
+
+class LibraryStore(private val context: Context) {
+
+    private val key = stringPreferencesKey("library_json")
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
+    val data: Flow<LibraryData> = context.libraryDataStore.data.map { preferences ->
+        preferences[key]?.let { raw ->
+            runCatching { json.decodeFromString<LibraryData>(raw) }.getOrNull()
+        } ?: LibraryData()
+    }
+
+    suspend fun update(transform: (LibraryData) -> LibraryData) {
+        context.libraryDataStore.edit { preferences ->
+            val current = preferences[key]?.let { raw ->
+                runCatching { json.decodeFromString<LibraryData>(raw) }.getOrNull()
+            } ?: LibraryData()
+            preferences[key] = json.encodeToString(transform(current))
+        }
+    }
+}
+
+class LibraryRepository(private val store: LibraryStore) {
+
+    val data: Flow<LibraryData> = store.data
+
+    suspend fun toggleFavorite(video: VideoItem) {
+        toggleFavorite(video.toStored())
+    }
+
+    suspend fun toggleFavorite(details: VideoDetails) {
+        toggleFavorite(details.toStoredVideo())
+    }
+
+    private suspend fun toggleFavorite(video: StoredVideo) {
+        store.update { current ->
+            if (current.favorites.any { it.videoId == video.videoId }) {
+                current.copy(favorites = current.favorites.filterNot { it.videoId == video.videoId })
+            } else {
+                current.copy(
+                    favorites = listOf(video.copy(addedAt = System.currentTimeMillis())) +
+                        current.favorites,
+                )
+            }
+        }
+    }
+
+    suspend fun addHistory(details: VideoDetails) {
+        addHistory(details.toStoredVideo())
+    }
+
+    suspend fun addHistory(video: StoredVideo) {
+        store.update { current ->
+            val without = current.history.filterNot { it.videoId == video.videoId }
+            current.copy(
+                history = (listOf(video.copy(addedAt = System.currentTimeMillis())) + without)
+                    .take(200),
+            )
+        }
+    }
+
+    suspend fun clearHistory() {
+        store.update { it.copy(history = emptyList()) }
+    }
+
+    suspend fun removeFavorite(videoId: String) {
+        store.update { current ->
+            current.copy(favorites = current.favorites.filterNot { it.videoId == videoId })
+        }
+    }
+
+    suspend fun unsubscribe(channelId: String) {
+        store.update { current ->
+            current.copy(
+                subscriptions = current.subscriptions.filterNot { it.channelId == channelId },
+            )
+        }
+    }
+
+    suspend fun replaceAll(data: LibraryData) {
+        store.update { data }
+    }
+
+    suspend fun saveProgress(videoId: String, positionMs: Long) {
+        if (videoId.isBlank() || positionMs <= 0) return
+        store.update { current ->
+            current.copy(progress = current.progress + (videoId to positionMs))
+        }
+    }
+
+    suspend fun toggleSubscription(channel: ChannelDetails) {
+        store.update { current ->
+            if (current.subscriptions.any { it.channelId == channel.channelId }) {
+                current.copy(
+                    subscriptions = current.subscriptions.filterNot {
+                        it.channelId == channel.channelId
+                    },
+                )
+            } else {
+                current.copy(
+                    subscriptions = listOf(
+                        StoredChannel(
+                            channelId = channel.channelId,
+                            name = channel.name,
+                            avatarUrl = channel.avatarUrl,
+                            subscriberCount = channel.subscriberCount,
+                            subscribedAt = System.currentTimeMillis(),
+                        ),
+                    ) + current.subscriptions,
+                )
+            }
+        }
+    }
+}
+
+private fun VideoItem.toStored() = StoredVideo(
+    videoId = videoId,
+    title = title,
+    uploader = uploader,
+    uploaderId = uploaderId,
+    thumbnailUrl = thumbnailUrl,
+    durationSeconds = durationSeconds,
+    viewCount = viewCount,
+    uploaded = uploaded,
+    addedAt = System.currentTimeMillis(),
+)
+
+private fun VideoDetails.toStoredVideo() = StoredVideo(
+    videoId = videoId,
+    title = title,
+    uploader = uploader,
+    uploaderId = uploaderId,
+    thumbnailUrl = thumbnailUrl,
+    durationSeconds = durationSeconds,
+    viewCount = viewCount,
+    uploaded = uploadDate,
+    addedAt = System.currentTimeMillis(),
+)

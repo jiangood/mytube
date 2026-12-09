@@ -1,0 +1,95 @@
+package com.jiangood.mytube.data.model
+
+data class VideoItem(
+    val videoId: String,
+    val title: String,
+    val uploader: String?,
+    val uploaderId: String?,
+    val thumbnailUrl: String?,
+    val durationSeconds: Long,
+    val viewCount: Long,
+    val uploaded: String?,
+    val isLive: Boolean = false,
+)
+
+data class VideoQuality(
+    val label: String,
+    val videoUrl: String,
+    val audioUrl: String?,
+    val height: Int,
+    val width: Int,
+    val fps: Int,
+    val bitrate: Int,
+    val codec: String?,
+    val itag: Int,
+    val isVideoOnly: Boolean,
+)
+
+enum class AudioTrackKind { ORIGINAL, DUBBED, DESCRIPTIVE, SECONDARY, UNKNOWN }
+
+data class AudioTrack(
+    val label: String,
+    val url: String,
+    val bitrate: Int,
+    val codec: String?,
+    val language: String?,
+    val trackId: String?,
+    val kind: AudioTrackKind,
+)
+
+data class VideoDetails(
+    val videoId: String,
+    val title: String,
+    val description: String,
+    val uploader: String?,
+    val uploaderId: String?,
+    val uploaderAvatarUrl: String?,
+    val uploaderSubscriberCount: Long,
+    val viewCount: Long,
+    val likeCount: Long,
+    val uploadDate: String?,
+    val thumbnailUrl: String?,
+    val durationSeconds: Long,
+    val qualities: List<VideoQuality>,
+    val audioTracks: List<AudioTrack>,
+    val related: List<VideoItem>,
+    val hlsUrl: String?,
+    val dashUrl: String?,
+    val isLive: Boolean,
+)
+
+data class ChannelDetails(
+    val channelId: String,
+    val name: String,
+    val avatarUrl: String?,
+    val bannerUrl: String?,
+    val subscriberCount: Long,
+    val description: String,
+)
+
+data class CommentItem(
+    val commentId: String,
+    val author: String,
+    val authorAvatarUrl: String?,
+    val text: String,
+    val likeCount: Int,
+    val publishedTime: String?,
+    val isPinned: Boolean,
+)
+
+data class PagedVideos(
+    val items: List<VideoItem>,
+    val nextPage: Any?,
+)
+
+data class PagedComments(
+    val items: List<CommentItem>,
+    val nextPage: Any?,
+    val commentsDisabled: Boolean = false,
+)
+
+data class ChannelPage(
+    val details: ChannelDetails,
+    val videos: List<VideoItem>,
+    val nextPage: Any?,
+)
