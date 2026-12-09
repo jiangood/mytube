@@ -18,18 +18,23 @@ object SleepTimer {
     private val _untilEnd = MutableStateFlow(false)
     val untilEnd: StateFlow<Boolean> = _untilEnd
 
+    private val _activeMinutes = MutableStateFlow<Int?>(null)
+    val activeMinutes: StateFlow<Int?> = _activeMinutes
+
     private var job: Job? = null
 
     fun start(minutes: Int) {
         if (minutes <= 0) return
         job?.cancel()
         _untilEnd.value = false
+        _activeMinutes.value = minutes
         val end = System.currentTimeMillis() + minutes * 60_000L
         job = scope.launch {
             while (true) {
                 val remaining = end - System.currentTimeMillis()
                 if (remaining <= 0) {
                     _remainingMs.value = null
+                    _activeMinutes.value = null
                     PlaybackStateHolder.pause()
                     break
                 }
@@ -56,6 +61,7 @@ object SleepTimer {
         job?.cancel()
         job = null
         _remainingMs.value = null
+        _activeMinutes.value = null
         _untilEnd.value = false
     }
 }

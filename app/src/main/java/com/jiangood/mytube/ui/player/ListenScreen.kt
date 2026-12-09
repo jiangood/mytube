@@ -5,7 +5,6 @@ import android.content.Context
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -24,7 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -33,8 +31,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -147,9 +143,8 @@ private fun ListenContent(
     var isPlaying by remember { mutableStateOf(false) }
     var speed by remember { mutableStateOf(1f) }
     var sliderPosition by remember { mutableStateOf<Float?>(null) }
-    var showSleepSheet by remember { mutableStateOf(false) }
     val remaining by SleepTimer.remainingMs.collectAsStateWithLifecycle()
-    val untilEnd by SleepTimer.untilEnd.collectAsStateWithLifecycle()
+    val activeMinutes by SleepTimer.activeMinutes.collectAsStateWithLifecycle()
 
     BackHandler(onBack = onBack)
 
@@ -364,53 +359,26 @@ private fun ListenContent(
                 }
             }
 
-            OutlinedButton(
-                onClick = { showSleepSheet = true },
+            Text(
+                text = stringResource(R.string.sleep_timer),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 24.dp),
-            ) {
-                Icon(Icons.Outlined.Bedtime, contentDescription = null)
-                Text(
-                    text = when {
-                        untilEnd -> stringResource(R.string.sleep_until_end)
-                        remaining != null -> stringResource(
-                            R.string.sleep_timer_remaining,
-                            formatRemaining(remaining!!),
-                        )
-                        else -> stringResource(R.string.sleep_timer)
-                    },
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
-
-            Box(modifier = Modifier.size(24.dp))
-        }
-    }
-
-    if (showSleepSheet) {
-        ModalBottomSheet(onDismissRequest = { showSleepSheet = false }) {
-            Column(
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+            )
+            Row(
                 modifier = Modifier
-                    .navigationBarsPadding()
-                    .padding(bottom = 24.dp),
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    text = stringResource(R.string.sleep_timer),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-                androidx.compose.material3.ListItem(
-                    headlineContent = { Text(stringResource(R.string.sleep_until_end)) },
-                    modifier = Modifier.clickable {
-                        SleepTimer.startUntilEnd()
-                        showSleepSheet = false
-                    },
-                )
-                listOf(5, 10, 15, 30, 45, 60).forEach { minutes ->
-                    androidx.compose.material3.ListItem(
-                        headlineContent = {
+                listOf(20, 40, 60).forEach { minutes ->
+                    FilterChip(
+                        selected = activeMinutes == minutes,
+                        onClick = { SleepTimer.start(minutes) },
+                        label = {
                             Text(
                                 pluralStringResource(
                                     R.plurals.sleep_timer_minutes,
@@ -419,20 +387,30 @@ private fun ListenContent(
                                 ),
                             )
                         },
-                        modifier = Modifier.clickable {
-                            SleepTimer.start(minutes)
-                            showSleepSheet = false
-                        },
                     )
                 }
-                androidx.compose.material3.ListItem(
-                    headlineContent = { Text(stringResource(R.string.sleep_timer_off)) },
-                    modifier = Modifier.clickable {
-                        SleepTimer.cancel()
-                        showSleepSheet = false
-                    },
+                if (activeMinutes != null) {
+                    AssistChip(
+                        onClick = { SleepTimer.cancel() },
+                        label = { Text(stringResource(R.string.sleep_timer_off)) },
+                    )
+                }
+            }
+            if (remaining != null) {
+                Text(
+                    text = stringResource(
+                        R.string.sleep_timer_remaining,
+                        formatRemaining(remaining!!),
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+
+            Box(modifier = Modifier.size(24.dp))
         }
     }
 }
