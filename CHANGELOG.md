@@ -1,0 +1,46 @@
+# Changelog
+
+## 2.1.0
+
+### Player
+- New portrait player: 16:9 inline video with title, actions, channel,
+  description, comments and related videos below it.
+- Landscape or the fullscreen button enters immersive fullscreen.
+- Added 10-second skip, double-tap seek, playback speed, captions and
+  auto-play next.
+- Added a proper overflow menu instead of squeezing seven actions into the top
+  bar; quality and audio-track sheets are now scrollable and localized.
+- Playback state is preserved when changing quality, audio or captions.
+- Finished videos no longer resume at the last second; progress is cleared near
+  the end and saved less aggressively.
+
+### Navigation and lists
+- Removed the duplicated Favorites tab from Home; Favorites and Subscriptions
+  now live in Library only.
+- Adaptive video grid on Home and watched-progress indicators on cards.
+- Added pull-to-refresh, channel Videos/About tabs, playlist cover/author/count
+  and a Play all button.
+- Related videos replace the current player instead of stacking a new player
+  for every click.
+- Downloads tab now shows an active-download badge and a Clear completed action.
+
+### Design and accessibility
+- Completed the red/neutral Material 3 palette instead of falling back to the
+  default purple surfaces.
+- Splash screen, app icon on the intro page and status-bar icon colors that
+  follow the in-app light/dark setting.
+- Added accessible labels to player, mini-player, refresh and overflow controls.
+- Localized all player strings and added plural resources for views, subscribers
+  and sleep-timer minutes.
+- Added confirmation dialogs for clearing history, restoring backups and
+  unsubscribing.
+
+### Fixes
+- Search now scrolls back to the top for a new query and has a clear button.
+- Fixed LIVE badges incorrectly appearing for videos with unknown duration.
+- Removed raw extractor errors from the UI in favor of friendly localized
+  messages.
+- Fixed sensor-time DataStore writes from the download slider and oversized
+  download error text.
+- Empty channels now keep their header, and empty subscription feeds are shown
+  as an empty state rather than an error.

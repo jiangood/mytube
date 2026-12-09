@@ -8,6 +8,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,6 +32,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -38,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -83,6 +86,28 @@ fun SettingsScreen(onBack: () -> Unit) {
     var checkingUpdate by remember { mutableStateOf(false) }
     var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
     var downloadingUpdate by remember { mutableStateOf(false) }
+    var pendingRestore by remember { mutableStateOf<Uri?>(null) }
+    var maxDownloads by remember(settings.maxConcurrentDownloads) {
+        mutableFloatStateOf(settings.maxConcurrentDownloads.toFloat())
+    }
+
+    fun restoreFrom(uri: Uri) {
+        scope.launch {
+            runCatching {
+                val raw = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                        ?: error("Could not open backup file")
+                }
+                val payload = json.decodeFromString<BackupPayload>(raw)
+                libraryRepository.replaceAll(payload.library)
+                downloadRepository.replaceAll(payload.downloads)
+            }.onSuccess {
+                Toast.makeText(context, R.string.restore_success, Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                Toast.makeText(context, R.string.restore_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     val backupLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json"),
@@ -112,21 +137,7 @@ fun SettingsScreen(onBack: () -> Unit) {
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
         if (uri != null) {
-            scope.launch {
-                runCatching {
-                    val raw = withContext(Dispatchers.IO) {
-                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                            ?: error("Could not open backup file")
-                    }
-                    val payload = json.decodeFromString<BackupPayload>(raw)
-                    libraryRepository.replaceAll(payload.library)
-                    downloadRepository.replaceAll(payload.downloads)
-                }.onSuccess {
-                    Toast.makeText(context, R.string.restore_success, Toast.LENGTH_SHORT).show()
-                }.onFailure {
-                    Toast.makeText(context, R.string.restore_failed, Toast.LENGTH_SHORT).show()
-                }
-            }
+            pendingRestore = uri
         }
     }
 
@@ -200,6 +211,16 @@ fun SettingsScreen(onBack: () -> Unit) {
                 )
             }
             item {
+                SettingsSwitch(
+                    title = stringResource(R.string.autoplay_next),
+                    subtitle = stringResource(R.string.autoplay_next_description),
+                    checked = settings.autoPlayNext,
+                    onCheckedChange = {
+                        scope.launch { settingsRepository.setAutoPlayNext(it) }
+                    },
+                )
+            }
+            item {
                 SettingsClick(
                     title = stringResource(R.string.audio_language),
                     value = audioLanguageLabel(settings.audioLanguage),
@@ -226,15 +247,17 @@ fun SettingsScreen(onBack: () -> Unit) {
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(stringResource(R.string.max_simultaneous_downloads))
-                        Text("${settings.maxConcurrentDownloads}")
+                        Text("${maxDownloads.toInt()}")
                     }
                     Slider(
-                        value = settings.maxConcurrentDownloads.toFloat(),
-                        onValueChange = {
+                        value = maxDownloads,
+                        onValueChange = { maxDownloads = it },
+                        onValueChangeFinished = {
+                            val value = maxDownloads.toInt()
                             scope.launch {
-                                settingsRepository.setMaxConcurrentDownloads(it.toInt())
+                                settingsRepository.setMaxConcurrentDownloads(value)
                             }
-                            downloadRepository.setMaxConcurrent(it.toInt())
+                            downloadRepository.setMaxConcurrent(value)
                         },
                         valueRange = 1f..6f,
                         steps = 4,
@@ -379,6 +402,29 @@ fun SettingsScreen(onBack: () -> Unit) {
         )
     }
 
+    pendingRestore?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { pendingRestore = null },
+            title = { Text(stringResource(R.string.confirm_restore_title)) },
+            text = { Text(stringResource(R.string.confirm_restore_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingRestore = null
+                        restoreFrom(uri)
+                    },
+                ) {
+                    Text(stringResource(R.string.restore))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRestore = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
     if (showThemeDialog) {
         ChoiceDialog(
             title = stringResource(R.string.theme),
@@ -457,9 +503,13 @@ private fun SettingsSwitch(
         headlineContent = { Text(title) },
         supportingContent = subtitle?.let { { Text(it) } },
         trailingContent = {
-            Switch(checked = checked, onCheckedChange = onCheckedChange)
+            Switch(checked = checked, onCheckedChange = null)
         },
-        modifier = Modifier.clickable { onCheckedChange(!checked) },
+        modifier = Modifier.toggleable(
+            value = checked,
+            role = Role.Switch,
+            onValueChange = onCheckedChange,
+        ),
     )
 }
 

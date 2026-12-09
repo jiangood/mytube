@@ -193,6 +193,17 @@ class DownloadRepository(private val context: Context) {
         persist()
     }
 
+    fun clearFinished() {
+        _tasks.update { tasks ->
+            tasks.filterNot {
+                it.status == DownloadStatus.COMPLETED ||
+                    it.status == DownloadStatus.CANCELED ||
+                    it.status == DownloadStatus.ERROR
+            }
+        }
+        persist()
+    }
+
     fun start() {
         runCatching {
             ContextCompat.startForegroundService(

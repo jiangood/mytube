@@ -16,7 +16,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -51,8 +55,28 @@ fun DownloadsScreen() {
 
     LaunchedEffect(Unit) { repository.resume() }
 
+    val hasFinished = tasks.any {
+        it.status == DownloadStatus.COMPLETED ||
+            it.status == DownloadStatus.CANCELED ||
+            it.status == DownloadStatus.ERROR
+    }
+
     Scaffold(
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.nav_downloads)) }) },
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.nav_downloads)) },
+                actions = {
+                    if (hasFinished) {
+                        IconButton(onClick = { repository.clearFinished() }) {
+                            Icon(
+                                Icons.Outlined.DeleteSweep,
+                                contentDescription = stringResource(R.string.clear_completed),
+                            )
+                        }
+                    }
+                },
+            )
+        },
     ) { padding ->
         if (tasks.isEmpty()) {
             EmptyView(
@@ -123,6 +147,8 @@ private fun DownloadRow(
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
+                    maxLines = if (task.status == DownloadStatus.ERROR) 2 else 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -191,5 +217,5 @@ private fun statusText(task: DownloadTask): String = when (task.status) {
     DownloadStatus.SAVING -> stringResource(R.string.download_saving)
     DownloadStatus.COMPLETED -> stringResource(R.string.download_completed)
     DownloadStatus.CANCELED -> stringResource(R.string.download_canceled)
-    DownloadStatus.ERROR -> task.error ?: stringResource(R.string.download_error)
+    DownloadStatus.ERROR -> stringResource(R.string.download_error)
 }

@@ -21,10 +21,13 @@ data class StoredVideo(
     val title: String,
     val uploader: String? = null,
     val uploaderId: String? = null,
+    val uploaderAvatarUrl: String? = null,
     val thumbnailUrl: String? = null,
     val durationSeconds: Long = 0,
     val viewCount: Long = 0,
     val uploaded: String? = null,
+    val uploadedAt: Long? = null,
+    val isLive: Boolean = false,
     val addedAt: Long = 0,
 )
 
@@ -133,7 +136,22 @@ class LibraryRepository(private val store: LibraryStore) {
     suspend fun saveProgress(videoId: String, positionMs: Long) {
         if (videoId.isBlank() || positionMs <= 0) return
         store.update { current ->
-            current.copy(progress = current.progress + (videoId to positionMs))
+            if (current.progress[videoId] == positionMs) {
+                current
+            } else {
+                current.copy(progress = current.progress + (videoId to positionMs))
+            }
+        }
+    }
+
+    suspend fun clearProgress(videoId: String) {
+        if (videoId.isBlank()) return
+        store.update { current ->
+            if (current.progress.containsKey(videoId)) {
+                current.copy(progress = current.progress - videoId)
+            } else {
+                current
+            }
         }
     }
 
@@ -167,10 +185,13 @@ private fun VideoItem.toStored() = StoredVideo(
     title = title,
     uploader = uploader,
     uploaderId = uploaderId,
+    uploaderAvatarUrl = uploaderAvatarUrl,
     thumbnailUrl = thumbnailUrl,
     durationSeconds = durationSeconds,
     viewCount = viewCount,
     uploaded = uploaded,
+    uploadedAt = uploadedAt,
+    isLive = isLive,
     addedAt = System.currentTimeMillis(),
 )
 
@@ -179,9 +200,12 @@ private fun VideoDetails.toStoredVideo() = StoredVideo(
     title = title,
     uploader = uploader,
     uploaderId = uploaderId,
+    uploaderAvatarUrl = uploaderAvatarUrl,
     thumbnailUrl = thumbnailUrl,
     durationSeconds = durationSeconds,
     viewCount = viewCount,
     uploaded = uploadDate,
+    uploadedAt = uploadedAt,
+    isLive = isLive,
     addedAt = System.currentTimeMillis(),
 )

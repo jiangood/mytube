@@ -18,8 +18,9 @@ data class SearchUiState(
     val results: List<VideoItem> = emptyList(),
     val loading: Boolean = false,
     val loadingMore: Boolean = false,
-    val error: String? = null,
+    val error: Boolean = false,
     val hasSearched: Boolean = false,
+    val requestId: Int = 0,
     val nextPage: Any? = null,
     val filter: String? = null,
 )
@@ -47,6 +48,11 @@ class SearchViewModel(private val repository: ContentRepository) : ViewModel() {
                         _state.update { it.copy(suggestions = suggestions) }
                     }
                 }
+                .onFailure {
+                    if (_state.value.query == query) {
+                        _state.update { it.copy(suggestions = emptyList()) }
+                    }
+                }
         }
     }
 
@@ -60,8 +66,9 @@ class SearchViewModel(private val repository: ContentRepository) : ViewModel() {
                 query = trimmed,
                 suggestions = emptyList(),
                 loading = true,
-                error = null,
+                error = false,
                 hasSearched = true,
+                requestId = it.requestId + 1,
                 nextPage = null,
             )
         }
@@ -70,17 +77,17 @@ class SearchViewModel(private val repository: ContentRepository) : ViewModel() {
                 .onSuccess { page ->
                     _state.update {
                         it.copy(
-                            results = page.items,
+                            results = page.items.distinctBy { item -> item.videoId },
                             loading = false,
                             nextPage = page.nextPage,
                         )
                     }
                 }
-                .onFailure { error ->
+                .onFailure {
                     _state.update {
                         it.copy(
                             loading = false,
-                            error = error.message ?: "Search failed",
+                            error = true,
                             results = emptyList(),
                         )
                     }
@@ -119,9 +126,13 @@ class SearchViewModel(private val repository: ContentRepository) : ViewModel() {
         if (_state.value.hasSearched) submit()
     }
 
-    fun clear() {
+    fun clearQuery() {
         suggestJob?.cancel()
         searchJob?.cancel()
         _state.value = SearchUiState()
+    }
+
+    fun clear() {
+        clearQuery()
     }
 }

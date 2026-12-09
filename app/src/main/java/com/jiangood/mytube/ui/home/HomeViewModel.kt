@@ -7,6 +7,7 @@ import com.jiangood.mytube.data.local.LibraryRepository
 import com.jiangood.mytube.data.local.StoredChannel
 import com.jiangood.mytube.data.model.VideoItem
 import com.jiangood.mytube.data.repo.ContentRepository
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -18,12 +19,14 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 data class HomeUiState(
     val subscriptions: List<StoredChannel> = emptyList(),
     val feed: List<VideoItem> = emptyList(),
     val loading: Boolean = false,
-    val error: String? = null,
+    val error: Boolean = false,
 )
 
 class HomeViewModel(
@@ -40,7 +43,7 @@ class HomeViewModel(
         initialValue = LibraryData(),
     )
 
-    private var loadedSubscriptions: List<StoredChannel> = emptyList()
+    private var feedJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -48,57 +51,51 @@ class HomeViewModel(
                 .map { it.subscriptions }
                 .distinctUntilChanged()
                 .collect { subscriptions ->
-                    loadedSubscriptions = subscriptions
                     _state.update { it.copy(subscriptions = subscriptions) }
-                    if (subscriptions.isEmpty()) {
-                        _state.update {
-                            it.copy(feed = emptyList(), loading = false, error = null)
-                        }
-                    } else {
-                        loadFeed(subscriptions)
-                    }
+                    loadFeed(subscriptions)
                 }
         }
     }
 
     fun refresh() {
-        if (loadedSubscriptions.isNotEmpty()) {
-            loadFeed(loadedSubscriptions)
-        }
+        loadFeed(_state.value.subscriptions)
     }
 
     private fun loadFeed(subscriptions: List<StoredChannel>) {
-        if (_state.value.loading) return
-        viewModelScope.launch {
-            _state.update { it.copy(loading = true, error = null) }
-            runCatching {
-                supervisorScope {
-                    subscriptions.take(10).map { channel ->
-                        async {
+        feedJob?.cancel()
+        if (subscriptions.isEmpty()) {
+            _state.update {
+                it.copy(feed = emptyList(), loading = false, error = false)
+            }
+            return
+        }
+        feedJob = viewModelScope.launch {
+            _state.update { it.copy(loading = true, error = false) }
+            val semaphore = Semaphore(5)
+            val results = supervisorScope {
+                subscriptions.take(20).map { channel ->
+                    async {
+                        semaphore.withPermit {
                             runCatching {
                                 contentRepository.channelVideos(channel.channelId, null).items
-                            }.getOrDefault(emptyList())
+                            }
                         }
-                    }.map { it.await() }
-                }
-            }.onSuccess { pages ->
-                val videos = pages.flatten()
-                    .distinctBy { it.videoId }
-                    .take(60)
-                _state.update {
-                    it.copy(
-                        feed = videos,
-                        loading = false,
-                        error = if (videos.isEmpty()) "No recent videos" else null,
-                    )
-                }
-            }.onFailure { error ->
-                _state.update {
-                    it.copy(
-                        loading = false,
-                        error = error.message ?: "Failed to load subscriptions",
-                    )
-                }
+                    }
+                }.map { it.await() }
+            }
+            val anySuccess = results.any { it.isSuccess }
+            val videos = results
+                .mapNotNull { it.getOrNull() }
+                .flatten()
+                .distinctBy { it.videoId }
+                .sortedByDescending { it.uploadedAt ?: 0L }
+                .take(80)
+            _state.update {
+                it.copy(
+                    feed = videos,
+                    loading = false,
+                    error = !anySuccess,
+                )
             }
         }
     }

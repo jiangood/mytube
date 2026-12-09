@@ -17,18 +17,23 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,13 +51,12 @@ import coil.compose.AsyncImage
 import com.jiangood.mytube.R
 import com.jiangood.mytube.data.local.LibraryData
 import com.jiangood.mytube.data.model.ChannelDetails
-import com.jiangood.mytube.ui.components.EmptyView
 import com.jiangood.mytube.ui.components.ErrorView
 import com.jiangood.mytube.ui.components.LoadingView
 import com.jiangood.mytube.ui.components.VideoCard
 import com.jiangood.mytube.ui.rememberContentRepository
 import com.jiangood.mytube.ui.rememberLibraryRepository
-import com.jiangood.mytube.util.Formats
+import com.jiangood.mytube.ui.subscriberLabel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
@@ -62,6 +66,7 @@ fun ChannelScreen(
     channelId: String,
     onBack: () -> Unit,
     onVideoClick: (String) -> Unit,
+    onChannelClick: (String) -> Unit,
 ) {
     val repository = rememberContentRepository()
     val viewModel: ChannelViewModel = viewModel(
@@ -73,6 +78,7 @@ fun ChannelScreen(
     val libraryData by library.data.collectAsStateWithLifecycle(initialValue = LibraryData())
     val scope = rememberCoroutineScope()
     val isSubscribed = libraryData.subscriptions.any { it.channelId == channelId }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
 
     LaunchedEffect(channelId) { viewModel.load(channelId) }
 
@@ -110,14 +116,9 @@ fun ChannelScreen(
         when {
             state.loading -> LoadingView(Modifier.padding(padding))
 
-            state.error != null -> ErrorView(
-                message = state.error ?: stringResource(R.string.error_generic),
+            state.error -> ErrorView(
+                message = stringResource(R.string.error_generic),
                 onRetry = { viewModel.load(channelId) },
-                modifier = Modifier.padding(padding),
-            )
-
-            state.videos.isEmpty() -> EmptyView(
-                text = stringResource(R.string.no_results),
                 modifier = Modifier.padding(padding),
             )
 
@@ -147,19 +148,65 @@ fun ChannelScreen(
                         },
                     )
                 }
-                items(state.videos, key = { it.videoId }) { item ->
-                    VideoCard(item = item, onClick = { onVideoClick(item.videoId) })
+                item {
+                    PrimaryTabRow(selectedTabIndex = tab) {
+                        Tab(
+                            selected = tab == 0,
+                            onClick = { tab = 0 },
+                            text = { Text(stringResource(R.string.videos)) },
+                        )
+                        Tab(
+                            selected = tab == 1,
+                            onClick = { tab = 1 },
+                            text = { Text(stringResource(R.string.channel_about)) },
+                        )
+                    }
                 }
-                if (state.loadingMore) {
-                    item {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(24.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CircularProgressIndicator()
+                if (tab == 0) {
+                    if (state.videos.isEmpty()) {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(32.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.no_results),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
+                    } else {
+                        items(state.videos, key = { it.videoId }) { item ->
+                            VideoCard(
+                                item = item,
+                                onClick = { onVideoClick(item.videoId) },
+                                onChannelClick = onChannelClick,
+                            )
+                        }
+                        if (state.loadingMore) {
+                            item {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(24.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    CircularProgressIndicator()
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    item {
+                        val noDescription = stringResource(R.string.no_description)
+                        Text(
+                            text = state.description.ifBlank { noDescription },
+                            modifier = Modifier.padding(16.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
@@ -180,14 +227,14 @@ private fun ChannelHeader(
                 contentDescription = null,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(120.dp),
+                    .height(160.dp),
                 contentScale = ContentScale.Crop,
             )
         } else {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(80.dp)
+                    .height(96.dp)
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             )
         }
@@ -213,10 +260,7 @@ private fun ChannelHeader(
                 )
                 if (state.subscriberCount > 0) {
                     Text(
-                        text = stringResource(
-                            R.string.subscribers,
-                            Formats.compactCount(state.subscriberCount),
-                        ),
+                        text = subscriberLabel(state.subscriberCount),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -240,11 +284,5 @@ private fun ChannelHeader(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Text(
-            text = stringResource(R.string.videos),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-        )
     }
 }

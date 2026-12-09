@@ -15,10 +15,11 @@ data class PlayerUiState(
     val videoId: String = "",
     val details: VideoDetails? = null,
     val loading: Boolean = false,
-    val error: String? = null,
+    val error: Boolean = false,
     val comments: List<CommentItem> = emptyList(),
     val commentsLoading: Boolean = false,
-    val commentsError: String? = null,
+    val commentsError: Boolean = false,
+    val commentsRequested: Boolean = false,
     val commentsNextPage: Any? = null,
     val commentsDisabled: Boolean = false,
 )
@@ -31,44 +32,47 @@ class PlayerViewModel(private val repository: ContentRepository) : ViewModel() {
     fun load(videoId: String) {
         if (videoId.isBlank()) return
         viewModelScope.launch {
-            _state.update { it.copy(videoId = videoId, loading = true, error = null) }
+            _state.value = PlayerUiState(videoId = videoId, loading = true)
             runCatching { repository.video(videoId) }
                 .onSuccess { details ->
                     _state.update { it.copy(details = details, loading = false) }
                 }
-                .onFailure { error ->
-                    _state.update {
-                        it.copy(loading = false, error = error.message ?: "Failed to load video")
-                    }
+                .onFailure {
+                    _state.update { it.copy(loading = false, error = true) }
                 }
         }
     }
 
     fun loadComments() {
         val current = _state.value
-        if (current.commentsLoading || current.comments.isNotEmpty()) return
+        if (current.commentsLoading || current.commentsRequested) return
+        if (current.error) return
         viewModelScope.launch {
-            _state.update { it.copy(commentsLoading = true, commentsError = null) }
+            _state.update {
+                it.copy(commentsLoading = true, commentsError = false, commentsRequested = true)
+            }
             runCatching { repository.comments(current.videoId) }
                 .onSuccess { page ->
                     _state.update {
                         it.copy(
-                            comments = page.items,
+                            comments = page.items.distinctBy { comment -> comment.commentId },
                             commentsNextPage = page.nextPage,
                             commentsDisabled = page.commentsDisabled,
                             commentsLoading = false,
                         )
                     }
                 }
-                .onFailure { error ->
+                .onFailure {
                     _state.update {
-                        it.copy(
-                            commentsLoading = false,
-                            commentsError = error.message ?: "Failed to load comments",
-                        )
+                        it.copy(commentsLoading = false, commentsError = true)
                     }
                 }
         }
+    }
+
+    fun retryComments() {
+        _state.update { it.copy(commentsRequested = false) }
+        loadComments()
     }
 
     fun loadMoreComments() {

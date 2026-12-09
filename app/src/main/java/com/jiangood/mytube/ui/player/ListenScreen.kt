@@ -6,6 +6,7 @@ import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +47,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -111,7 +113,7 @@ fun ListenScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text(state.error ?: stringResource(R.string.player_error))
+                Text(stringResource(R.string.player_error))
                 Button(onClick = { viewModel.load(videoId) }) {
                     Text(stringResource(R.string.retry))
                 }
@@ -144,6 +146,7 @@ private fun ListenContent(
     var duration by remember { mutableLongStateOf(details.durationSeconds * 1000) }
     var isPlaying by remember { mutableStateOf(false) }
     var speed by remember { mutableStateOf(1f) }
+    var sliderPosition by remember { mutableStateOf<Float?>(null) }
     var showSleepSheet by remember { mutableStateOf(false) }
     val remaining by SleepTimer.remainingMs.collectAsStateWithLifecycle()
     val untilEnd by SleepTimer.untilEnd.collectAsStateWithLifecycle()
@@ -154,6 +157,7 @@ private fun ListenContent(
         val listener = Runnable { controller = runCatching { controllerFuture.get() }.getOrNull() }
         controllerFuture.addListener(listener, androidx.core.content.ContextCompat.getMainExecutor(context))
         onDispose {
+            PlaybackStateHolder.listenMode = false
             controller?.sendCustomCommand(
                 SessionCommand(PlaybackCommands.SET_VIDEO_DISABLED, Bundle.EMPTY),
                 Bundle().apply { putBoolean(PlaybackCommands.KEY_VIDEO_DISABLED, false) },
@@ -164,6 +168,7 @@ private fun ListenContent(
 
     LaunchedEffect(controller, details.videoId) {
         val player = controller ?: return@LaunchedEffect
+        PlaybackStateHolder.listenMode = true
         if (player.mediaItemCount == 0) {
             val quality = details.qualities.firstOrNull { it.height in 360..720 }
                 ?: details.qualities.firstOrNull()
@@ -286,8 +291,12 @@ private fun ListenContent(
             )
 
             Slider(
-                value = position.toFloat(),
-                onValueChange = { controller?.seekTo(it.toLong()) },
+                value = sliderPosition ?: position.toFloat(),
+                onValueChange = { sliderPosition = it },
+                onValueChangeFinished = {
+                    sliderPosition?.let { controller?.seekTo(it.toLong()) }
+                    sliderPosition = null
+                },
                 valueRange = 0f..max(duration, 1L).toFloat(),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -297,7 +306,10 @@ private fun ListenContent(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(Formats.duration(position / 1000), style = MaterialTheme.typography.labelMedium)
+                Text(
+                    Formats.duration((sliderPosition ?: position.toFloat()).toLong() / 1000),
+                    style = MaterialTheme.typography.labelMedium,
+                )
                 Text(Formats.duration(duration / 1000), style = MaterialTheme.typography.labelMedium)
             }
 
@@ -329,7 +341,8 @@ private fun ListenContent(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp),
+                    .padding(top = 8.dp)
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 listOf(0.75f, 1f, 1.25f, 1.5f, 2f).forEach { value ->
@@ -339,7 +352,14 @@ private fun ListenContent(
                             speed = value
                             controller?.setPlaybackSpeed(value)
                         },
-                        label = { Text("${value}x") },
+                        label = {
+                            val label = if (value % 1f == 0f) {
+                                value.toInt().toString()
+                            } else {
+                                value.toString()
+                            }
+                            Text(stringResource(R.string.speed_value, label))
+                        },
                     )
                 }
             }
@@ -348,8 +368,7 @@ private fun ListenContent(
                 onClick = { showSleepSheet = true },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 24.dp)
-                    .navigationBarsPadding(),
+                    .padding(top = 24.dp),
             ) {
                 Icon(Icons.Outlined.Bedtime, contentDescription = null)
                 Text(
@@ -393,7 +412,11 @@ private fun ListenContent(
                     androidx.compose.material3.ListItem(
                         headlineContent = {
                             Text(
-                                stringResource(R.string.sleep_timer_minutes, minutes),
+                                pluralStringResource(
+                                    R.plurals.sleep_timer_minutes,
+                                    minutes,
+                                    minutes,
+                                ),
                             )
                         },
                         modifier = Modifier.clickable {

@@ -3,8 +3,6 @@
     <string name="nav_home">首页</string>
     <string name="nav_downloads">下载</string>
     <string name="nav_library">资料库</string>
-
-    <string name="trending">热门</string>
     <string name="search_hint">搜索 YouTube</string>
     <string name="search">搜索</string>
     <string name="back">返回</string>
@@ -15,12 +13,8 @@
     <string name="no_description">没有简介</string>
     <string name="no_comments">没有评论</string>
     <string name="comments_disabled">评论已关闭</string>
-    <string name="views">%1$s 次观看</string>
-    <string name="subscribers">%1$s 位订阅者</string>
     <string name="comments">评论</string>
-    <string name="description">简介</string>
     <string name="related">相关视频</string>
-    <string name="quality">清晰度</string>
     <string name="play">播放</string>
     <string name="pause">暂停</string>
     <string name="live">直播</string>
@@ -55,9 +49,7 @@
     <string name="delete">删除</string>
     <string name="retry_download">重试</string>
     <string name="downloads_empty">下载内容会显示在这里。</string>
-    <string name="library_empty">观看历史、收藏和订阅会显示在这里。</string>
     <string name="player_error">无法播放此视频</string>
-    <string name="loading_video">正在加载视频…</string>
     <string name="settings">设置</string>
     <string name="appearance">外观</string>
     <string name="theme">主题</string>
@@ -71,6 +63,8 @@
     <string name="background_playback">后台播放</string>
     <string name="background_playback_description">应用进入后台后继续播放音频</string>
     <string name="auto_picture_in_picture">自动画中画</string>
+    <string name="autoplay_next">自动播放下一个</string>
+    <string name="autoplay_next_description">当前视频结束后自动播放第一个相关视频</string>
     <string name="audio_language">音轨语言</string>
     <string name="audio_language_auto">自动</string>
     <string name="audio_language_original">原声</string>
@@ -96,13 +90,11 @@
     <string name="videos">视频</string>
     <string name="home_welcome_title">欢迎使用 MyTube</string>
     <string name="home_welcome_body">搜索视频并订阅频道，频道的最新视频会显示在这里。</string>
-    <string name="home_favorites_empty">收藏的视频会显示在这里。</string>
     <string name="home_subscriptions_empty">订阅频道最近没有新视频。</string>
     <string name="listen_mode">听视频</string>
     <string name="speed">播放速度</string>
     <string name="sleep_timer">睡眠定时</string>
     <string name="sleep_timer_remaining">睡眠定时：%1$s</string>
-    <string name="sleep_timer_minutes">%1$d 分钟</string>
     <string name="sleep_timer_off">关闭</string>
     <string name="playlist">播放列表</string>
     <string name="intro_title">欢迎使用 MyTube</string>
@@ -116,4 +108,56 @@
     <string name="recaptcha_message">YouTube 要求进行人机验证。请在浏览器窗口中完成验证，然后重试。</string>
     <string name="open_verification">打开验证</string>
     <string name="done">完成</string>
+
+    <string name="app_name">MyTube</string>
+    <string name="refresh">刷新</string>
+    <string name="close">关闭</string>
+    <string name="more">更多</string>
+    <string name="share">分享</string>
+    <string name="save">收藏</string>
+    <string name="saved">已收藏</string>
+    <string name="show_less">收起</string>
+    <string name="clear_search">清除搜索</string>
+    <string name="open_channel">打开频道</string>
+    <string name="clear_completed">清除已结束</string>
+    <string name="confirm_clear_history_title">清空观看历史？</string>
+    <string name="confirm_clear_history_message">这将从本设备删除你的观看历史。</string>
+    <string name="confirm_unsubscribe_title">取消订阅「%1$s」？</string>
+    <string name="confirm_unsubscribe_message">该频道的视频将不再出现在订阅动态中。</string>
+    <string name="confirm_restore_title">恢复备份？</string>
+    <string name="confirm_restore_message">这将用所选备份替换当前的资料库和下载列表。</string>
+    <string name="fullscreen">全屏</string>
+    <string name="exit_fullscreen">退出全屏</string>
+    <string name="skip_back">后退 10 秒</string>
+    <string name="skip_forward">前进 10 秒</string>
+    <string name="playback_speed">播放速度</string>
+    <string name="quality_audio">清晰度与音轨</string>
+    <string name="captions">字幕</string>
+    <string name="captions_off">关闭</string>
+    <string name="captions_auto">自动生成</string>
+    <string name="picture_in_picture">画中画</string>
+    <string name="playback_failed">无法播放此视频，请重试。</string>
+    <string name="comments_failed">无法加载评论</string>
+    <string name="quality_video_only">视频 + 音频</string>
+    <string name="quality_muxed">已封装</string>
+    <string name="audio_dub">配音</string>
+    <string name="audio_description">音频描述</string>
+    <string name="audio_bitrate">%1$d kbps</string>
+    <string name="channel_about">简介</string>
+    <string name="playlist_by">作者：%1$s</string>
+    <string name="play_all">全部播放</string>
+    <string name="speed_value">%1$sx</string>
+
+    <plurals name="view_count">
+        <item quantity="other">%1$s 次观看</item>
+    </plurals>
+    <plurals name="sleep_timer_minutes">
+        <item quantity="other">%1$d 分钟</item>
+    </plurals>
+    <plurals name="subscriber_count">
+        <item quantity="other">%1$s 位订阅者</item>
+    </plurals>
+    <plurals name="playlist_video_count">
+        <item quantity="other">%1$s 个视频</item>
+    </plurals>
 </resources>

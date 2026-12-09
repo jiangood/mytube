@@ -1,5 +1,6 @@
 package com.jiangood.mytube.playback
 
+import android.app.PendingIntent
 import android.content.Intent
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -20,8 +21,11 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.jiangood.mytube.MainActivity
 import com.jiangood.mytube.data.extractor.MyTubeDownloader
+import kotlinx.coroutines.launch
 
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class PlaybackService : MediaSessionService() {
 
     private var mediaSession: MediaSession? = null
@@ -40,8 +44,15 @@ class PlaybackService : MediaSessionService() {
             .build()
 
         PlaybackStateHolder.attach(player)
+        val sessionActivity = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
         mediaSession = MediaSession.Builder(this, player)
             .setCallback(PlaybackCallback())
+            .setSessionActivity(sessionActivity)
             .build()
     }
 
@@ -96,11 +107,17 @@ class PlaybackService : MediaSessionService() {
                                 title = args.getString(PlaybackCommands.KEY_TITLE).orEmpty(),
                                 artist = args.getString(PlaybackCommands.KEY_ARTIST),
                                 artworkUrl = args.getString(PlaybackCommands.KEY_ARTWORK),
+                                subtitleUrl = args.getString(PlaybackCommands.KEY_SUBTITLE_URL),
+                                subtitleMime = args.getString(PlaybackCommands.KEY_SUBTITLE_MIME),
+                                subtitleLanguage = args.getString(PlaybackCommands.KEY_SUBTITLE_LANGUAGE),
+                                subtitleLabel = args.getString(PlaybackCommands.KEY_SUBTITLE_LABEL),
                             ),
                             startPosition,
                         )
                         exoPlayer.prepare()
-                        exoPlayer.play()
+                        if (args.getBoolean(PlaybackCommands.KEY_PLAY_WHEN_READY, true)) {
+                            exoPlayer.play()
+                        }
                     }
                     Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
                 }
@@ -130,6 +147,10 @@ class PlaybackService : MediaSessionService() {
         title: String,
         artist: String?,
         artworkUrl: String?,
+        subtitleUrl: String?,
+        subtitleMime: String?,
+        subtitleLanguage: String?,
+        subtitleLabel: String?,
     ): MediaSource {
         val httpFactory = DefaultHttpDataSource.Factory()
             .setUserAgent(MyTubeDownloader.USER_AGENT)
@@ -146,11 +167,23 @@ class PlaybackService : MediaSessionService() {
             .setIsPlayable(true)
             .build()
 
-        val videoItem = MediaItem.Builder()
+        val videoItemBuilder = MediaItem.Builder()
             .setUri(videoUrl)
             .setMediaId(videoUrl)
             .setMediaMetadata(metadata)
-            .build()
+        if (!subtitleUrl.isNullOrBlank()) {
+            videoItemBuilder.setSubtitleConfigurations(
+                listOf(
+                    MediaItem.SubtitleConfiguration.Builder(android.net.Uri.parse(subtitleUrl))
+                        .setMimeType(subtitleMime ?: "text/vtt")
+                        .setLanguage(subtitleLanguage)
+                        .setLabel(subtitleLabel)
+                        .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+                        .build(),
+                ),
+            )
+        }
+        val videoItem = videoItemBuilder.build()
 
         return when (mediaType) {
             PlaybackCommands.TYPE_HLS -> HlsMediaSource.Factory(dataSourceFactory)
@@ -188,7 +221,12 @@ object PlaybackCommands {
     const val KEY_ARTIST = "artist"
     const val KEY_ARTWORK = "artwork"
     const val KEY_POSITION = "position"
+    const val KEY_PLAY_WHEN_READY = "play_when_ready"
     const val KEY_VIDEO_DISABLED = "video_disabled"
+    const val KEY_SUBTITLE_URL = "subtitle_url"
+    const val KEY_SUBTITLE_MIME = "subtitle_mime"
+    const val KEY_SUBTITLE_LANGUAGE = "subtitle_language"
+    const val KEY_SUBTITLE_LABEL = "subtitle_label"
 
     const val TYPE_HLS = "hls"
     const val TYPE_DASH = "dash"
@@ -209,8 +247,32 @@ object PlaybackStateHolder {
     private val _aspectRatio = kotlinx.coroutines.flow.MutableStateFlow(16f / 9f)
     val aspectRatio: kotlinx.coroutines.flow.StateFlow<Float> = _aspectRatio
 
+    private val _positionMs = kotlinx.coroutines.flow.MutableStateFlow(0L)
+    val positionMs: kotlinx.coroutines.flow.StateFlow<Long> = _positionMs
+
+    private val _durationMs = kotlinx.coroutines.flow.MutableStateFlow(0L)
+    val durationMs: kotlinx.coroutines.flow.StateFlow<Long> = _durationMs
+
+    private val scope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate,
+    )
+
+    init {
+        scope.launch {
+            while (true) {
+                player?.let { current ->
+                    _positionMs.value = current.currentPosition.coerceAtLeast(0)
+                    val duration = current.duration
+                    if (duration > 0) _durationMs.value = duration
+                }
+                kotlinx.coroutines.delay(1_000)
+            }
+        }
+    }
+
     @Volatile var autoEnterPip: Boolean = true
     @Volatile var backgroundPlaybackEnabled: Boolean = true
+    @Volatile var listenMode: Boolean = false
     @Volatile var hasVideo: Boolean = true
 
     private var player: Player? = null
@@ -232,6 +294,8 @@ object PlaybackStateHolder {
         this.player = player
         player.addListener(listener)
         _isPlaying.value = player.isPlaying
+        _positionMs.value = player.currentPosition.coerceAtLeast(0)
+        if (player.duration > 0) _durationMs.value = player.duration
         val size = player.videoSize
         if (size.width > 0 && size.height > 0) {
             _aspectRatio.value = size.width.toFloat() / size.height.toFloat()
@@ -261,6 +325,8 @@ object PlaybackStateHolder {
                 it.clearMediaItems()
             }
         }
+        _positionMs.value = 0L
+        _durationMs.value = 0L
     }
 
     fun setVideoDisabled(disabled: Boolean) {

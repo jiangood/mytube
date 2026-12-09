@@ -7,18 +7,23 @@ data.
 
 ## Features
 
-+ Subscription feed and favorites on the home screen
-+ Search with suggestions, filters and pagination
-+ Channels and playlists
-+ Video player with quality and audio-track selection
-+ Background playback, picture-in-picture and a global mini player
++ Subscription feed with a chronological, adaptive video grid and pull-to-refresh
++ Search with suggestions, filters, pagination and a clear action
++ Channels with Videos/About tabs, and playlists with cover, author and count
++ Portrait player with inline title, actions, channel, description, comments and
++ related videos; landscape or tap enters immersive fullscreen
++ Player controls with 10-second skip, double-tap seek, speed, captions, quality,
++ audio tracks, auto-play next and picture-in-picture
++ Background playback, picture-in-picture and a global mini player with progress
 + Listen mode with playback speed and a sleep timer (including end of video)
-+ Favorites, watch history, subscriptions and resume progress
++ Favorites, watch history, subscriptions, watched-progress indicators and resume
 + Download queue with foreground notifications, video + audio muxing and
 + MediaStore saving to `Movies/MyTube`
-+ System, light and dark themes with optional Material You colors
++ Full red/neutral Material 3 palette, splash screen, light/dark themes and
++ optional Material You colors
 + English and Simplified Chinese, with in-app language switching
-+ Backup and restore, plus one-time import of the Flutter app's local data
++ Backup and restore behind a confirmation, plus one-time import of the Flutter
++ app's local data
 + MyTube Link (port 1458), share/view intents and reCAPTCHA verification
 + In-app update check with APK download and install
 

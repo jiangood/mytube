@@ -7,9 +7,11 @@ fun StoredVideo.toVideoItem() = VideoItem(
     title = title,
     uploader = uploader,
     uploaderId = uploaderId,
+    uploaderAvatarUrl = uploaderAvatarUrl,
     thumbnailUrl = thumbnailUrl,
     durationSeconds = durationSeconds,
     viewCount = viewCount,
     uploaded = uploaded,
-    isLive = durationSeconds <= 0,
+    uploadedAt = uploadedAt,
+    isLive = isLive,
 )

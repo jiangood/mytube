@@ -1,28 +1,31 @@
 package com.jiangood.mytube.ui.search
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -56,6 +59,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 fun SearchScreen(
     onBack: () -> Unit,
     onVideoClick: (String) -> Unit,
+    onChannelClick: (String) -> Unit,
 ) {
     val repository = rememberContentRepository()
     val viewModel: SearchViewModel = viewModel(
@@ -68,6 +72,10 @@ fun SearchScreen(
     var showSuggestions by remember { mutableStateOf(true) }
 
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
+
+    LaunchedEffect(state.requestId) {
+        if (state.requestId > 0) listState.scrollToItem(0)
+    }
 
     LaunchedEffect(listState, state.results.size) {
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
@@ -102,7 +110,18 @@ fun SearchScreen(
                             .focusRequester(focusRequester),
                         placeholder = { Text(stringResource(R.string.search_hint)) },
                         leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (state.query.isNotEmpty()) {
+                                IconButton(onClick = { viewModel.clearQuery() }) {
+                                    Icon(
+                                        Icons.Outlined.Close,
+                                        contentDescription = stringResource(R.string.clear_search),
+                                    )
+                                }
+                            }
+                        },
                         singleLine = true,
+                        shape = RoundedCornerShape(24.dp),
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                             imeAction = ImeAction.Search,
                         ),
@@ -123,83 +142,97 @@ fun SearchScreen(
                 .fillMaxSize()
                 .padding(padding),
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FilterChip(
-                    selected = state.filter == null,
-                    onClick = { viewModel.setFilter(null) },
-                    label = { Text(stringResource(R.string.filter_all)) },
-                )
-                FilterChip(
-                    selected = state.filter == "videos",
-                    onClick = { viewModel.setFilter("videos") },
-                    label = { Text(stringResource(R.string.filter_videos)) },
-                )
+            if (state.hasSearched) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilterChip(
+                        selected = state.filter == null,
+                        onClick = { viewModel.setFilter(null) },
+                        label = { Text(stringResource(R.string.filter_all)) },
+                    )
+                    FilterChip(
+                        selected = state.filter == "videos",
+                        onClick = { viewModel.setFilter("videos") },
+                        label = { Text(stringResource(R.string.filter_videos)) },
+                    )
+                }
             }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .weight(1f),
             ) {
-            when {
-                state.loading -> LoadingView()
+                when {
+                    state.loading -> LoadingView()
 
-                state.error != null -> ErrorView(
-                    message = state.error ?: stringResource(R.string.error_generic),
-                    onRetry = { viewModel.submit() },
-                )
+                    state.error -> ErrorView(
+                        message = stringResource(R.string.error_generic),
+                        onRetry = { viewModel.submit() },
+                    )
 
-                state.hasSearched && state.results.isEmpty() -> EmptyView(
-                    text = stringResource(R.string.no_results),
-                )
+                    state.hasSearched && state.results.isEmpty() -> EmptyView(
+                        text = stringResource(R.string.no_results),
+                    )
 
-                else -> LazyColumn(state = listState) {
-                    items(state.results, key = { it.videoId }) { item ->
-                        VideoCard(item = item, onClick = { onVideoClick(item.videoId) })
+                    else -> LazyColumn(state = listState) {
+                        items(state.results, key = { it.videoId }) { item ->
+                            VideoCard(
+                                item = item,
+                                onClick = { onVideoClick(item.videoId) },
+                                onChannelClick = onChannelClick,
+                            )
+                        }
+                        if (state.loadingMore) {
+                            item {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(24.dp),
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.padding(start = 16.dp),
+                                    )
+                                }
+                            }
+                        }
                     }
-                    if (state.loadingMore) {
-                        item {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(24.dp),
-                            ) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.padding(start = 16.dp),
+                }
+
+                if (showSuggestions &&
+                    state.query.isNotBlank() &&
+                    state.suggestions.isNotEmpty()
+                ) {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = MaterialTheme.colorScheme.surface,
+                    ) {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(top = 4.dp),
+                        ) {
+                            items(state.suggestions, key = { it }) { suggestion ->
+                                ListItem(
+                                    headlineContent = { Text(suggestion) },
+                                    leadingContent = {
+                                        Icon(Icons.Outlined.Search, contentDescription = null)
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            showSuggestions = false
+                                            focusManager.clearFocus()
+                                            viewModel.useSuggestion(suggestion)
+                                        },
                                 )
                             }
                         }
                     }
                 }
-            }
-
-            if (showSuggestions && state.query.isNotBlank() && state.suggestions.isNotEmpty()) {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(top = 4.dp),
-                ) {
-                    items(state.suggestions, key = { it }) { suggestion ->
-                        ListItem(
-                            headlineContent = { Text(suggestion) },
-                            leadingContent = {
-                                Icon(Icons.Outlined.Search, contentDescription = null)
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    showSuggestions = false
-                                    focusManager.clearFocus()
-                                    viewModel.useSuggestion(suggestion)
-                                },
-                        )
-                    }
-                }
-            }
             }
         }
     }

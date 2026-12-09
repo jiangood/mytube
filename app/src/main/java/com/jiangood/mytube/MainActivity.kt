@@ -5,15 +5,17 @@ import android.app.PictureInPictureParams
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
-import android.os.Build
+import android.graphics.Color
 import android.os.Bundle
 import android.util.Rational
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -35,6 +37,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
@@ -48,9 +51,24 @@ class MainActivity : ComponentActivity() {
                 AppThemeMode.LIGHT -> false
                 AppThemeMode.DARK -> true
             }
+            LaunchedEffect(darkTheme) {
+                enableEdgeToEdge(
+                    statusBarStyle = if (darkTheme) {
+                        SystemBarStyle.dark(Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                    },
+                    navigationBarStyle = if (darkTheme) {
+                        SystemBarStyle.dark(Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                    },
+                )
+            }
             LaunchedEffect(settings.autoPictureInPicture, settings.backgroundPlayback) {
                 PlaybackStateHolder.autoEnterPip = settings.autoPictureInPicture
                 PlaybackStateHolder.backgroundPlaybackEnabled = settings.backgroundPlayback
+                updatePipParams()
             }
             MyTubeTheme(darkTheme = darkTheme, dynamicColor = settings.dynamicColor) {
                 MyTubeRoot()
@@ -91,17 +109,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onUserLeaveHint() {
-        super.onUserLeaveHint()
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S &&
-            pipSupported &&
-            PlaybackStateHolder.autoEnterPip &&
-            PlaybackStateHolder.isPlaying.value
-        ) {
-            enterPipMode()
-        }
-    }
-
     fun enterPipMode(): Boolean {
         if (!pipSupported) return false
         return runCatching {
@@ -127,7 +134,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        PlaybackStateHolder.setVideoDisabled(false)
+        if (!PlaybackStateHolder.listenMode) {
+            PlaybackStateHolder.setVideoDisabled(false)
+        }
     }
 
     override fun onStop() {
@@ -151,14 +160,17 @@ class MainActivity : ComponentActivity() {
             .takeIf { it.isFinite() && it > 0f }
             ?.coerceIn(1f / 2.39f, 2.39f)
             ?: (16f / 9f)
+        val metrics = resources.displayMetrics
+        val videoHeight = (metrics.widthPixels * 9 / 16).coerceAtMost(metrics.heightPixels)
         val builder = PictureInPictureParams.Builder()
             .setAspectRatio(Rational((ratio * 1000).roundToInt(), 1000))
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            builder.setAutoEnterEnabled(
+            .setSourceRectHint(
+                android.graphics.Rect(0, 0, metrics.widthPixels, videoHeight),
+            )
+            .setAutoEnterEnabled(
                 PlaybackStateHolder.autoEnterPip && PlaybackStateHolder.isPlaying.value,
             )
-            builder.setSeamlessResizeEnabled(true)
-        }
+            .setSeamlessResizeEnabled(true)
         return builder.build()
     }
 }
