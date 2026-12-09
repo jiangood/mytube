@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
-import 'package:ionicons/ionicons.dart';
 import 'package:songtube/languages/languages.dart';
 import 'package:songtube/providers/app_settings.dart';
 import 'package:songtube/internal/global.dart';
@@ -28,7 +27,7 @@ class _DownloadSettingsState extends State<DownloadSettings> {
         SettingTileSlider(
           title: Languages.of(context)!.labelSimultaneousDownloads,
           subtitle: Languages.of(context)!.labelSimultaneousDownloadsDescription,
-          leadingIcon: Ionicons.cloud_download_outline,
+          leadingIcon: Icons.cloud_download_outlined,
           value: AppSettings.maxSimultaneousDownloads.roundToDouble(),
           min: 1,
           max: 6,

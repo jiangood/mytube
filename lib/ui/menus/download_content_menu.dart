@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
-import 'package:ionicons/ionicons.dart';
 import 'package:line_icons/line_icons.dart';
 import 'package:newpipeextractor_dart/extractors/videos.dart';
 import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
@@ -78,7 +77,7 @@ class _DownloadContentMenuState extends State<DownloadContentMenu> {
                   child: video != null ? Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      _optionTile(context, title: Languages.of(context)!.labelVideo, subtitle: Languages.of(context)!.labelVideoDownloadDescription, icon: Ionicons.videocam_outline, onTap: () {
+                      _optionTile(context, title: Languages.of(context)!.labelVideo, subtitle: Languages.of(context)!.labelVideoDownloadDescription, icon: Icons.videocam_outlined, onTap: () {
                         // Open Video Download Menu
                         Navigator.pop(context);
                         UiUtils.showModal(

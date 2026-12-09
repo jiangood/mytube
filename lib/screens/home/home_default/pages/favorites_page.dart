@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:ionicons/ionicons.dart';
 import 'package:provider/provider.dart';
 import 'package:songtube/languages/languages.dart';
 import 'package:songtube/providers/content_provider.dart';
@@ -40,7 +39,7 @@ class FavoritesPage extends StatelessWidget {
     return Center(child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Icon(Ionicons.star, size: 64),
+        const Icon(Icons.star, size: 64),
         const SizedBox(height: 8),
         Text(Languages.of(context)!.labelNoFavoriteVideos, style: textStyle(context)),
         Padding(

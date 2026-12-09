@@ -33,7 +33,7 @@ class _AutoUpdateNoticeSheetState extends State<AutoUpdateNoticeSheet> {
                       text: 'SongTube performs an update check every time the app is opened, and its made from it\'s GitHub repo '
                     ),
                     TextSpan(
-                      text: 'https://github.com/SongTube/SongTube-App',
+                      text: 'https://github.com/jiangood/SongTube-App',
                       style: subtitleTextStyle(context).copyWith(
                         color: Theme.of(context).primaryColor.withOpacity(0.8)
                       ),

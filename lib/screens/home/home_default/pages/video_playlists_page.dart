@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:ionicons/ionicons.dart';
 import 'package:provider/provider.dart';
 import 'package:songtube/languages/languages.dart';
 import 'package:songtube/providers/content_provider.dart';
@@ -46,7 +45,7 @@ class VideoPlaylistPage extends StatelessWidget {
     return Center(child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Icon(Ionicons.list, size: 64),
+        const Icon(Icons.list, size: 64),
         const SizedBox(height: 8),
         Text(Languages.of(context)!.labelNoPlaylists, style: textStyle(context)),
         Padding(

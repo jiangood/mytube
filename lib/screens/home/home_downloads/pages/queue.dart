@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:ionicons/ionicons.dart';
 import 'package:provider/provider.dart';
 import 'package:songtube/languages/languages.dart';
 import 'package:songtube/providers/download_provider.dart';
@@ -24,7 +23,7 @@ class _DownloadsQueuePageState extends State<DownloadsQueuePage> {
         ? Center(child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Ionicons.list, size: 64),
+              const Icon(Icons.list, size: 64),
               const SizedBox(height: 8),
               Text(Languages.of(context)!.labelYourQueueIsEmpty, style: textStyle(context)),
               Padding(

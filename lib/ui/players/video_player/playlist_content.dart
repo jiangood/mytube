@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bounce/flutter_bounce.dart';
-import 'package:ionicons/ionicons.dart';
 import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
 import 'package:provider/provider.dart';
 import 'package:songtube/internal/global.dart';
@@ -91,7 +90,7 @@ class _VideoPlayerPlaylistContentState extends State<VideoPlayerPlaylistContent>
                     crossAxisAlignment: CrossAxisAlignment.center,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const AppAnimatedIcon(Ionicons.list, size: 20),
+                      const AppAnimatedIcon(Icons.list, size: 20),
                       const SizedBox(width: 16),
                       Expanded(
                         child: Column(
@@ -121,7 +120,7 @@ class _VideoPlayerPlaylistContentState extends State<VideoPlayerPlaylistContent>
                               return AnimatedSwitcher(
                                 duration: const Duration(milliseconds: 300),
                                 child: AppAnimatedIcon(
-                                  containsPlaylist ? Ionicons.heart : Ionicons.heart_outline,
+                                  containsPlaylist ? Icons.favorite : Icons.favorite_border,
                                   key: ValueKey(containsPlaylist),
                                   size: 20,
                                   color: containsPlaylist ? null : Theme.of(context).iconTheme.color?.withOpacity(0.6),

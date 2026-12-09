@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bounce/flutter_bounce.dart';
-import 'package:ionicons/ionicons.dart';
 import 'package:newpipeextractor_dart/models/infoItems/channel.dart';
 import 'package:provider/provider.dart';
 import 'package:songtube/internal/global.dart';
@@ -134,7 +133,7 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
             onPressed: () {
               openSuggestions();
             },
-            icon: const AppAnimatedIcon(Ionicons.add, size: 52)),
+            icon: const AppAnimatedIcon(Icons.add, size: 52)),
         ),
         const SizedBox(height: 8),
         Text(Languages.of(context)!.labelNoSubscriptions, style: textStyle(context)),

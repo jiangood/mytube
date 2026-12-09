@@ -2,7 +2,6 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:image_fade/image_fade.dart';
-import 'package:ionicons/ionicons.dart';
 import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
 import 'package:provider/provider.dart';
 import 'package:songtube/languages/languages.dart';
@@ -79,7 +78,7 @@ class PlaylistTileCollapsed extends StatelessWidget {
                           topRight: Radius.circular(15)
                         )
                       ),
-                      child: const Icon(Ionicons.list, color: Colors.white, size: 14)
+                      child: const Icon(Icons.list, color: Colors.white, size: 14)
                     ),
                   )
                 ],
@@ -207,7 +206,7 @@ class PlaylistTileExpanded extends StatelessWidget {
             decoration: BoxDecoration(
               color: Theme.of(context).cardColor.withOpacity(0.7),
             ),
-            child: Center(child: Icon(Ionicons.list, size: 18, color: Theme.of(context).iconTheme.color!.withOpacity(0.8))),
+            child: Center(child: Icon(Icons.list, size: 18, color: Theme.of(context).iconTheme.color!.withOpacity(0.8))),
           ),
         )
       ],
@@ -233,7 +232,7 @@ class PlaylistTileExpanded extends StatelessWidget {
               )
             ],
           ),
-          child: const AppAnimatedIcon(Ionicons.list, size: 20),
+          child: const AppAnimatedIcon(Icons.list, size: 20),
         ),
         const SizedBox(width: 12),
         Expanded(

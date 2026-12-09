@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:ionicons/ionicons.dart';
 import 'package:provider/provider.dart';
 import 'package:songtube/internal/models/video_download.dart';
 import 'package:songtube/languages/languages.dart';
@@ -26,7 +25,7 @@ class _DownloadsCompletedPageState extends State<DownloadsCompletedPage> {
         ? Center(child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Ionicons.cloud_download_outline, size: 64),
+              const Icon(Icons.cloud_download_outlined, size: 64),
               const SizedBox(height: 8),
               Text(Languages.of(context)!.labelNoDownloadsYet, style: textStyle(context)),
               Padding(

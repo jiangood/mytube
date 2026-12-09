@@ -4,7 +4,6 @@ import 'package:iconsax/iconsax.dart';
 import 'package:collection/collection.dart';
 import 'package:image_fade/image_fade.dart';
 import 'package:intl/intl.dart';
-import 'package:ionicons/ionicons.dart';
 import 'package:line_icons/line_icons.dart';
 import 'package:newpipeextractor_dart/models/comment.dart';
 import 'package:provider/provider.dart';
@@ -311,7 +310,7 @@ class VideoPlayerCommentsExpanded extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           const SizedBox(width: 12),
-                          const AppAnimatedIcon(Ionicons.heart, size: 18),
+                          const AppAnimatedIcon(Icons.favorite, size: 18),
                           const SizedBox(width: 6),
                           Text(Languages.of(context)!.labelLikedByAuthor, style: tinyTextStyle(context, opacity: 0.8)),
                         ],

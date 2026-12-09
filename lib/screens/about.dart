@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
-import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:songtube/internal/global.dart';
+import 'package:songtube/languages/languages.dart';
 import 'package:songtube/ui/text_styles.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 class AboutPage extends StatelessWidget {
   @override
@@ -26,12 +25,12 @@ class AboutPage extends StatelessWidget {
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
-                    "About us",
+                    Languages.of(context)!.labelAbout,
                     style: textStyle(context)
                   ),
                 ),
                 IconButton(
-                  icon: Icon(MdiIcons.license,
+                  icon: Icon(Icons.article_outlined,
                     color: Colors.green),
                   onPressed: () {
                     showLicensePage(
@@ -48,7 +47,6 @@ class AboutPage extends StatelessWidget {
           Expanded(
             child: ListView(
               padding: const EdgeInsets.only(bottom: 32),
-              
               children: [
                 const SizedBox(height: 12),
                 Row(
@@ -69,134 +67,19 @@ class AboutPage extends StatelessWidget {
                 const SizedBox(height: 32),
                 Padding(
                   padding: const EdgeInsets.only(left: 32, right: 32),
-                  child: RichText(
-                    text: TextSpan(
-                      style: subtitleTextStyle(context),
-                      children: const [
-                        TextSpan(
-                          text: "It's an Open Source app for media downloading "
-                            "or streaming purposes\n\nMeant to be a beautiful, "
-                            "fast and functional alternative to other Youtube "
-                            "Clients, "
-                        ),
-                        TextSpan(
-                          text: "it'll be forever free with no ads.",
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700
-                          )
-                        )
-                      ]
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 32),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Text(
-                      "Airis Team",
-                      style: bigTextStyle(context)
-                    ),
-                    const SizedBox(width: 32),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: const Color.fromARGB(255, 0, 10, 28),
-                        borderRadius: BorderRadius.circular(100),
-                        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1), width: 2)
-                      ),
-                      child: Image.asset(
-                        'assets/images/airis.png',
-                        width: MediaQuery.of(context).size.width*0.24,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 32),
-                Padding(
-                  padding: const EdgeInsets.only(left: 32, right: 32),
                   child: Text(
-                    "We are a Development Team dedicated to professional software "
-                    "solutions.\n\nContact us to know more about the best Web "
-                    "and Mobile services we can offer you.",
+                    Languages.of(context)!.labelAboutDescription,
                     style: subtitleTextStyle(context)
                   ),
                 ),
-                const SizedBox(height: 16),
-                const Divider(),
-                // Developers Information
-                ListTile(
-                  contentPadding: const EdgeInsets.only(left: 32, right: 32),
-                  onTap: () {
-                    launchUrl(Uri.parse('https://linktr.ee/artxdev'));
-                  },
-                  leading: Image.asset(
-                    'assets/images/logo.png',
-                    width: MediaQuery.of(context).size.width*0.09,
-                  ),
-                  title: Text(
-                    "Developer Info",
-                    textAlign: TextAlign.start,
-                    style: subtitleTextStyle(context, bold: true)
-                  ),
-                  subtitle: Text(
-                    "https://linktr.ee/artxdev",
-                    style: smallTextStyle(context, opacity: 0.8)
-                  ),
-                  trailing: IconButton(
-                    onPressed: () {},
-                    icon: Icon(Icons.arrow_forward_ios_rounded, color: Theme.of(context).iconTheme.color, size: 18),
+                const SizedBox(height: 24),
+                Padding(
+                  padding: const EdgeInsets.only(left: 32, right: 32),
+                  child: Text(
+                    "${Languages.of(context)!.labelVersion} ${packageInfo.version}",
+                    style: subtitleTextStyle(context, opacity: 0.6)
                   ),
                 ),
-                // Artx Email
-                ListTile(
-                  contentPadding: const EdgeInsets.only(left: 32, right: 32),
-                  onTap: () {
-                    launchUrl(Uri.parse('mailto:artx4dev@gmail.com'));
-                  },
-                  leading: Image.asset(
-                    'assets/images/logo.png',
-                    width: MediaQuery.of(context).size.width*0.09,
-                  ),
-                  title: Text(
-                    "Support Email",
-                    textAlign: TextAlign.start,
-                    style: subtitleTextStyle(context, bold: true)
-                  ),
-                  subtitle: Text(
-                    "artx4dev@gmail.com",
-                    style: smallTextStyle(context, opacity: 0.8)
-                  ),
-                  trailing: IconButton(
-                    onPressed: () {},
-                    icon: Icon(Icons.arrow_forward_ios_rounded, color: Theme.of(context).iconTheme.color, size: 18),
-                  ),
-                ),
-                // Airis Email
-                ListTile(
-                  contentPadding: const EdgeInsets.only(left: 32, right: 32),
-                  onTap: () {
-                    launchUrl(Uri.parse('mailto:airisdevgroup@gmail.com'));
-                  },
-                  leading: Image.asset(
-                    'assets/images/airis.png',
-                    width: MediaQuery.of(context).size.width*0.09,
-                  ),
-                  title: Text(
-                    "Airis Email",
-                    textAlign: TextAlign.start,
-                    style: subtitleTextStyle(context, bold: true)
-                  ),
-                  subtitle: Text(
-                    "airisdevgroup@gmail.com",
-                    style: smallTextStyle(context, opacity: 0.8)
-                  ),
-                  trailing: IconButton(
-                    onPressed: () {},
-                    icon: Icon(Icons.arrow_forward_ios_rounded, color: Theme.of(context).iconTheme.color, size: 18),
-                  ),
-                ),
-                const SizedBox(height: 16),
               ],
             ),
           ),

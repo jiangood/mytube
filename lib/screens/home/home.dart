@@ -24,7 +24,6 @@ import 'package:songtube/ui/components/fancy_scaffold.dart';
 import 'package:songtube/ui/components/nested_will_pop_scope.dart';
 import 'package:songtube/ui/sheets/auto_update_notice.dart';
 import 'package:songtube/ui/sheets/disclaimer.dart';
-import 'package:songtube/ui/sheets/join_telegram.dart';
 import 'package:songtube/ui/ui_utils.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -63,10 +62,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         await UiUtils.showModal(
           context: internalNavigatorKey.currentContext!,
           modal: const DisclaimerSheet());
-        // Show join telegram
-        await UiUtils.showModal(
-          context: internalNavigatorKey.currentContext!,
-          modal: const JoinTelegramSheet());
         await sharedPreferences.setBool('appFirstRun', false);
       }
       // Show auto-update sheet

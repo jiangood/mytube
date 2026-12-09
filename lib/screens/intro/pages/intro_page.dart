@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:songtube/languages/languages.dart';
 import 'package:songtube/ui/animations/show_up.dart';
 import 'package:songtube/ui/text_styles.dart';
@@ -48,7 +47,7 @@ class _IntroPageState extends State<IntroPage> {
                         Container(
                           margin: const EdgeInsets.only(right: 8),
                           child: Icon(
-                            MdiIcons.youtube,
+                            Icons.smart_display,
                             size: 40,
                             color: Colors.white
                           ),

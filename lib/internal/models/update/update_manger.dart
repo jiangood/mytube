@@ -84,7 +84,7 @@ class AppUpdateManger {
     var headers = {
       "Accept": "application/vnd.github.v3+json",
     };
-    const songTube = "https://api.github.com/repos/SongTube/SongTube/releases";
+    const songTube = "https://api.github.com/repos/jiangood/SongTube-App/releases";
     var repoUrl = Uri.parse(songTube);
     try {
       var response = await client.get(repoUrl, headers: headers);

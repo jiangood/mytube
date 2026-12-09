@@ -22,6 +22,7 @@ the music/audio-only features and keeps the video experience.
 + SongTube Link support (open/download videos from the browser extension)
 + System, Light & Dark themes
 + UI customizations
++ English and Simplified Chinese languages
 + Backup & restore local data
 
 ## Removed from the original app
@@ -36,10 +37,14 @@ The following music-oriented features were intentionally removed in this fork:
 
 ## Build
 
-Requirements: Flutter 3.x and the Android SDK.
+This fork targets Android only. Requirements: Flutter 3.x and the Android SDK.
+
+Some older plugins are not AGP 9-ready. After fetching dependencies, run the
+compatibility patch once, then build:
 
 ```bash
 flutter pub get
+./tool/patch_agp9_plugins.sh
 flutter build apk
 ```
 
