@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -95,6 +96,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -884,6 +886,10 @@ private fun PlayerSurface(
         activeTrackColor = MaterialTheme.colorScheme.primary,
         inactiveTrackColor = Color.White.copy(alpha = 0.35f),
     )
+    val playButtonSize = if (fullscreen) 64.dp else 56.dp
+    val playIconSize = if (fullscreen) 36.dp else 32.dp
+    val skipIconSize = if (fullscreen) 32.dp else 28.dp
+    val transportSpacing = if (fullscreen) 16.dp else 8.dp
     val topModifier = if (fullscreen) {
         Modifier
             .fillMaxWidth()
@@ -972,9 +978,9 @@ private fun PlayerSurface(
                 enter = fadeIn(),
                 exit = fadeOut(),
             ) {
-                Box(modifier = Modifier.fillMaxSize()) {
+                Column(modifier = Modifier.fillMaxSize()) {
                     Row(
-                        modifier = topModifier.align(Alignment.TopCenter),
+                        modifier = topModifier,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         IconButton(onClick = onBack) {
@@ -1067,52 +1073,82 @@ private fun PlayerSurface(
                         }
                     }
 
-                    Row(
-                        modifier = Modifier.align(Alignment.Center),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        IconButton(onClick = { onSeekBy(-10_000) }) {
-                            Icon(
-                                Icons.Outlined.Replay10,
-                                contentDescription = stringResource(R.string.skip_back),
-                                tint = Color.White,
-                                modifier = Modifier.size(32.dp),
-                            )
-                        }
-                        FilledIconButton(
-                            onClick = onPlayPause,
-                            modifier = Modifier.size(64.dp),
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(transportSpacing),
                         ) {
-                            Icon(
-                                imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                contentDescription = stringResource(
-                                    if (isPlaying) R.string.pause else R.string.play,
-                                ),
-                                modifier = Modifier.size(36.dp),
-                            )
+                            IconButton(onClick = { onSeekBy(-10_000) }) {
+                                Icon(
+                                    Icons.Outlined.Replay10,
+                                    contentDescription = stringResource(R.string.skip_back),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(skipIconSize),
+                                )
+                            }
+                            FilledIconButton(
+                                onClick = onPlayPause,
+                                modifier = Modifier.size(playButtonSize),
+                            ) {
+                                Icon(
+                                    imageVector = if (isPlaying) {
+                                        Icons.Filled.Pause
+                                    } else {
+                                        Icons.Filled.PlayArrow
+                                    },
+                                    contentDescription = stringResource(
+                                        if (isPlaying) R.string.pause else R.string.play,
+                                    ),
+                                    modifier = Modifier.size(playIconSize),
+                                )
+                            }
+                            IconButton(onClick = { onSeekBy(10_000) }) {
+                                Icon(
+                                    Icons.Outlined.Forward10,
+                                    contentDescription = stringResource(R.string.skip_forward),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(skipIconSize),
+                                )
+                            }
                         }
-                        IconButton(onClick = { onSeekBy(10_000) }) {
-                            Icon(
-                                Icons.Outlined.Forward10,
-                                contentDescription = stringResource(R.string.skip_forward),
-                                tint = Color.White,
-                                modifier = Modifier.size(32.dp),
-                            )
+
+                        if (seekFeedback != null) {
+                            Box(
+                                modifier = Modifier
+                                    .background(Color.Black.copy(alpha = 0.7f), CircleShape)
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                            ) {
+                                Text(
+                                    text = if (seekFeedback < 0) "−10s" else "+10s",
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                            }
                         }
                     }
 
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .align(Alignment.BottomCenter)
                             .background(
                                 Brush.verticalGradient(
                                     listOf(Color.Transparent, Color.Black.copy(alpha = 0.82f)),
                                 ),
                             )
-                            .displayCutoutPadding()
-                            .navigationBarsPadding()
+                            .then(
+                                if (fullscreen) {
+                                    Modifier
+                                        .displayCutoutPadding()
+                                        .navigationBarsPadding()
+                                } else {
+                                    Modifier
+                                },
+                            )
                             .padding(horizontal = 12.dp, vertical = 4.dp),
                     ) {
                         Row(
@@ -1123,8 +1159,14 @@ private fun PlayerSurface(
                                 text = Formats.duration(
                                     (sliderPosition ?: position.toFloat()).toLong() / 1000,
                                 ),
+                                modifier = Modifier
+                                    .widthIn(min = 44.dp)
+                                    .padding(end = 4.dp),
                                 color = Color.White,
                                 style = MaterialTheme.typography.labelMedium,
+                                textAlign = TextAlign.End,
+                                maxLines = 1,
+                                softWrap = false,
                             )
                             Slider(
                                 value = sliderPosition ?: position.toFloat(),
@@ -1138,8 +1180,14 @@ private fun PlayerSurface(
                             )
                             Text(
                                 text = Formats.duration(duration / 1000),
+                                modifier = Modifier
+                                    .widthIn(min = 44.dp)
+                                    .padding(start = 4.dp),
                                 color = Color.White,
                                 style = MaterialTheme.typography.labelMedium,
+                                textAlign = TextAlign.Start,
+                                maxLines = 1,
+                                softWrap = false,
                             )
                             IconButton(onClick = onFullscreen) {
                                 Icon(
@@ -1158,25 +1206,6 @@ private fun PlayerSurface(
                                     tint = Color.White,
                                 )
                             }
-                        }
-                    }
-
-                    AnimatedVisibility(
-                        visible = seekFeedback != null,
-                        enter = fadeIn(),
-                        exit = fadeOut(),
-                        modifier = Modifier.align(Alignment.Center),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .background(Color.Black.copy(alpha = 0.7f), CircleShape)
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                        ) {
-                            Text(
-                                text = if ((seekFeedback ?: 0L) < 0) "−10s" else "+10s",
-                                color = Color.White,
-                                style = MaterialTheme.typography.titleMedium,
-                            )
                         }
                     }
                 }

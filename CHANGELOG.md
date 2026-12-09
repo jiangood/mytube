@@ -3,6 +3,9 @@
 ## 2.1.2
 
 ### Fixes
+- The inline player no longer lets the seek bar overlap the playback
+  buttons in portrait, and the seek bar no longer shifts as the time labels
+  change width.
 - Home subscription feeds now resolve each channel and its videos tab the same way
   as the channel screen before loading the first page, instead of relying on a
   manually built tab handler.
