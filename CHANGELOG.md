@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.5.0
+
+### Downloads
+- The downloads page now shows the live transfer speed next to each active
+  download.
+- The update dialog now shows a progress bar with the transferred size and
+  speed while a release APK is downloading.
+
 ## 2.4.1
 
 ### Player
