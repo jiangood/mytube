@@ -71,7 +71,7 @@ class CompletedDownloadTile extends StatelessWidget {
     Provider.of<ContentProvider>(context, listen: false).loadVideoPlayer(video.videoId);
   }
 
-  void _share() {
+  void _share(BuildContext context) {
     SharePlus.instance.share(ShareParams(
       title: video.title,
       text: '${video.title} - ${video.uploader ?? Languages.of(context)!.labelUnknown}\n\n${Languages.of(context)!.labelSharedFromApp}',
@@ -135,7 +135,7 @@ class CompletedDownloadTile extends StatelessWidget {
                     _openVideoPlayer(context);
                     break;
                   case 'share':
-                    _share();
+                    _share(context);
                     break;
                   case 'delete':
                     _confirmDelete(context);
