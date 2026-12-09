@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.5.3
+
+### Subscriptions
+- Unsubscribing is now only possible from a channel's page. The player's
+  subscribed button opens the channel instead of unsubscribing, and the
+  subscription list no longer shows an unsubscribe button.
+
 ## 2.5.2
 
 ### Player
