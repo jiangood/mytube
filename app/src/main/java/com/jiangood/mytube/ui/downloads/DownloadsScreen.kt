@@ -22,7 +22,6 @@ import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -151,21 +150,16 @@ private fun DownloadRow(
                     maxLines = if (task.status == DownloadStatus.ERROR) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                downloadSizeText(task, context)?.let { sizeText ->
+                    Text(
+                        text = sizeText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
-        }
-        if (task.status in setOf(
-                DownloadStatus.QUEUED,
-                DownloadStatus.DOWNLOADING,
-                DownloadStatus.MUXING,
-                DownloadStatus.SAVING,
-            )
-        ) {
-            LinearProgressIndicator(
-                progress = { task.progress.coerceIn(0f, 1f) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp),
-            )
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -226,5 +220,27 @@ private fun statusText(task: DownloadTask, context: android.content.Context): St
         status + " · " + stringResource(R.string.download_speed, speed)
     } else {
         status
+    }
+}
+
+@Composable
+private fun downloadSizeText(task: DownloadTask, context: android.content.Context): String? {
+    val total = task.totalBytes
+    val downloaded = task.bytesDownloaded
+    return when {
+        total <= 0L && downloaded <= 0L -> null
+        task.status == DownloadStatus.COMPLETED && total > 0L -> stringResource(
+            R.string.download_total_size,
+            Formatter.formatShortFileSize(context, total),
+        )
+        total > 0L -> stringResource(
+            R.string.download_downloaded_of_total,
+            Formatter.formatShortFileSize(context, downloaded),
+            Formatter.formatShortFileSize(context, total),
+        )
+        else -> stringResource(
+            R.string.download_downloaded,
+            Formatter.formatShortFileSize(context, downloaded),
+        )
     }
 }

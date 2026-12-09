@@ -42,6 +42,9 @@
     <string name="download_queued">Queued</string>
     <string name="download_downloading">Downloading…</string>
     <string name="download_speed">%1$s/s</string>
+    <string name="download_downloaded_of_total">Downloaded %1$s of %2$s</string>
+    <string name="download_downloaded">Downloaded %1$s</string>
+    <string name="download_total_size">Total %1$s</string>
     <string name="download_muxing">Merging audio and video…</string>
     <string name="download_saving">Saving…</string>
     <string name="download_completed">Completed</string>

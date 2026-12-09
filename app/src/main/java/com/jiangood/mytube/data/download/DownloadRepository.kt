@@ -63,6 +63,8 @@ data class DownloadTask(
     val status: DownloadStatus = DownloadStatus.QUEUED,
     val progress: Float = 0f,
     val bytesPerSecond: Long = 0L,
+    val bytesDownloaded: Long = 0L,
+    val totalBytes: Long = 0L,
     val outputUri: String? = null,
     val error: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
@@ -116,7 +118,13 @@ class DownloadRepository(private val context: Context) {
                         DownloadStatus.SAVING,
                     )
                 ) {
-                    task.copy(status = DownloadStatus.QUEUED, progress = 0f, bytesPerSecond = 0L)
+                    task.copy(
+                        status = DownloadStatus.QUEUED,
+                        progress = 0f,
+                        bytesPerSecond = 0L,
+                        bytesDownloaded = 0L,
+                        totalBytes = 0L,
+                    )
                 } else {
                     task
                 }
@@ -169,6 +177,8 @@ class DownloadRepository(private val context: Context) {
                         status = DownloadStatus.QUEUED,
                         progress = 0f,
                         bytesPerSecond = 0L,
+                        bytesDownloaded = 0L,
+                        totalBytes = 0L,
                         error = null,
                     )
                 } else {
@@ -286,15 +296,49 @@ class DownloadRepository(private val context: Context) {
         val videoFile = File(tempDir, "${task.id}-video.$extension")
         val audioFile = File(tempDir, "${task.id}-audio.m4a")
         val outputFile = File(tempDir, "${task.id}-merged.$extension")
+        var videoTotal = 0L
+        var videoDownloaded = if (videoFile.isFile) videoFile.length() else 0L
+        var audioTotal = 0L
+        var audioDownloaded = if (audioFile.isFile) audioFile.length() else 0L
+        fun reportBytes() {
+            val total = videoTotal + audioTotal
+            val downloaded = videoDownloaded + audioDownloaded
+            update(task.id) {
+                it.copy(
+                    bytesDownloaded = if (total > 0L) downloaded.coerceAtMost(total) else downloaded,
+                    totalBytes = total,
+                )
+            }
+        }
         var completed = false
         try {
             update(task.id) {
-                it.copy(status = DownloadStatus.DOWNLOADING, progress = 0f, bytesPerSecond = 0L)
+                it.copy(
+                    status = DownloadStatus.DOWNLOADING,
+                    progress = 0f,
+                    bytesPerSecond = 0L,
+                    bytesDownloaded = videoDownloaded + audioDownloaded,
+                    totalBytes = 0L,
+                )
             }
 
-            download(task.videoUrl, videoFile, task.id, 0f, if (task.audioUrl != null) 0.45f else 0.9f)
+            download(
+                task.videoUrl,
+                videoFile,
+                task.id,
+                0f,
+                if (task.audioUrl != null) 0.45f else 0.9f,
+            ) { downloaded, total ->
+                videoDownloaded = downloaded
+                videoTotal = total
+                reportBytes()
+            }
             if (task.audioUrl != null) {
-                download(task.audioUrl, audioFile, task.id, 0.45f, 0.9f)
+                download(task.audioUrl, audioFile, task.id, 0.45f, 0.9f) { downloaded, total ->
+                    audioDownloaded = downloaded
+                    audioTotal = total
+                    reportBytes()
+                }
             }
 
             if (taskCanceled(task.id)) throw CancellationException("Canceled")
@@ -316,6 +360,7 @@ class DownloadRepository(private val context: Context) {
             update(task.id) {
                 it.copy(status = DownloadStatus.SAVING, progress = 0.96f, bytesPerSecond = 0L)
             }
+            val finalSize = source.length()
             val uri = publish(source, task, extension)
             completed = true
             update(task.id) {
@@ -323,6 +368,8 @@ class DownloadRepository(private val context: Context) {
                     status = DownloadStatus.COMPLETED,
                     progress = 1f,
                     bytesPerSecond = 0L,
+                    bytesDownloaded = finalSize,
+                    totalBytes = finalSize,
                     outputUri = uri.toString(),
                     error = null,
                 )
@@ -365,6 +412,7 @@ class DownloadRepository(private val context: Context) {
         taskId: String,
         progressStart: Float,
         progressEnd: Float,
+        onBytes: (downloaded: Long, total: Long) -> Unit,
     ) {
         // Try twice: the first attempt may resume, and the second starts over
         // without a range if the server reports the partial file as invalid.
@@ -379,6 +427,7 @@ class DownloadRepository(private val context: Context) {
                     val knownTotal = parseContentRangeTotal(response.header("Content-Range"))
                     if (knownTotal != null && existing == knownTotal) {
                         // The partial file is already the full download.
+                        onBytes(existing, knownTotal)
                         update(taskId) {
                             it.copy(progress = progressEnd, bytesPerSecond = 0L)
                         }
@@ -403,6 +452,7 @@ class DownloadRepository(private val context: Context) {
                 var sampleBytes = resumeOffset
                 var sampleTime = System.currentTimeMillis()
                 var smoothedRate = 0.0
+                onBytes(downloaded, total)
                 val initialFraction = if (total > 0) {
                     (resumeOffset.toFloat() / total.toFloat()).coerceIn(0f, 1f)
                 } else {
@@ -444,6 +494,7 @@ class DownloadRepository(private val context: Context) {
                                     0f
                                 }
                                 val progress = progressStart + (progressEnd - progressStart) * fraction
+                                onBytes(downloaded, total)
                                 update(taskId) {
                                     it.copy(progress = progress, bytesPerSecond = smoothedRate.toLong())
                                 }
@@ -451,6 +502,7 @@ class DownloadRepository(private val context: Context) {
                         }
                     }
                 }
+                onBytes(downloaded, total)
                 return
             }
         }

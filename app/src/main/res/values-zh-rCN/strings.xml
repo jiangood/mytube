@@ -40,6 +40,9 @@
     <string name="download_queued">排队中</string>
     <string name="download_downloading">正在下载…</string>
     <string name="download_speed">%1$s/秒</string>
+    <string name="download_downloaded_of_total">已下载 %1$s / 共 %2$s</string>
+    <string name="download_downloaded">已下载 %1$s</string>
+    <string name="download_total_size">共 %1$s</string>
     <string name="download_muxing">正在合并音视频…</string>
     <string name="download_saving">正在保存…</string>
     <string name="download_completed">已完成</string>
