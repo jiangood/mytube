@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diagnostics">诊断</string>
+    <string name="logs_title">运行日志</string>
+    <string name="logs_subtitle">查看最近的运行日志</string>
+    <string name="logs_empty">暂无日志。</string>
+    <string name="logs_copy">复制日志</string>
+    <string name="logs_clear">清空日志</string>
+    <string name="logs_clear_title">清空日志？</string>
+    <string name="logs_clear_message">这会删除应用内记录的所有日志。</string>
+    <string name="logs_copied">日志已复制</string>
+</resources>

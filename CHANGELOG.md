@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.1.3
+
+### Diagnostics
+- Added an in-app runtime log viewer under Settings → Diagnostics, with copy
+  and clear actions.
+- Subscription feed failures now record the channel name, channel ID and full
+  exception stack trace in the in-app log.
+- Uncaught exceptions are captured in the same log.
+
 ## 2.1.2
 
 ### Fixes

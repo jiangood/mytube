@@ -14,6 +14,7 @@ import com.jiangood.mytube.data.local.FlutterDataImporter
 import com.jiangood.mytube.data.local.LibraryStore
 import com.jiangood.mytube.data.local.SettingsRepository
 import com.jiangood.mytube.data.repo.ContentRepository
+import com.jiangood.mytube.util.AppLog
 
 class MyTubeApp : Application() {
 
@@ -22,6 +23,12 @@ class MyTubeApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        AppLog.init(this)
+        val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            AppLog.e("Crash", "Uncaught exception in ${thread.name}", throwable)
+            previousHandler?.uncaughtException(thread, throwable)
+        }
         Extractor.init(this)
         container = AppContainer(this)
         LinkServer.start(this)

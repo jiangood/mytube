@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diagnostics">Diagnostics</string>
+    <string name="logs_title">Runtime log</string>
+    <string name="logs_subtitle">View recent app logs</string>
+    <string name="logs_empty">No logs yet.</string>
+    <string name="logs_copy">Copy log</string>
+    <string name="logs_clear">Clear log</string>
+    <string name="logs_clear_title">Clear logs?</string>
+    <string name="logs_clear_message">This removes all logs captured by the app.</string>
+    <string name="logs_copied">Log copied</string>
+</resources>

@@ -63,7 +63,7 @@ import kotlinx.serialization.json.Json
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onLogsClick: () -> Unit) {
     val context = LocalContext.current
     val settingsRepository = rememberSettingsRepository()
     val libraryRepository = rememberLibraryRepository()
@@ -287,6 +287,15 @@ fun SettingsScreen(onBack: () -> Unit) {
                     title = stringResource(R.string.restore),
                     value = "",
                     onClick = { restoreLauncher.launch(arrayOf("application/json")) },
+                )
+            }
+
+            item { SectionTitle(stringResource(R.string.diagnostics)) }
+            item {
+                SettingsClick(
+                    title = stringResource(R.string.logs_title),
+                    value = stringResource(R.string.logs_subtitle),
+                    onClick = onLogsClick,
                 )
             }
 

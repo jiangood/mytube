@@ -52,6 +52,7 @@ import com.jiangood.mytube.ui.playlist.PlaylistScreen
 import com.jiangood.mytube.ui.components.MiniPlayer
 import com.jiangood.mytube.ui.player.PlayerScreen
 import com.jiangood.mytube.ui.search.SearchScreen
+import com.jiangood.mytube.ui.settings.LogScreen
 import com.jiangood.mytube.ui.settings.SettingsScreen
 import com.jiangood.mytube.ui.rememberSettingsRepository
 import kotlinx.coroutines.delay
@@ -272,7 +273,13 @@ fun MyTubeRoot() {
                 )
             }
             composable("settings") {
-                SettingsScreen(onBack = { navController.popBackStack() })
+                SettingsScreen(
+                    onBack = { navController.popBackStack() },
+                    onLogsClick = { navController.navigate("logs") },
+                )
+            }
+            composable("logs") {
+                LogScreen(onBack = { navController.popBackStack() })
             }
             composable("search") {
                 SearchScreen(

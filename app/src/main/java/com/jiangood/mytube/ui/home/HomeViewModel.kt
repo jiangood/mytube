@@ -1,6 +1,5 @@
 package com.jiangood.mytube.ui.home
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jiangood.mytube.data.local.LibraryData
@@ -8,6 +7,7 @@ import com.jiangood.mytube.data.local.LibraryRepository
 import com.jiangood.mytube.data.local.StoredChannel
 import com.jiangood.mytube.data.model.VideoItem
 import com.jiangood.mytube.data.repo.ContentRepository
+import com.jiangood.mytube.util.AppLog
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,16 +71,18 @@ class HomeViewModel(
             return
         }
         feedJob = viewModelScope.launch {
+            val requested = subscriptions.take(20)
+            AppLog.i("HomeFeed", "Loading ${requested.size} subscriptions")
             _state.update { it.copy(loading = true, error = false) }
             val semaphore = Semaphore(5)
             val results = supervisorScope {
-                subscriptions.take(20).map { channel ->
+                requested.map { channel ->
                     async {
                         semaphore.withPermit {
                             runCatching {
                                 contentRepository.channelVideos(channel.channelId, null).items
                             }.onFailure { error ->
-                                Log.w(
+                                AppLog.w(
                                     "HomeFeed",
                                     "Failed to load ${channel.name} (${channel.channelId})",
                                     error,
@@ -97,6 +99,11 @@ class HomeViewModel(
                 .distinctBy { it.videoId }
                 .sortedByDescending { it.uploadedAt ?: 0L }
                 .take(80)
+            val failed = results.count { it.isFailure }
+            AppLog.i(
+                "HomeFeed",
+                "Loaded ${videos.size} videos (${requested.size - failed} channels ok, $failed failed)",
+            )
             _state.update {
                 it.copy(
                     feed = videos,
