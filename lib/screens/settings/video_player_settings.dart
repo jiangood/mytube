@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:line_icons/line_icons.dart';
 import 'package:provider/provider.dart';
+import 'package:mytube/internal/global.dart';
 import 'package:mytube/languages/languages.dart';
 import 'package:mytube/providers/app_settings.dart';
 import 'package:mytube/ui/tiles/setting_tile.dart';
@@ -20,6 +21,38 @@ class _VideoPlayerSettingsState extends State<VideoPlayerSettings> {
       
       padding: const EdgeInsets.only(left: 12, right: 12, bottom: (kToolbarHeight * 1.6)+12),
       children: [
+        // Audio track language: the app language by default, but users can
+        // force the original audio or a specific language.
+        SettingTileDropdown(
+          title: Languages.of(context)!.labelAudioLanguage,
+          subtitle: Languages.of(context)!.labelAudioLanguageDescription,
+          leadingIcon: LineIcons.volumeUp,
+          currentValue: preferredAudioLanguageSetting,
+          onChange: (value) {
+            if (value == null) return;
+            preferredAudioLanguageSetting = value;
+            setState(() {});
+          },
+          items: [
+            DropdownMenuItem(
+              value: 'auto',
+              child: Text(Languages.of(context)!.labelAudioLanguageAuto),
+            ),
+            DropdownMenuItem(
+              value: 'original',
+              child: Text(Languages.of(context)!.labelAudioLanguageOriginal),
+            ),
+            DropdownMenuItem(
+              value: 'zh',
+              child: Text(Languages.of(context)!.languageName('zh')),
+            ),
+            DropdownMenuItem(
+              value: 'en',
+              child: Text(Languages.of(context)!.languageName('en')),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
         // Change view mode on video player suggestions
         SettingTileDropdown(
           title: Languages.of(context)!.labelSuggestionsView,

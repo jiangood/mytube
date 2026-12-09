@@ -42,7 +42,7 @@ class _VideoDownloadMenuState extends State<VideoDownloadMenu> {
       duration: widget.video.videoInfo.length!,
       uploader: widget.video.videoInfo.uploaderName,
       thumbnailUrl: widget.video.videoInfo.thumbnails.highestResOrNull,
-      audioStream: widget.video.audioWithBestMatchForVideoStream(stream, languageCode: appLanguageCode) ?? widget.video.audioWithHighestQuality!,
+      audioStream: widget.video.audioWithBestMatchForVideoStream(stream, languageCode: preferredAudioLanguage) ?? widget.video.audioWithHighestQuality!,
       videoStream: stream,
     );
     final downloadProvider = Provider.of<DownloadProvider>(context, listen: false);
@@ -145,7 +145,7 @@ class _VideoDownloadMenuState extends State<VideoDownloadMenu> {
                 child: SizedBox(
                   height: MediaQuery.of(context).size.height*0.5,
                   child: FutureBuilder<int?>(
-                    future: ExtractorHttpClient.getContentLength((widget.video.audioWithHighestQualityForLanguage(appLanguageCode) ?? widget.video.audioWithHighestQuality)!.url!),
+                    future: ExtractorHttpClient.getContentLength((widget.video.audioWithHighestQualityForLanguage(preferredAudioLanguage) ?? widget.video.audioWithHighestQuality)!.url!),
                     builder: (context, audioStreamData) {
                       return GroupedListView<VideoOnlyStream, String>(
                         stickyHeaderBackgroundColor: Theme.of(context)

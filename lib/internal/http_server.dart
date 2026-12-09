@@ -71,7 +71,7 @@ class LinkServer {
         duration: videoDetails.videoInfo.length!,
         uploader: videoDetails.videoInfo.uploaderName,
         thumbnailUrl: videoDetails.videoInfo.thumbnails.highestResOrNull,
-        audioStream: videoDetails.audioWithBestMatchForVideoStream(videoStream, languageCode: appLanguageCode)
+        audioStream: videoDetails.audioWithBestMatchForVideoStream(videoStream, languageCode: preferredAudioLanguage)
           ?? videoDetails.audioWithHighestQuality!,
         videoStream: videoStream,
       );

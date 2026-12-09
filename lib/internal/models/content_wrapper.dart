@@ -20,7 +20,7 @@ class ContentWrapper {
 
   // Video Quality
   List<VideoPlaybackQuality>? get videoOnlyOptions =>
-    videoDetails != null ? VideoPlaybackQuality.fetchAllVideoOnlyQuality(videoDetails!, languageCode: appLanguageCode) : null;
+    videoDetails != null ? VideoPlaybackQuality.fetchAllVideoOnlyQuality(videoDetails!, languageCode: preferredAudioLanguage) : null;
 
   // Video Quality
   List<VideoPlaybackQuality>? get videoOptions =>

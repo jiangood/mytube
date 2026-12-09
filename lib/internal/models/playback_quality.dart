@@ -55,11 +55,15 @@ class VideoPlaybackQuality {
   }
 
   VideoPlaybackQuality copyWith({
+    String? videoUrl,
+    String? audioUrl,
     String? resolution,
     String? format,
     double? framerate,
   }) {
     return VideoPlaybackQuality(
+      videoUrl: videoUrl ?? this.videoUrl,
+      audioUrl: audioUrl ?? this.audioUrl,
       resolution: resolution ?? this.resolution,
       format: format ?? this.format,
       framerate: framerate ?? this.framerate,

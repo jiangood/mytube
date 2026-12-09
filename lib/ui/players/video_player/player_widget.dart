@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 import 'package:mytube/internal/global.dart';
+import 'package:mytube/internal/models/audio_track.dart';
 import 'package:mytube/internal/models/content_wrapper.dart';
 import 'package:mytube/internal/models/playback_quality.dart';
 import 'package:mytube/internal/playback_progress.dart';
@@ -61,6 +62,8 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
   String? currentVolumePercentage;
   String? currentBrightnessPercentage;
   VideoPlaybackQuality? currentQuality;
+  // Audio track picked by the user for the current video (null = automatic)
+  AudioOnlyStream? selectedAudio;
   bool lockPlayer = true;
   bool interfaceLocked = false;
 
@@ -90,6 +93,7 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
         _youtubeVideo = video;
         finishedPlaying = false;
         currentQuality = null;
+        selectedAudio = null;
         loadVideo();
       }
     }
@@ -783,11 +787,30 @@ class VideoPlayerWidgetState extends State<VideoPlayerWidget> {
                         controller?.setPlaybackSpeed(speed);
                       },
                       currentQuality: currentQuality!,
+                      audioTracks: widget.content.videoDetails?.distinctAudioTracks ?? const <AudioOnlyStream>[],
+                      currentAudioUrl: currentQuality!.audioUrl,
+                      onChangeAudio: (track) async {
+                        final position = controller?.value.position;
+                        controller?.removeListener(() { });
+                        await controller?.dispose();
+                        setState(() {
+                          controller = null;
+                          selectedAudio = track;
+                          currentQuality = currentQuality!.copyWith(audioUrl: track.url);
+                        });
+                        loadVideo(position: position);
+                      },
                       onChangeQuality: (quality) async {
                         final position = controller?.value.position;
                         controller?.removeListener(() { });
                         await controller?.dispose();
                         AppSettings.lastVideoQuality = quality.resolution;
+                        // Keep the manually picked audio track when the new
+                        // quality also pairs a separate audio stream.
+                        final audio = selectedAudio;
+                        if (audio != null && quality.audioUrl != null) {
+                          quality = quality.copyWith(audioUrl: audio.url);
+                        }
                         setState(() { controller = null; currentQuality = quality; });
                         loadVideo(position: position);
                   }));

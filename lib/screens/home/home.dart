@@ -134,7 +134,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final controller = playingContent?.videoPlayerController.videoPlayerController;
         if (AppSettings.enableBackgroundListening) {
           final videoDetails = playingContent?.videoDetails;
-          final audioUrl = videoDetails?.audioWithBestAacQualityForLanguage(appLanguageCode)?.url;
+          final audioUrl = videoDetails?.audioWithBestAacQualityForLanguage(preferredAudioLanguage)?.url;
           if ((controller?.value.isPlaying ?? false) && audioUrl != null) {
             final position = controller!.value.position.inSeconds;
             controller.pause().then((_) {

@@ -44,6 +44,25 @@ late SharedPreferences sharedPreferences;
 // Language chosen for the app UI
 const String prefSelectedLanguageCode = "SelectedLanguageCode";
 
+// Preferred audio track language: 'auto' (the app language), 'original', or a
+// language code such as 'zh'.
+const String preferredAudioLanguageKey = 'preferredAudioLanguage';
+
+String get preferredAudioLanguageSetting =>
+    sharedPreferences.getString(preferredAudioLanguageKey) ?? 'auto';
+set preferredAudioLanguageSetting(String value) {
+  sharedPreferences.setString(preferredAudioLanguageKey, value);
+}
+
+/// Language passed to the audio track selectors, or null when the user wants
+/// the video's original audio regardless of its language.
+String? get preferredAudioLanguage {
+  final setting = preferredAudioLanguageSetting;
+  if (setting == 'original') return null;
+  if (setting.isEmpty || setting == 'auto') return appLanguageCode;
+  return setting;
+}
+
 // Primary subtag (e.g. `en`, `zh`) of the app language, used to prefer the
 // audio tracks and text the user actually understands.
 String get appLanguageCode {

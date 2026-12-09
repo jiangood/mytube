@@ -430,4 +430,43 @@ class LanguageEn extends Languages {
   String get labelMusicSongs => 'Music songs';
   @override
   String get labelMusicVideos => 'Music videos';
+  // Audio track selection
+  @override
+  String get labelAudioTrack => 'Audio';
+  @override
+  String get labelAudioLanguage => 'Audio language';
+  @override
+  String get labelAudioLanguageDescription => 'Which audio track plays by default';
+  @override
+  String get labelAudioLanguageAuto => 'Follow app language';
+  @override
+  String get labelAudioLanguageOriginal => 'Always original audio';
+  @override
+  String get labelOriginalAudio => 'Original';
+  @override
+  String get labelDubbedAudio => 'Dub';
+  @override
+  String get labelAudioDescription => 'Audio description';
+  @override
+  String languageName(String code) {
+    return switch (code.split('-').first.toLowerCase()) {
+      'zh' => 'Chinese',
+      'en' => 'English',
+      'ja' => 'Japanese',
+      'ko' => 'Korean',
+      'fr' => 'French',
+      'de' => 'German',
+      'es' => 'Spanish',
+      'ru' => 'Russian',
+      'ar' => 'Arabic',
+      'pt' => 'Portuguese',
+      'hi' => 'Hindi',
+      'it' => 'Italian',
+      'th' => 'Thai',
+      'vi' => 'Vietnamese',
+      'id' => 'Indonesian',
+      'tr' => 'Turkish',
+      _ => code.toUpperCase(),
+    };
+  }
 }

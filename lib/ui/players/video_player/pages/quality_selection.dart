@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:provider/provider.dart';
+import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
+import 'package:mytube/internal/models/audio_track.dart';
 import 'package:mytube/internal/models/colors_palette.dart';
 import 'package:mytube/internal/models/content_wrapper.dart';
 import 'package:mytube/internal/models/playback_quality.dart';
@@ -18,12 +20,18 @@ class PlaybackQualitySheet extends StatefulWidget {
     required this.onChangeQuality,
     required this.currentPlaybackSpeed,
     required this.onPlaybackSpeedChange,
+    required this.audioTracks,
+    required this.currentAudioUrl,
+    required this.onChangeAudio,
     super.key});
   final ContentWrapper content;
   final double currentPlaybackSpeed;
   final Function(double) onPlaybackSpeedChange;
   final VideoPlaybackQuality currentQuality;
   final Function(VideoPlaybackQuality) onChangeQuality;
+  final List<AudioOnlyStream> audioTracks;
+  final String? currentAudioUrl;
+  final Function(AudioOnlyStream) onChangeAudio;
   @override
   State<PlaybackQualitySheet> createState() => _PlaybackQualitySheetState();
 }
@@ -122,6 +130,21 @@ class _PlaybackQualitySheetState extends State<PlaybackQualitySheet> {
                     ],
                   ),
                 ),
+                // Audio track (original, dubs, audio descriptions)
+                if (widget.currentAudioUrl != null && widget.audioTracks.length > 1) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(left: 12, right: 12, top: 16),
+                    child: Text(Languages.of(context)!.labelAudioTrack, style: subtitleTextStyle(context)),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 12, right: 12),
+                    child: Text(Languages.of(context)!.labelAudioLanguageDescription, style: subtitleTextStyle(context, opacity: 0.6).copyWith(fontSize: 14)),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12, bottom: 4),
+                    child: audioTrackOptions(),
+                  ),
+                ],
                 // Video current quality
                 Padding(
                   padding: const EdgeInsets.only(left: 12, right: 12),
@@ -208,4 +231,58 @@ class _PlaybackQualitySheetState extends State<PlaybackQualitySheet> {
     );
   }
 
+
+  Widget audioTrackOptions() {
+    return SizedBox(
+      height: kToolbarHeight,
+      child: ListView.builder(
+        padding: const EdgeInsets.only(left: 16, right: 16),
+        shrinkWrap: true,
+        scrollDirection: Axis.horizontal,
+        itemCount: widget.audioTracks.length,
+        itemBuilder: (context, index) => audioTrackTile(widget.audioTracks[index]),
+      ),
+    );
+  }
+
+  Widget audioTrackTile(AudioOnlyStream track) {
+    MediaProvider mediaProvider = Provider.of(context);
+    final selected = widget.currentAudioUrl == track.url;
+    return GestureDetector(
+      onTap: () {
+        widget.onChangeAudio(track);
+        Navigator.pop(context);
+      },
+      child: Container(
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        margin: const EdgeInsets.only(right: 12),
+        decoration: BoxDecoration(
+          color: selected ? mediaProvider.currentColors.vibrant?.withOpacity(0.07) : Theme.of(context).scaffoldBackgroundColor,
+          borderRadius: BorderRadius.circular(15),
+        ),
+        child: AnimatedText(
+          audioTrackLabel(context, track),
+          style: subtitleTextStyle(context, opacity: 0.6).copyWith(fontSize: 14),
+          auto: true,
+          opacity: selected ? 1 : 0.6,
+        ),
+      ),
+    );
+  }
+
+  /// Label of an audio track: its kind (original, dub, audio description) and
+  /// language when YouTube tagged one.
+  String audioTrackLabel(BuildContext context, AudioOnlyStream track) {
+    final languages = Languages.of(context)!;
+    final type = audioTrackTypeOf(track);
+    final language = audioTrackLanguageOf(track);
+    final typeLabel = switch (type) {
+      AudioTrackType.dubbed => languages.labelDubbedAudio,
+      AudioTrackType.descriptive => languages.labelAudioDescription,
+      _ => languages.labelOriginalAudio,
+    };
+    if (language == null) return typeLabel;
+    return '$typeLabel · ${languages.languageName(language)}';
+  }
 }

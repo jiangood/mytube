@@ -309,6 +309,16 @@ abstract class Languages {
   String get labelChannels;
   String get labelMusicSongs;
   String get labelMusicVideos;
+  // Audio track selection
+  String get labelAudioTrack;
+  String get labelAudioLanguage;
+  String get labelAudioLanguageDescription;
+  String get labelAudioLanguageAuto;
+  String get labelAudioLanguageOriginal;
+  String get labelOriginalAudio;
+  String get labelDubbedAudio;
+  String get labelAudioDescription;
+  String languageName(String code);
 }
 
 // ----------------------------------------

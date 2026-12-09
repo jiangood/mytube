@@ -132,6 +132,20 @@ extension YoutubeVideoAudioTracks on YoutubeVideo {
     return originalAudioStreams;
   }
 
+  /// One stream per distinct track (type and language), highest bitrate
+  /// first. Used by the manual audio track picker.
+  List<AudioOnlyStream> get distinctAudioTracks {
+    final streams = [...?audioOnlyStreams]
+      ..sort((a, b) => b.averageBitrate.compareTo(a.averageBitrate));
+    final seen = <String>{};
+    final tracks = <AudioOnlyStream>[];
+    for (final stream in streams) {
+      final key = '${audioTrackTypeOf(stream)}|${audioTrackLanguageOf(stream)}';
+      if (seen.add(key)) tracks.add(stream);
+    }
+    return tracks;
+  }
+
   /// Audio stream in the user's language with the highest bitrate.
   AudioOnlyStream? audioWithHighestQualityForLanguage(String? languageCode) =>
       _highestBitrate(audioStreamsForLanguage(languageCode));

@@ -421,4 +421,43 @@ class LanguageZhCN extends Languages {
   String get labelMusicSongs => '音乐';
   @override
   String get labelMusicVideos => '音乐视频';
+  // Audio track selection
+  @override
+  String get labelAudioTrack => '音轨';
+  @override
+  String get labelAudioLanguage => '音轨语言';
+  @override
+  String get labelAudioLanguageDescription => '默认播放哪条音轨';
+  @override
+  String get labelAudioLanguageAuto => '跟随应用语言';
+  @override
+  String get labelAudioLanguageOriginal => '始终使用原声';
+  @override
+  String get labelOriginalAudio => '原声';
+  @override
+  String get labelDubbedAudio => '配音';
+  @override
+  String get labelAudioDescription => '音频描述';
+  @override
+  String languageName(String code) {
+    return switch (code.split('-').first.toLowerCase()) {
+      'zh' => '中文',
+      'en' => '英语',
+      'ja' => '日语',
+      'ko' => '韩语',
+      'fr' => '法语',
+      'de' => '德语',
+      'es' => '西班牙语',
+      'ru' => '俄语',
+      'ar' => '阿拉伯语',
+      'pt' => '葡萄牙语',
+      'hi' => '印地语',
+      'it' => '意大利语',
+      'th' => '泰语',
+      'vi' => '越南语',
+      'id' => '印尼语',
+      'tr' => '土耳其语',
+      _ => code.toUpperCase(),
+    };
+  }
 }

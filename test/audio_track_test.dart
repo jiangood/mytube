@@ -144,6 +144,21 @@ void main() {
       );
     });
 
+    test('lists one pickable track per language and track type', () {
+      final video = _video([
+        _audio(_originalXtags, bitrate: 128),
+        _audio(_originalXtags, bitrate: 256),
+        _audio(_dubbedXtags, bitrate: 128),
+      ]);
+
+      final tracks = video.distinctAudioTracks;
+      expect(tracks, hasLength(2));
+      // The highest bitrate stream represents its track.
+      expect(tracks.first.averageBitrate, 256);
+      expect(audioTrackLanguageOf(tracks.first), 'en');
+      expect(audioTrackLanguageOf(tracks[1]), 'ar');
+    });
+
     test('pairs the user language track with the video container', () {
       final video = _video([
         _audio(_originalXtags, bitrate: 256),
