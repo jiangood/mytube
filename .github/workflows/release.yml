@@ -67,7 +67,19 @@ jobs:
         run: |
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
           APK=build/app/outputs/flutter-apk/app-release.apk
-          ACTUAL=$("$APKSIGNER" verify --print-certs "$APK" \
+          VERIFY_OUTPUT=$("$APKSIGNER" verify -v --print-certs "$APK")
+          echo "$VERIFY_OUTPUT"
+          # Some OEM installers only inspect the legacy JAR signature and claim
+          # the APK is unsigned when it only carries the v2 block.
+          if ! grep -q 'Verified using v1 scheme (JAR signing): true' <<< "$VERIFY_OUTPUT"; then
+            echo "APK is missing the v1 (JAR) signature" >&2
+            exit 1
+          fi
+          if ! grep -q 'Verified using v2 scheme (APK Signature Scheme v2): true' <<< "$VERIFY_OUTPUT"; then
+            echo "APK is missing the v2 signature" >&2
+            exit 1
+          fi
+          ACTUAL=$(echo "$VERIFY_OUTPUT" \
             | grep -i 'SHA-256' | tail -1 \
             | grep -oE '([0-9a-fA-F]{2}:){31}[0-9a-fA-F]{2}|[0-9a-fA-F]{64}' \
             | head -1 | tr -d ':' | tr 'A-F' 'a-f')
