@@ -23,13 +23,18 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,8 +57,15 @@ import com.jiangood.mytube.ui.rememberDownloadRepository
 fun DownloadsScreen() {
     val repository = rememberDownloadRepository()
     val tasks by repository.tasks.collectAsStateWithLifecycle()
+    var tab by rememberSaveable { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) { repository.resume() }
+
+    val activeTasks = tasks.filter { it.status != DownloadStatus.COMPLETED }
+    val completedTasks = tasks.filter { it.status == DownloadStatus.COMPLETED }
+    val visibleTasks = if (tab == 0) activeTasks else completedTasks
+    val activeLabel = stringResource(R.string.downloads_tab_active)
+    val completedLabel = stringResource(R.string.downloads_tab_completed)
 
     val hasFinished = tasks.any {
         it.status == DownloadStatus.COMPLETED ||
@@ -78,24 +90,44 @@ fun DownloadsScreen() {
             )
         },
     ) { padding ->
-        if (tasks.isEmpty()) {
-            EmptyView(
-                text = stringResource(R.string.downloads_empty),
-                modifier = Modifier.padding(padding),
-            )
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-            ) {
-                items(tasks, key = { it.id }) { task ->
-                    DownloadRow(
-                        task = task,
-                        onCancel = { repository.cancel(task.id) },
-                        onRetry = { repository.retry(task.id) },
-                        onRemove = { repository.remove(task.id) },
-                    )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
+            PrimaryTabRow(selectedTabIndex = tab) {
+                Tab(
+                    selected = tab == 0,
+                    onClick = { tab = 0 },
+                    text = { Text("$activeLabel (${activeTasks.size})") },
+                )
+                Tab(
+                    selected = tab == 1,
+                    onClick = { tab = 1 },
+                    text = { Text("$completedLabel (${completedTasks.size})") },
+                )
+            }
+            if (visibleTasks.isEmpty()) {
+                EmptyView(
+                    text = stringResource(
+                        if (tab == 0) {
+                            R.string.downloads_empty_active
+                        } else {
+                            R.string.downloads_empty_completed
+                        },
+                    ),
+                )
+            } else {
+                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    items(visibleTasks, key = { it.id }) { task ->
+                        DownloadRow(
+                            task = task,
+                            onCancel = { repository.cancel(task.id) },
+                            onContinue = { repository.continueDownload(task.id) },
+                            onRedownload = { repository.redownload(task.id) },
+                            onRemove = { repository.remove(task.id) },
+                        )
+                    }
                 }
             }
         }
@@ -106,7 +138,8 @@ fun DownloadsScreen() {
 private fun DownloadRow(
     task: DownloadTask,
     onCancel: () -> Unit,
-    onRetry: () -> Unit,
+    onContinue: () -> Unit,
+    onRedownload: () -> Unit,
     onRemove: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -180,14 +213,20 @@ private fun DownloadRow(
                     }) {
                         Text(stringResource(R.string.open))
                     }
+                    TextButton(onClick = onRedownload) {
+                        Text(stringResource(R.string.download_redownload))
+                    }
                     TextButton(onClick = onRemove) {
                         Text(stringResource(R.string.delete))
                     }
                 }
 
                 DownloadStatus.ERROR, DownloadStatus.CANCELED -> {
-                    TextButton(onClick = onRetry) {
-                        Text(stringResource(R.string.retry_download))
+                    TextButton(onClick = onContinue) {
+                        Text(stringResource(R.string.download_resume))
+                    }
+                    TextButton(onClick = onRedownload) {
+                        Text(stringResource(R.string.download_redownload))
                     }
                     TextButton(onClick = onRemove) {
                         Text(stringResource(R.string.delete))
@@ -197,6 +236,9 @@ private fun DownloadRow(
                 else -> {
                     TextButton(onClick = onCancel) {
                         Text(stringResource(R.string.cancel))
+                    }
+                    TextButton(onClick = onRedownload) {
+                        Text(stringResource(R.string.download_redownload))
                     }
                 }
             }

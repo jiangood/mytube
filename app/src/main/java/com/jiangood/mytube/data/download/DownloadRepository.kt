@@ -22,6 +22,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -109,6 +110,9 @@ class DownloadRepository(private val context: Context) {
     @Volatile
     private var maxConcurrent: Int = 3
 
+    /** Ids of tasks whose worker coroutine is currently running. */
+    private val runningTasks = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
     init {
         scope.launch {
             val saved = store.load().map { task ->
@@ -169,7 +173,57 @@ class DownloadRepository(private val context: Context) {
         persist()
     }
 
-    fun retry(id: String) {
+    fun continueDownload(id: String) {
+        _tasks.update { tasks ->
+            tasks.map {
+                if (it.id == id && it.status in setOf(DownloadStatus.CANCELED, DownloadStatus.ERROR)) {
+                    it.copy(
+                        status = DownloadStatus.QUEUED,
+                        progress = 0f,
+                        bytesPerSecond = 0L,
+                        error = null,
+                    )
+                } else {
+                    it
+                }
+            }
+        }
+        persist()
+        start()
+    }
+
+    /**
+     * Starts the task over from scratch: deletes the published file and any
+     * partial download data, then queues it again.
+     */
+    fun redownload(id: String) {
+        val task = _tasks.value.firstOrNull { it.id == id } ?: return
+        if (task.status == DownloadStatus.CANCELED || task.status == DownloadStatus.ERROR) {
+            prepareRedownload(id)
+            return
+        }
+        // Stop a running or queued task first so it cannot keep writing to the
+        // files that are about to be deleted.
+        _tasks.update { tasks ->
+            tasks.map {
+                if (it.id == id) {
+                    it.copy(status = DownloadStatus.CANCELED, bytesPerSecond = 0L)
+                } else {
+                    it
+                }
+            }
+        }
+        persist()
+        scope.launch {
+            while (runningTasks.contains(id)) delay(50)
+            prepareRedownload(id)
+        }
+    }
+
+    private fun prepareRedownload(id: String) {
+        val task = _tasks.value.firstOrNull { it.id == id } ?: return
+        deleteOutput(task)
+        clearTempFiles(id)
         _tasks.update { tasks ->
             tasks.map {
                 if (it.id == id) {
@@ -179,6 +233,7 @@ class DownloadRepository(private val context: Context) {
                         bytesPerSecond = 0L,
                         bytesDownloaded = 0L,
                         totalBytes = 0L,
+                        outputUri = null,
                         error = null,
                     )
                 } else {
@@ -201,11 +256,7 @@ class DownloadRepository(private val context: Context) {
         ) {
             cancel(id)
         }
-        if (task?.outputUri != null) {
-            runCatching {
-                context.contentResolver.delete(Uri.parse(task.outputUri), null, null)
-            }
-        }
+        task?.let { deleteOutput(it) }
         _tasks.update { tasks -> tasks.filterNot { it.id == id } }
         clearTempFiles(id)
         persist()
@@ -291,6 +342,15 @@ class DownloadRepository(private val context: Context) {
     }
 
     private suspend fun runTask(task: DownloadTask) {
+        runningTasks.add(task.id)
+        try {
+            runTaskInternal(task)
+        } finally {
+            runningTasks.remove(task.id)
+        }
+    }
+
+    private suspend fun runTaskInternal(task: DownloadTask) {
         val tempDir = File(context.cacheDir, "downloads").apply { mkdirs() }
         val extension = if (task.container == "webm") "webm" else "mp4"
         val videoFile = File(tempDir, "${task.id}-video.$extension")
@@ -620,6 +680,11 @@ class DownloadRepository(private val context: Context) {
         dir.listFiles()?.forEach { file ->
             if (file.name.startsWith("$taskId-")) runCatching { file.delete() }
         }
+    }
+
+    private fun deleteOutput(task: DownloadTask) {
+        val uri = task.outputUri ?: return
+        runCatching { context.contentResolver.delete(Uri.parse(uri), null, null) }
     }
 
     private fun buildId(videoId: String, quality: String): String {

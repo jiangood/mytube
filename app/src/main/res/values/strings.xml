@@ -52,8 +52,12 @@
     <string name="cancel">Cancel</string>
     <string name="open">Open</string>
     <string name="delete">Delete</string>
-    <string name="retry_download">Retry</string>
-    <string name="downloads_empty">Downloads will appear here.</string>
+    <string name="download_resume">Resume</string>
+    <string name="download_redownload">Redownload</string>
+    <string name="downloads_empty_active">No downloads in progress.</string>
+    <string name="downloads_empty_completed">No downloaded videos yet.</string>
+    <string name="downloads_tab_active">Downloading</string>
+    <string name="downloads_tab_completed">Downloaded</string>
     <string name="player_error">Could not play this video</string>
     <string name="settings">Settings</string>
     <string name="appearance">Appearance</string>

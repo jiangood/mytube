@@ -50,8 +50,12 @@
     <string name="cancel">取消</string>
     <string name="open">打开</string>
     <string name="delete">删除</string>
-    <string name="retry_download">重试</string>
-    <string name="downloads_empty">下载内容会显示在这里。</string>
+    <string name="download_resume">继续</string>
+    <string name="download_redownload">重新下载</string>
+    <string name="downloads_empty_active">暂无进行中的下载。</string>
+    <string name="downloads_empty_completed">还没有已下载的视频。</string>
+    <string name="downloads_tab_active">下载中</string>
+    <string name="downloads_tab_completed">已下载</string>
     <string name="player_error">无法播放此视频</string>
     <string name="settings">设置</string>
     <string name="appearance">外观</string>
