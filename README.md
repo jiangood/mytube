@@ -57,8 +57,15 @@ APK, re-signs it with v1 + v2 + v3 schemes, and publishes
 `MyTube-<version>-native.apk` plus its SHA-256 to the GitHub release. The release
 body is copied from the matching `## <version>` section in `CHANGELOG.md`, so
 update `CHANGELOG.md` before tagging; if the section is missing, the commit
-subjects since the previous tag are used instead. The `Android native CI`
-workflow runs unit tests and builds the debug APK on pushes and pull requests.
+subjects since the previous tag are used instead. The workflow fails the build
+when the tag does not match `versionName`, when `versionCode` does not increase
+past the previous tag, or when the built APK reports a different version, so a
+release can never be published under the wrong version. Each release also
+publishes a `version.json` manifest (`versionName`, `versionCode`, APK name and
+notes); the in-app updater reads it from
+`/releases/latest/download/version.json`, so update checks do not depend on
+GitHub's rate-limited API. The `Android native CI` workflow runs unit tests and
+builds the debug APK on pushes and pull requests.
 
 ## Architecture
 

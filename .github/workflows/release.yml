@@ -26,6 +26,37 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Verify release version
+        run: |
+          VERSION=$(sed -n 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' app/build.gradle.kts | head -1)
+          CODE=$(sed -n 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*\([0-9]\+\)/\1/p' app/build.gradle.kts | head -1)
+          if [ -z "$VERSION" ] || [ -z "$CODE" ]; then
+            echo "::error::Could not read versionName/versionCode from app/build.gradle.kts" >&2
+            exit 1
+          fi
+          echo "app/build.gradle.kts declares versionName $VERSION, versionCode $CODE"
+
+          if [ "$GITHUB_REF_TYPE" != "tag" ]; then
+            echo "Not a tag build; skipping tag comparison."
+            exit 0
+          fi
+
+          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match versionName $VERSION. Bump app/build.gradle.kts before tagging." >&2
+            exit 1
+          fi
+
+          PREVIOUS=$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || true)
+          if [ -n "$PREVIOUS" ]; then
+            PREVIOUS_CODE=$(git show "${PREVIOUS}:app/build.gradle.kts" \
+              | sed -n 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*\([0-9]\+\)/\1/p' | head -1)
+            if [ -n "$PREVIOUS_CODE" ] && [ "$CODE" -le "$PREVIOUS_CODE" ]; then
+              echo "::error::versionCode $CODE must be greater than $PREVIOUS_CODE from $PREVIOUS." >&2
+              exit 1
+            fi
+            echo "versionCode increased from $PREVIOUS_CODE ($PREVIOUS) to $CODE"
+          fi
+
       - name: Decode signing keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -63,9 +94,26 @@ jobs:
             --v3-signing-enabled true \
             "$APK"
 
+      - name: Verify APK version
+        run: |
+          VERSION=$(sed -n 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' app/build.gradle.kts | head -1)
+          AAPT2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -1)
+          BADGING=$("$AAPT2" dump badging app/build/outputs/apk/release/app-release.apk)
+          APK_VERSION=$(printf '%s\n' "$BADGING" | sed -n "s/^package:.*versionName='\([^']*\)'.*/\1/p" | head -1)
+          APK_CODE=$(printf '%s\n' "$BADGING" | sed -n "s/^package:.*versionCode='\([^']*\)'.*/\1/p" | head -1)
+          echo "Built APK declares versionName $APK_VERSION, versionCode $APK_CODE"
+          if [ "$APK_VERSION" != "$VERSION" ]; then
+            echo "::error::APK versionName $APK_VERSION does not match app/build.gradle.kts $VERSION." >&2
+            exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$APK_VERSION" != "${GITHUB_REF_NAME#v}" ]; then
+            echo "::error::APK versionName $APK_VERSION does not match tag $GITHUB_REF_NAME." >&2
+            exit 1
+          fi
+
       - name: Rename APK
         run: |
-          VERSION=$(grep 'versionName = ' app/build.gradle.kts | head -1 | sed 's/.*"\(.*\)".*/\1/')
+          VERSION=$(sed -n 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' app/build.gradle.kts | head -1)
           cp app/build/outputs/apk/release/app-release.apk "MyTube-${VERSION}-native.apk"
           sha256sum "MyTube-${VERSION}-native.apk" > "MyTube-${VERSION}-native.apk.sha256"
 
@@ -104,6 +152,28 @@ jobs:
               "$GITHUB_REPOSITORY" "$PREVIOUS" "$GITHUB_REF_NAME" >> "$NOTES_FILE"
           fi
 
+          # Publish a small manifest alongside the APK. The app reads it from
+          # /releases/latest/download/version.json, which needs no GitHub API
+          # quota, so update checks keep working when the API is rate limited.
+          VERSION_CODE=$(sed -n 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*\([0-9]\+\)/\1/p' app/build.gradle.kts | head -1)
+          python3 - "$VERSION" "$VERSION_CODE" "$NOTES_FILE" <<'PY'
+          import json
+          import sys
+
+          version, code, notes_file = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+          with open(notes_file, encoding="utf-8") as handle:
+              notes = handle.read()
+          manifest = {
+              "versionName": version,
+              "versionCode": code,
+              "tag": f"v{version}",
+              "apk": f"MyTube-{version}-native.apk",
+              "notes": notes,
+          }
+          with open("version.json", "w", encoding="utf-8") as handle:
+              json.dump(manifest, handle, ensure_ascii=False, indent=2)
+          PY
+
           echo "RELEASE_NOTES_FILE=$NOTES_FILE" >> "$GITHUB_ENV"
 
       - name: Create GitHub Release
@@ -115,3 +185,4 @@ jobs:
           files: |
             MyTube-*-native.apk
             MyTube-*-native.apk.sha256
+            version.json

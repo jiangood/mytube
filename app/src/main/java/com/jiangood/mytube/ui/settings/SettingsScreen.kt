@@ -341,18 +341,28 @@ fun SettingsScreen(onBack: () -> Unit, onLogsClick: () -> Unit) {
                         scope.launch {
                             val info = UpdateChecker.latest()
                             checkingUpdate = false
-                            if (info == null || !UpdateChecker.isNewer(
-                                    info.versionName,
-                                    BuildConfig.VERSION_NAME,
-                                )
-                            ) {
+                            if (info == null) {
                                 Toast.makeText(
                                     context,
-                                    R.string.up_to_date,
+                                    R.string.update_check_failed,
                                     Toast.LENGTH_SHORT,
                                 ).show()
                             } else {
-                                updateInfo = info
+                                val newer = info.versionCode?.let {
+                                    it > BuildConfig.VERSION_CODE
+                                } ?: UpdateChecker.isNewer(
+                                    info.versionName,
+                                    BuildConfig.VERSION_NAME,
+                                )
+                                if (newer) {
+                                    updateInfo = info
+                                } else {
+                                    Toast.makeText(
+                                        context,
+                                        R.string.up_to_date,
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                }
                             }
                         }
                     },
@@ -391,6 +401,9 @@ fun SettingsScreen(onBack: () -> Unit, onLogsClick: () -> Unit) {
                         scope.launch {
                             runCatching {
                                 val file = UpdateChecker.download(context, url)
+                                check(UpdateChecker.isInstallable(context, file, info)) {
+                                    "Downloaded APK is not newer than the installed version"
+                                }
                                 UpdateChecker.install(context, file)
                             }.onSuccess {
                                 updateInfo = null

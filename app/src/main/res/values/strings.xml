@@ -90,6 +90,7 @@
     <string name="update_download">Download and install</string>
     <string name="update_view_release">View on GitHub</string>
     <string name="update_failed">Could not download the update</string>
+    <string name="update_check_failed">Could not check for updates</string>
     <string name="videos">Videos</string>
     <string name="home_welcome_title">Welcome to MyTube</string>
     <string name="home_welcome_body">Search for videos and subscribe to channels. Their latest videos will appear here.</string>

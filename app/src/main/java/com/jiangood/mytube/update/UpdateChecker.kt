@@ -2,13 +2,18 @@ package com.jiangood.mytube.update
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import androidx.core.content.FileProvider
+import androidx.core.content.pm.PackageInfoCompat
+import com.jiangood.mytube.BuildConfig
 import com.jiangood.mytube.data.extractor.MyTubeDownloader
+import com.jiangood.mytube.util.AppLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -17,43 +22,82 @@ data class UpdateInfo(
     val notes: String,
     val downloadUrl: String?,
     val releaseUrl: String,
+    val versionCode: Long? = null,
 )
 
 object UpdateChecker {
 
+    private const val REPO = "jiangood/mytube"
     private const val RELEASES_URL =
-        "https://api.github.com/repos/jiangood/mytube/releases?per_page=1"
+        "https://api.github.com/repos/$REPO/releases?per_page=1"
+    private const val MANIFEST_URL =
+        "https://github.com/$REPO/releases/latest/download/version.json"
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
 
+    /**
+     * Reads the newest release from the version manifest published with every
+     * release. The manifest needs no API quota, so the check keeps working when
+     * GitHub's API is rate limited or blocked; the API remains as a fallback for
+     * older releases that did not ship a manifest yet.
+     */
     suspend fun latest(): UpdateInfo? = withContext(Dispatchers.IO) {
-        runCatching {
-            val request = Request.Builder()
-                .url(RELEASES_URL)
-                .header("Accept", "application/vnd.github+json")
-                .header("User-Agent", MyTubeDownloader.USER_AGENT)
-                .build()
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@use null
-                val body = response.body?.string() ?: return@use null
-                val releases = JSONArray(body)
-                if (releases.length() == 0) return@use null
-                val release = releases.getJSONObject(0)
-                val tag = release.optString("tag_name").removePrefix("v")
-                val assets = release.optJSONArray("assets")
-                val apkUrl = findApkUrl(assets)
-                UpdateInfo(
-                    versionName = tag,
-                    notes = release.optString("body"),
-                    downloadUrl = apkUrl,
-                    releaseUrl = release.optString("html_url"),
-                )
-            }
-        }.getOrNull()
+        fetchManifest() ?: fetchApi()
     }
+
+    private fun fetchManifest(): UpdateInfo? = runCatching {
+        val request = Request.Builder()
+            .url(MANIFEST_URL)
+            .header("User-Agent", MyTubeDownloader.USER_AGENT)
+            .build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) error("HTTP ${response.code}")
+            val json = JSONObject(response.body?.string() ?: error("Empty response"))
+            val versionName = json.optString("versionName").removePrefix("v")
+            if (versionName.isBlank()) error("Manifest has no versionName")
+            val apk = json.optString("apk")
+            val tag = json.optString("tag").ifBlank { "v$versionName" }
+            UpdateInfo(
+                versionName = versionName,
+                notes = json.optString("notes"),
+                downloadUrl = apk.takeIf { it.isNotBlank() }
+                    ?.let { "https://github.com/$REPO/releases/download/$tag/$it" },
+                releaseUrl = "https://github.com/$REPO/releases/tag/$tag",
+                versionCode = json.optLong("versionCode").takeIf { it > 0 },
+            )
+        }
+    }.onFailure {
+        AppLog.w("Update", "Version manifest unavailable: ${it.message}")
+    }.getOrNull()
+
+    private fun fetchApi(): UpdateInfo? = runCatching {
+        val request = Request.Builder()
+            .url(RELEASES_URL)
+            .header("Accept", "application/vnd.github+json")
+            .header("User-Agent", MyTubeDownloader.USER_AGENT)
+            .build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) error("HTTP ${response.code}")
+            val body = response.body?.string() ?: error("Empty response")
+            val releases = JSONArray(body)
+            if (releases.length() == 0) error("No releases")
+            val release = releases.getJSONObject(0)
+            val tag = release.optString("tag_name").removePrefix("v")
+            val assets = release.optJSONArray("assets")
+            val apkUrl = findApkUrl(assets)
+            UpdateInfo(
+                versionName = tag,
+                notes = release.optString("body"),
+                downloadUrl = apkUrl,
+                releaseUrl = release.optString("html_url"),
+            )
+        }
+    }.onFailure {
+        AppLog.w("Update", "GitHub release check failed: ${it.message}")
+    }.getOrNull()
 
     fun isNewer(remote: String, current: String): Boolean {
         val remoteParts = remote.substringBefore('-').split('.')
@@ -81,6 +125,21 @@ object UpdateChecker {
             }
             target
         }
+    }
+
+    /**
+     * Confirms the downloaded APK is actually newer than the running app and
+     * carries the version advertised by the release. Installing an APK that is
+     * not newer makes Android reject the update with a "same version" error.
+     */
+    fun isInstallable(context: Context, apk: File, expected: UpdateInfo): Boolean {
+        val archive = context.packageManager.getPackageArchiveInfo(
+            apk.absolutePath,
+            PackageManager.GET_META_DATA,
+        ) ?: return false
+        val versionCode = PackageInfoCompat.getLongVersionCode(archive)
+        val versionName = archive.versionName?.substringBefore('-').orEmpty()
+        return versionCode > BuildConfig.VERSION_CODE && versionName == expected.versionName
     }
 
     fun install(context: Context, apk: File) {

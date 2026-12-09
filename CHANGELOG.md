@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.1.5
+
+### Updates
+- Checking for updates now reads a small `version.json` manifest published with
+  each release, so it no longer fails silently when GitHub's API is rate limited
+  or unreachable. The API is still used as a fallback for older releases.
+- A failed update check now reports that it could not reach the server instead
+  of claiming the installed version is the latest.
+- Downloaded APKs are verified against the installed version and the advertised
+  release version before the installer opens, which prevents the system from
+  rejecting the update with a "same version already installed" error.
+- The release workflow now fails when the tag, `versionName`, `versionCode` and
+  built APK versions do not match, and publishes the manifest with every release.
+
 ## 2.1.4
 
 ### Fixes
