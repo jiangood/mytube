@@ -13,6 +13,7 @@ import 'package:mytube/screens/about.dart';
 import 'package:mytube/screens/settings.dart';
 import 'package:mytube/screens/watch_history.dart';
 import 'package:mytube/ui/animations/animated_icon.dart';
+import 'package:mytube/ui/components/main_menu_button.dart';
 import 'package:mytube/ui/info_item_renderer.dart';
 import 'package:mytube/ui/sheets/backup_restore.dart';
 import 'package:mytube/ui/text_styles.dart';
@@ -33,6 +34,7 @@ class _HomeLibraryState extends State<HomeLibrary> {
     return Scaffold(
       appBar: AppBar(
         systemOverlayStyle: SystemUiOverlayStyle(statusBarIconBrightness: Theme.of(context).brightness),
+        leading: const MainMenuButton(),
         title: Text(Languages.of(context)!.labelLibrary, style: bigTextStyle(context).copyWith(fontSize: 24, letterSpacing: 0.2)),
         shadowColor: Colors.transparent,
         backgroundColor: Colors.transparent,

@@ -1,14 +1,12 @@
 import 'dart:async';
 
 import 'package:animations/animations.dart';
-import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:newpipeextractor_dart/utils/url.dart';
 import 'package:provider/provider.dart';
 import 'package:receive_intent/receive_intent.dart' as intent;
-import 'package:mytube/languages/languages.dart';
 import 'package:mytube/main.dart';
 import 'package:mytube/internal/global.dart';
 import 'package:mytube/internal/media_utils.dart';
@@ -19,8 +17,6 @@ import 'package:mytube/providers/ui_provider.dart';
 import 'package:mytube/screens/home/home_default/home_default.dart';
 import 'package:mytube/screens/home/home_downloads/home_downloads.dart';
 import 'package:mytube/screens/home/home_library/home_library.dart';
-import 'package:mytube/ui/animations/animated_icon.dart';
-import 'package:mytube/ui/components/bottom_navigation_bar.dart';
 import 'package:mytube/ui/components/fancy_scaffold.dart';
 import 'package:mytube/ui/components/nested_will_pop_scope.dart';
 import 'package:mytube/ui/sheets/auto_update_notice.dart';
@@ -188,7 +184,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           if (uiProvider.onAltRoute) {
             return Future.value(true);
           } else {
-            if (uiProvider.bottomNavigationBarIndex == 0) {
+            if (uiProvider.selectedPageIndex == 0) {
               if (uiProvider.homeSearchNode.hasFocus) {
                 uiProvider.homeSearchNode.unfocus();
                 contentProvider.setState();
@@ -218,33 +214,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             );
           },
           duration: const Duration(milliseconds: 300),
-          child: screens[uiProvider.bottomNavigationBarIndex]
-        ),
-        bottomNavigationBar: MyTubeNavigation(
-          selectedIndex: uiProvider.bottomNavigationBarIndex,
-          backgroundColor: Theme.of(context).cardColor,
-          onItemTap: (int tappedIndex) {
-            setState(() {
-              uiProvider.bottomNavigationBarIndex = tappedIndex;
-            });
-          },
-          destinations: [
-            NavigationDestination(
-              icon: Icon(EvaIcons.homeOutline, color: Theme.of(context).iconTheme.color!.withOpacity(0.4)),
-              selectedIcon: const AppAnimatedIcon(EvaIcons.homeOutline),
-              label: Languages.of(context)!.labelHome,
-            ),
-            NavigationDestination(
-              icon: Icon(EvaIcons.downloadOutline, color: Theme.of(context).iconTheme.color!.withOpacity(0.4)),
-              selectedIcon: const AppAnimatedIcon(EvaIcons.downloadOutline),
-              label: Languages.of(context)!.labelDownloads,
-            ),
-            NavigationDestination(
-              icon: Icon(EvaIcons.bookOpenOutline, color: Theme.of(context).iconTheme.color!.withOpacity(0.4)),
-              selectedIcon: const AppAnimatedIcon(EvaIcons.bookOpenOutline),
-              label: Languages.of(context)!.labelLibrary,
-            ),
-          ],
+          child: screens[uiProvider.selectedPageIndex]
         ),
       ),
     );

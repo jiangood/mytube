@@ -9,6 +9,7 @@ import 'package:mytube/screens/home/home_downloads/pages/completed.dart';
 import 'package:mytube/screens/home/home_downloads/pages/queue.dart';
 import 'package:mytube/ui/animations/animated_icon.dart';
 import 'package:mytube/ui/components/custom_inkwell.dart';
+import 'package:mytube/ui/components/main_menu_button.dart';
 import 'package:mytube/ui/text_styles.dart';
 
 class HomeDownloads extends StatefulWidget {
@@ -49,7 +50,12 @@ class _HomeDownloadsState extends State<HomeDownloads> with TickerProviderStateM
           SizedBox(height: MediaQuery.of(context).padding.top+8),
           SizedBox(
             height: kToolbarHeight,
-            child: _appBar()),
+            child: Row(
+              children: [
+                const MainMenuButton(),
+                Expanded(child: _appBar()),
+              ],
+            )),
           _tabs(),
           Expanded(child: _body()),
         ],
@@ -63,7 +69,7 @@ class _HomeDownloadsState extends State<HomeDownloads> with TickerProviderStateM
         node.requestFocus();
       },
       child: Container(
-        margin: const EdgeInsets.only(left: 12, right: 12),
+        margin: const EdgeInsets.only(right: 12),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(100),
           color: Theme.of(context).cardColor

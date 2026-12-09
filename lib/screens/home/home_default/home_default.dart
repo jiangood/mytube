@@ -16,6 +16,7 @@ import 'package:mytube/screens/home/home_default/pages/video_playlists_page.dart
 import 'package:mytube/ui/animations/animated_icon.dart';
 import 'package:mytube/ui/animations/show_up.dart';
 import 'package:mytube/ui/components/custom_inkwell.dart';
+import 'package:mytube/ui/components/main_menu_button.dart';
 import 'package:mytube/ui/search_suggestions.dart';
 import 'package:mytube/ui/sheets/search_filters.dart';
 import 'package:mytube/ui/text_styles.dart';
@@ -112,9 +113,10 @@ class _HomeDefaultState extends State<HomeDefault> with TickerProviderStateMixin
     UiProvider uiProvider = Provider.of(context);
     return Row(
       children: [
+        const MainMenuButton(),
         Expanded(
           child: Container(
-            margin: const EdgeInsets.only(left: 12),
+            margin: const EdgeInsets.only(left: 4),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(100),
               color: Theme.of(context).cardColor,

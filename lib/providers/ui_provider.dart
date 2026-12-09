@@ -6,11 +6,11 @@ import 'package:mytube/ui/components/palette_loader.dart';
 
 class UiProvider extends ChangeNotifier {
 
-  // Bottom Navigation Bar Current Index
-  int _bottomNavigationBarIndex = AppSettings.defaultLandingPage.clamp(0, 2).toInt();
-  int get bottomNavigationBarIndex => _bottomNavigationBarIndex;
-  set bottomNavigationBarIndex(int value) {
-    _bottomNavigationBarIndex = value.clamp(0, 2).toInt();
+  // Currently selected main page (Home, Downloads, Library)
+  int _selectedPageIndex = AppSettings.defaultLandingPage.clamp(0, 2).toInt();
+  int get selectedPageIndex => _selectedPageIndex;
+  set selectedPageIndex(int value) {
+    _selectedPageIndex = value.clamp(0, 2).toInt();
     notifyListeners();
   }
 

@@ -22,7 +22,7 @@ class DownloadingSnackbar extends StatelessWidget {
       trailing: GestureDetector(
         onTap: () {
           uiProvider.fwController.close().then((value) {
-            uiProvider.bottomNavigationBarIndex = 1;
+            uiProvider.selectedPageIndex = 1;
           });
         },
         child: Container(
