@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:newpipeextractor_dart/models/infoItems/video.dart';
-import 'package:songtube/internal/models/content_wrapper.dart';
-import 'package:songtube/ui/players/video_player/playlist_content.dart';
-import 'package:songtube/ui/players/video_player/video_content.dart';
+import 'package:mytube/internal/models/content_wrapper.dart';
+import 'package:mytube/ui/players/video_player/playlist_content.dart';
+import 'package:mytube/ui/players/video_player/video_content.dart';
 
 class VideoPlayerExpanded extends StatefulWidget {
   const VideoPlayerExpanded({

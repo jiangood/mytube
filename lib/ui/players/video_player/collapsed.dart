@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:newpipeextractor_dart/models/infoItems/video.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/internal/models/content_wrapper.dart';
-import 'package:songtube/providers/content_provider.dart';
-import 'package:songtube/ui/animations/animated_icon.dart';
-import 'package:songtube/ui/text_styles.dart';
+import 'package:mytube/internal/models/content_wrapper.dart';
+import 'package:mytube/providers/content_provider.dart';
+import 'package:mytube/ui/animations/animated_icon.dart';
+import 'package:mytube/ui/text_styles.dart';
 
 class VideoPlayerCollapsed extends StatefulWidget {
   const VideoPlayerCollapsed({

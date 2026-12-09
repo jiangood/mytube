@@ -1,5 +1,5 @@
 name: 🐞 Issue Report
-description: Report a issue in SongTube
+description: Report a issue in MyTube
 labels: [bug]
 body:
 
@@ -37,11 +37,11 @@ body:
       required: true
 
   - type: input
-    id: songtube-version
+    id: mytube-version
     attributes:
-      label: SongTube version
+      label: MyTube version
       description: |
-        You can find your SongTube version in **Settings**.
+        You can find your MyTube version in **Settings**.
       placeholder: |
         Example: "6.4.5"
     validations:
@@ -75,7 +75,7 @@ body:
           required: true
         - label: I have written a short but informative title.
           required: true
-        - label: I have updated the app to latest version **[Latest](https://github.com/SongTube/SongTube-App/releases)**.
+        - label: I have updated the app to latest version **[Latest](https://github.com/jiangood/mytube/releases)**.
           required: true
         - label: I will fill out all of the requested information in this form.
           required: true

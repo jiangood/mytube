@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/internal/models/colors_palette.dart';
-import 'package:songtube/internal/models/content_wrapper.dart';
-import 'package:songtube/internal/models/playback_quality.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/providers/media_provider.dart';
-import 'package:songtube/ui/animations/animated_icon.dart';
-import 'package:songtube/ui/animations/animated_text.dart';
-import 'package:songtube/ui/sheets/common_sheet.dart';
-import 'package:songtube/ui/text_styles.dart';
+import 'package:mytube/internal/models/colors_palette.dart';
+import 'package:mytube/internal/models/content_wrapper.dart';
+import 'package:mytube/internal/models/playback_quality.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/providers/media_provider.dart';
+import 'package:mytube/ui/animations/animated_icon.dart';
+import 'package:mytube/ui/animations/animated_text.dart';
+import 'package:mytube/ui/sheets/common_sheet.dart';
+import 'package:mytube/ui/text_styles.dart';
 
 class PlaybackQualitySheet extends StatefulWidget {
   const PlaybackQualitySheet({

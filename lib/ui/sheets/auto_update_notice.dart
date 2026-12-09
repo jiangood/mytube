@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:line_icons/line_icons.dart';
-import 'package:songtube/internal/global.dart';
-import 'package:songtube/providers/app_settings.dart';
-import 'package:songtube/ui/components/common_sheet_widget.dart';
-import 'package:songtube/ui/sheets/common_sheet.dart';
-import 'package:songtube/ui/text_styles.dart';
-import 'package:songtube/ui/tiles/setting_tile.dart';
+import 'package:mytube/internal/global.dart';
+import 'package:mytube/providers/app_settings.dart';
+import 'package:mytube/ui/components/common_sheet_widget.dart';
+import 'package:mytube/ui/sheets/common_sheet.dart';
+import 'package:mytube/ui/text_styles.dart';
+import 'package:mytube/ui/tiles/setting_tile.dart';
 
 class AutoUpdateNoticeSheet extends StatefulWidget {
   const AutoUpdateNoticeSheet({super.key});
@@ -30,10 +30,10 @@ class _AutoUpdateNoticeSheetState extends State<AutoUpdateNoticeSheet> {
                   style: subtitleTextStyle(context, opacity: 0.6),
                   children: [
                     const TextSpan(
-                      text: 'SongTube performs an update check every time the app is opened, and its made from it\'s GitHub repo '
+                      text: 'MyTube performs an update check every time the app is opened, and its made from it\'s GitHub repo '
                     ),
                     TextSpan(
-                      text: 'https://github.com/jiangood/SongTube-App',
+                      text: 'https://github.com/jiangood/mytube',
                       style: subtitleTextStyle(context).copyWith(
                         color: Theme.of(context).primaryColor.withOpacity(0.8)
                       ),
@@ -57,7 +57,7 @@ class _AutoUpdateNoticeSheetState extends State<AutoUpdateNoticeSheet> {
                 child: SettingTileCheckbox(
                   value: AppSettings.enableInAppUpdates,
                   title: 'In-App Updates',
-                  subtitle: 'Allow songtube to check for updates in the background',
+                  subtitle: 'Allow mytube to check for updates in the background',
                   leadingIcon: LineIcons.checkCircle,
                   onChange: (value) {
                     setState(() {

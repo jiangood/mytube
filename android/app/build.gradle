@@ -11,7 +11,7 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace "com.artxdev.songtube"
+    namespace "com.jiangood.mytube"
     compileSdk flutter.compileSdkVersion
     ndkVersion flutter.ndkVersion
 
@@ -27,11 +27,11 @@ android {
     }
 
     defaultConfig {
-        applicationId "com.artxdev.songtube"
+        applicationId "com.jiangood.mytube"
         // Was 22. Flutter 3.41 requires a minimum of 24, so Android 5.1 / 6.0 are
         // no longer supported targets.
         minSdk flutter.minSdkVersion
-        resValue "string", "app_name", "SongTube"
+        resValue "string", "app_name", "MyTube"
         // Deliberately pinned to the previous value rather than
         // flutter.targetSdkVersion (36). Raising targetSdk opts the app into
         // Android 15/16 runtime behaviour -- most visibly forced edge-to-edge,
@@ -66,7 +66,7 @@ android {
         }
         debug {
             applicationIdSuffix ".dev"
-            resValue "string", "app_name", "SongDebug"
+            resValue "string", "app_name", "MyTubeDebug"
         }
     }
 }

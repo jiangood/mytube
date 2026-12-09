@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/providers/download_provider.dart';
-import 'package:songtube/ui/text_styles.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/providers/download_provider.dart';
+import 'package:mytube/ui/text_styles.dart';
 
 class DownloadsCanceledPage extends StatelessWidget {
   const DownloadsCanceledPage({super.key});

@@ -3,15 +3,15 @@ import 'package:image_fade/image_fade.dart';
 import 'package:intl/intl.dart';
 import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/providers/content_provider.dart';
-import 'package:songtube/providers/ui_provider.dart';
-import 'package:songtube/screens/channel.dart';
-import 'package:songtube/ui/components/channel_image.dart';
-import 'package:songtube/ui/components/custom_inkwell.dart';
-import 'package:songtube/ui/components/shimmer_container.dart';
-import 'package:songtube/ui/text_styles.dart';
-import 'package:songtube/ui/ui_utils.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/providers/content_provider.dart';
+import 'package:mytube/providers/ui_provider.dart';
+import 'package:mytube/screens/channel.dart';
+import 'package:mytube/ui/components/channel_image.dart';
+import 'package:mytube/ui/components/custom_inkwell.dart';
+import 'package:mytube/ui/components/shimmer_container.dart';
+import 'package:mytube/ui/text_styles.dart';
+import 'package:mytube/ui/ui_utils.dart';
 import 'package:timeago/timeago.dart' as timeago;
 
 class StreamTileCollapsed extends StatelessWidget {

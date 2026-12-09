@@ -3,19 +3,19 @@ import 'package:share_plus/share_plus.dart';
 import 'package:line_icons/line_icons.dart';
 import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/main.dart';
-import 'package:songtube/providers/content_provider.dart';
-import 'package:songtube/services/content_service.dart';
-import 'package:songtube/ui/animations/animated_icon.dart';
-import 'package:songtube/ui/info_item_renderer.dart';
-import 'package:songtube/ui/menus/download_content_menu.dart';
-import 'package:songtube/ui/sheets/add_to_stream_playlist.dart';
-import 'package:songtube/ui/sheets/common_sheet.dart';
-import 'package:songtube/ui/sheets/snack_bar.dart';
-import 'package:songtube/ui/text_styles.dart';
-import 'package:songtube/ui/ui_utils.dart';
-import 'package:songtube/internal/media_utils.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/main.dart';
+import 'package:mytube/providers/content_provider.dart';
+import 'package:mytube/services/content_service.dart';
+import 'package:mytube/ui/animations/animated_icon.dart';
+import 'package:mytube/ui/info_item_renderer.dart';
+import 'package:mytube/ui/menus/download_content_menu.dart';
+import 'package:mytube/ui/sheets/add_to_stream_playlist.dart';
+import 'package:mytube/ui/sheets/common_sheet.dart';
+import 'package:mytube/ui/sheets/snack_bar.dart';
+import 'package:mytube/ui/text_styles.dart';
+import 'package:mytube/ui/ui_utils.dart';
+import 'package:mytube/internal/media_utils.dart';
 
 class InfoItemOptions extends StatelessWidget {
   const InfoItemOptions({

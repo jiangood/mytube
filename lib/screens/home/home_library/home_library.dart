@@ -3,20 +3,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:network_info_plus/network_info_plus.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/internal/cache_utils.dart';
-import 'package:songtube/internal/global.dart';
-import 'package:songtube/internal/http_server.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/main.dart';
-import 'package:songtube/providers/media_provider.dart';
-import 'package:songtube/screens/about.dart';
-import 'package:songtube/screens/settings.dart';
-import 'package:songtube/screens/watch_history.dart';
-import 'package:songtube/ui/animations/animated_icon.dart';
-import 'package:songtube/ui/info_item_renderer.dart';
-import 'package:songtube/ui/sheets/backup_restore.dart';
-import 'package:songtube/ui/text_styles.dart';
-import 'package:songtube/ui/ui_utils.dart';
+import 'package:mytube/internal/cache_utils.dart';
+import 'package:mytube/internal/global.dart';
+import 'package:mytube/internal/http_server.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/main.dart';
+import 'package:mytube/providers/media_provider.dart';
+import 'package:mytube/screens/about.dart';
+import 'package:mytube/screens/settings.dart';
+import 'package:mytube/screens/watch_history.dart';
+import 'package:mytube/ui/animations/animated_icon.dart';
+import 'package:mytube/ui/info_item_renderer.dart';
+import 'package:mytube/ui/sheets/backup_restore.dart';
+import 'package:mytube/ui/text_styles.dart';
+import 'package:mytube/ui/ui_utils.dart';
 
 class HomeLibrary extends StatefulWidget {
   const HomeLibrary({Key? key}) : super(key: key);
@@ -137,14 +137,14 @@ class _HomeLibraryState extends State<HomeLibrary> {
                                 }
                               ),
                               const SizedBox(width: 12),
-                              Text(Languages.of(context)!.labelSongtubeLink, style: subtitleTextStyle(context, bold: true)),
+                              Text(Languages.of(context)!.labelMytubeLink, style: subtitleTextStyle(context, bold: true)),
                             ],
                           ),
                         ),
                         subtitle: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(Languages.of(context)!.labelSongtubeLinkDescription, style: subtitleTextStyle(context, opacity: 0.6).copyWith(fontSize: 13)),
+                            Text(Languages.of(context)!.labelMytubeLinkDescription, style: subtitleTextStyle(context, opacity: 0.6).copyWith(fontSize: 13)),
                             AnimatedSize(
                               duration: kAnimationDuration,
                               curve: kAnimationCurve,

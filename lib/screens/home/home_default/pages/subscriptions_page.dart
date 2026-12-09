@@ -2,16 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bounce/flutter_bounce.dart';
 import 'package:newpipeextractor_dart/models/infoItems/channel.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/internal/global.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/main.dart';
-import 'package:songtube/providers/content_provider.dart';
-import 'package:songtube/ui/animations/animated_icon.dart';
-import 'package:songtube/ui/info_item_renderer.dart';
-import 'package:songtube/ui/sheets/channel_suggestions.dart';
-import 'package:songtube/ui/text_styles.dart';
-import 'package:songtube/ui/tiles/channel_tile.dart';
-import 'package:songtube/ui/ui_utils.dart';
+import 'package:mytube/internal/global.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/main.dart';
+import 'package:mytube/providers/content_provider.dart';
+import 'package:mytube/ui/animations/animated_icon.dart';
+import 'package:mytube/ui/info_item_renderer.dart';
+import 'package:mytube/ui/sheets/channel_suggestions.dart';
+import 'package:mytube/ui/text_styles.dart';
+import 'package:mytube/ui/tiles/channel_tile.dart';
+import 'package:mytube/ui/ui_utils.dart';
 
 class SubscriptionsPage extends StatefulWidget {
   const SubscriptionsPage({super.key});

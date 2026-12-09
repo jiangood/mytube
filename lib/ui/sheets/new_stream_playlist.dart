@@ -1,16 +1,16 @@
 import 'package:iconsax/iconsax.dart';
 import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/main.dart';
-import 'package:songtube/providers/content_provider.dart';
-import 'package:songtube/ui/animations/animated_icon.dart';
-import 'package:songtube/ui/animations/animated_text.dart';
-import 'package:songtube/ui/sheets/add_to_stream_playlist.dart';
-import 'package:songtube/ui/sheets/common_sheet.dart';
-import 'package:songtube/ui/text_styles.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/main.dart';
+import 'package:mytube/providers/content_provider.dart';
+import 'package:mytube/ui/animations/animated_icon.dart';
+import 'package:mytube/ui/animations/animated_text.dart';
+import 'package:mytube/ui/sheets/add_to_stream_playlist.dart';
+import 'package:mytube/ui/sheets/common_sheet.dart';
+import 'package:mytube/ui/text_styles.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/ui/ui_utils.dart';
+import 'package:mytube/ui/ui_utils.dart';
 
 class NewStreamPlaylist extends StatefulWidget {
   const NewStreamPlaylist({

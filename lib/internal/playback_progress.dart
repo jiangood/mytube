@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:songtube/internal/global.dart';
+import 'package:mytube/internal/global.dart';
 
 /// Stores the last playback position of a video so the user can resume where
 /// they left off, even after restarting the app.

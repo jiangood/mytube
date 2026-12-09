@@ -5,12 +5,12 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:line_icons/line_icons.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/providers/app_settings.dart';
-import 'package:songtube/providers/media_provider.dart';
-import 'package:songtube/providers/ui_provider.dart';
-import 'package:songtube/ui/text_styles.dart';
-import 'package:songtube/ui/tiles/setting_tile.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/providers/app_settings.dart';
+import 'package:mytube/providers/media_provider.dart';
+import 'package:mytube/providers/ui_provider.dart';
+import 'package:mytube/ui/text_styles.dart';
+import 'package:mytube/ui/tiles/setting_tile.dart';
 
 
 class GeneralSettings extends StatefulWidget {
@@ -140,7 +140,7 @@ class _GeneralSettingsState extends State<GeneralSettings> {
         SettingTileCheckbox(
           value: AppSettings.enableInAppUpdates,
           title: 'In-App Updates',
-          subtitle: 'Allow songtube to check for updates in the background',
+          subtitle: 'Allow mytube to check for updates in the background',
           leadingIcon: LineIcons.checkCircle,
           onChange: (value) {
             setState(() {

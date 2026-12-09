@@ -4,11 +4,11 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:songtube/internal/global.dart';
-import 'package:songtube/internal/models/download/download_info.dart';
-import 'package:songtube/internal/models/download/download_item.dart';
-import 'package:songtube/internal/models/video_download.dart';
-import 'package:songtube/providers/app_settings.dart';
+import 'package:mytube/internal/global.dart';
+import 'package:mytube/internal/models/download/download_info.dart';
+import 'package:mytube/internal/models/download/download_item.dart';
+import 'package:mytube/internal/models/video_download.dart';
+import 'package:mytube/providers/app_settings.dart';
 
 class DownloadProvider extends ChangeNotifier {
 

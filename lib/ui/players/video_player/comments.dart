@@ -7,17 +7,17 @@ import 'package:intl/intl.dart';
 import 'package:line_icons/line_icons.dart';
 import 'package:newpipeextractor_dart/models/comment.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/internal/color_utils.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/providers/media_provider.dart';
-import 'package:songtube/ui/animations/animated_icon.dart';
-import 'package:songtube/ui/animations/animated_text.dart';
-import 'package:songtube/ui/animations/show_up.dart';
-import 'package:songtube/ui/components/shimmer_container.dart';
-import 'package:songtube/ui/text_styles.dart';
+import 'package:mytube/internal/color_utils.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/providers/media_provider.dart';
+import 'package:mytube/ui/animations/animated_icon.dart';
+import 'package:mytube/ui/animations/animated_text.dart';
+import 'package:mytube/ui/animations/show_up.dart';
+import 'package:mytube/ui/components/shimmer_container.dart';
+import 'package:mytube/ui/text_styles.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 import 'package:html/parser.dart';
-import 'package:songtube/internal/media_utils.dart';
+import 'package:mytube/internal/media_utils.dart';
 
 class VideoPlayerCommentsCollapsed extends StatefulWidget {
   const VideoPlayerCommentsCollapsed({

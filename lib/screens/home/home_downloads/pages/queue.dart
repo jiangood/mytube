@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/providers/download_provider.dart';
-import 'package:songtube/ui/text_styles.dart';
-import 'package:songtube/ui/tiles/download_tile.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/providers/download_provider.dart';
+import 'package:mytube/ui/text_styles.dart';
+import 'package:mytube/ui/tiles/download_tile.dart';
 
 class DownloadsQueuePage extends StatefulWidget {
   const DownloadsQueuePage({super.key});

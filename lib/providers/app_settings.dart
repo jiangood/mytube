@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:android_path_provider/android_path_provider.dart';
 import 'package:flutter/material.dart';
-import 'package:songtube/internal/global.dart';
+import 'package:mytube/internal/global.dart';
 
 // App Save Directories Keys
 const videoDirectoryKey = 'video_directory';

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:line_icons/line_icons.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/providers/app_settings.dart';
-import 'package:songtube/ui/tiles/setting_tile.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/providers/app_settings.dart';
+import 'package:mytube/ui/tiles/setting_tile.dart';
 
 class VideoPlayerSettings extends StatefulWidget {
   const VideoPlayerSettings({super.key});

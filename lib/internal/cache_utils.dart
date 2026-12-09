@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
-import 'package:songtube/internal/global.dart';
+import 'package:mytube/internal/global.dart';
 
 class CacheUtils {
 

@@ -6,15 +6,15 @@ import 'package:newpipeextractor_dart/extractors/trending.dart';
 import 'package:newpipeextractor_dart/extractors/videos.dart';
 import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/internal/cache_utils.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/providers/content_provider.dart';
-import 'package:songtube/providers/media_provider.dart';
-import 'package:songtube/ui/animations/animated_icon.dart';
-import 'package:songtube/ui/animations/fade_in.dart';
-import 'package:songtube/ui/sheets/common_sheet.dart';
-import 'package:songtube/ui/text_styles.dart';
-import 'package:songtube/ui/tiles/channel_tile.dart';
+import 'package:mytube/internal/cache_utils.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/providers/content_provider.dart';
+import 'package:mytube/providers/media_provider.dart';
+import 'package:mytube/ui/animations/animated_icon.dart';
+import 'package:mytube/ui/animations/fade_in.dart';
+import 'package:mytube/ui/sheets/common_sheet.dart';
+import 'package:mytube/ui/text_styles.dart';
+import 'package:mytube/ui/tiles/channel_tile.dart';
 
 class ChannelSuggestions extends StatefulWidget {
   const ChannelSuggestions({super.key});

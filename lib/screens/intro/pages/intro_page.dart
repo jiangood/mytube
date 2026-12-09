@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/ui/animations/show_up.dart';
-import 'package:songtube/ui/text_styles.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/ui/animations/show_up.dart';
+import 'package:mytube/ui/text_styles.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class IntroPage extends StatefulWidget {
@@ -95,7 +95,7 @@ class _IntroPageState extends State<IntroPage> {
                     style: textStyle(context).copyWith(color: Colors.white.withOpacity(0.8))
                   ),
                   TextSpan(
-                    text: "SongTube",
+                    text: "MyTube",
                     style: GoogleFonts.poppins(
                       fontWeight: FontWeight.w700,
                       fontSize: 36,

@@ -12,6 +12,7 @@
 -dontwarn android.arch.util.paging.CountedDataSource
 -dontwarn android.arch.persistence.room.paging.LimitOffsetDataSource
 -keep class com.artxdev.** { *; }
+-keep class com.jiangood.** { *; }
 -keep class androidx.lifecycle.** { *; }
 -keep class com.arthenica.flutter.** { *; }
 -dontobfuscate

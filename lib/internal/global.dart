@@ -3,8 +3,8 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:songtube/internal/models/update/update_manger.dart';
-import 'package:songtube/providers/app_settings.dart';
+import 'package:mytube/internal/models/update/update_manger.dart';
+import 'package:mytube/providers/app_settings.dart';
 
 import '../services/audio_service.dart';
 
@@ -16,8 +16,8 @@ Future<void> initGlobals() async {
   audioHandler = await AudioService.init(
     builder: () => StAudioHandler(),
     config: const AudioServiceConfig(
-      androidNotificationChannelId: 'com.artxdev.songtube',
-      androidNotificationChannelName: 'SongTube',
+      androidNotificationChannelId: 'com.jiangood.mytube',
+      androidNotificationChannelName: 'MyTube',
     ));
   packageInfo = await PackageInfo.fromPlatform();
   bool autoUpdateEnabled = sharedPreferences.getBool(enableInAppUpdatesKey) ?? true;

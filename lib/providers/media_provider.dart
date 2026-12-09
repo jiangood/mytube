@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
-import 'package:songtube/internal/global.dart';
-import 'package:songtube/internal/models/colors_palette.dart';
-import 'package:songtube/providers/app_settings.dart';
+import 'package:mytube/internal/global.dart';
+import 'package:mytube/internal/models/colors_palette.dart';
+import 'package:mytube/providers/app_settings.dart';
 
 class MediaProvider extends ChangeNotifier {
 

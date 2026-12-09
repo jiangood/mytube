@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:songtube/internal/global.dart';
-import 'package:songtube/providers/app_settings.dart';
-import 'package:songtube/screens/intro/pages/finish_page.dart';
-import 'package:songtube/screens/intro/pages/intro_page.dart';
-import 'package:songtube/screens/intro/pages/permissions_page.dart';
-import 'package:songtube/screens/intro/pages/theme_page.dart';
+import 'package:mytube/internal/global.dart';
+import 'package:mytube/providers/app_settings.dart';
+import 'package:mytube/screens/intro/pages/finish_page.dart';
+import 'package:mytube/screens/intro/pages/intro_page.dart';
+import 'package:mytube/screens/intro/pages/permissions_page.dart';
+import 'package:mytube/screens/intro/pages/theme_page.dart';
 
 class IntroScreen extends StatefulWidget {
   const IntroScreen({ Key? key }) : super(key: key);
@@ -39,7 +39,7 @@ class _IntroScreenState extends State<IntroScreen> {
 
   @override
   void initState() {
-    // Clear data from previous SongTube so we avoid getting into weird bugs
+    // Clear data from previous MyTube so we avoid getting into weird bugs
     if (appFirstRun) {
       sharedPreferences.clear();
     }

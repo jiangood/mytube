@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:songtube/internal/global.dart';
+import 'package:mytube/internal/global.dart';
 
 ThemeData lightTheme() {
   return ThemeData.light(useMaterial3: false).copyWith(

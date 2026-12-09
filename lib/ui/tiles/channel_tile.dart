@@ -2,12 +2,12 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:newpipeextractor_dart/models/infoItems/channel.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/screens/channel.dart';
-import 'package:songtube/ui/components/channel_image.dart';
-import 'package:songtube/ui/components/subscribe_text.dart';
-import 'package:songtube/ui/text_styles.dart';
-import 'package:songtube/ui/ui_utils.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/screens/channel.dart';
+import 'package:mytube/ui/components/channel_image.dart';
+import 'package:mytube/ui/components/subscribe_text.dart';
+import 'package:mytube/ui/text_styles.dart';
+import 'package:mytube/ui/ui_utils.dart';
 
 enum ChannelTileSize { small, big }
 

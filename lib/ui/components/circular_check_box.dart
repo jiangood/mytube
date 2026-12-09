@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:roundcheckbox/roundcheckbox.dart';
-import 'package:songtube/providers/media_provider.dart';
+import 'package:mytube/providers/media_provider.dart';
 
 class CircularCheckbox extends StatelessWidget {
   const CircularCheckbox({

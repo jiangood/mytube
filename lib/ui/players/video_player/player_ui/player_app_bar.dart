@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/providers/sleep_timer_provider.dart';
-import 'package:songtube/ui/animations/animated_icon.dart';
-import 'package:songtube/ui/text_styles.dart';
+import 'package:mytube/providers/sleep_timer_provider.dart';
+import 'package:mytube/ui/animations/animated_icon.dart';
+import 'package:mytube/ui/text_styles.dart';
 
 class VideoPlayerAppBar extends StatelessWidget {
   final String videoTitle;

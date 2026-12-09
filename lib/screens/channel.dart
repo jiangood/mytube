@@ -4,13 +4,13 @@ import 'package:image_fade/image_fade.dart';
 import 'package:intl/intl.dart';
 import 'package:newpipeextractor_dart/extractors/channels.dart';
 import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/ui/components/channel_image.dart';
-import 'package:songtube/ui/components/infinite_scrolling_adapter.dart';
-import 'package:songtube/ui/components/subscribe_text.dart';
-import 'package:songtube/ui/text_styles.dart';
-import 'package:songtube/ui/tiles/stream_tile.dart';
-import 'package:songtube/internal/media_utils.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/ui/components/channel_image.dart';
+import 'package:mytube/ui/components/infinite_scrolling_adapter.dart';
+import 'package:mytube/ui/components/subscribe_text.dart';
+import 'package:mytube/ui/text_styles.dart';
+import 'package:mytube/ui/tiles/stream_tile.dart';
+import 'package:mytube/internal/media_utils.dart';
 
 class ChannelPage extends StatefulWidget {
   const ChannelPage({

@@ -4,11 +4,11 @@ import 'package:flutter/foundation.dart';
 import 'package:newpipeextractor_dart/utils/httpClient.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:rxdart/rxdart.dart';
-import 'package:songtube/internal/ffmpeg/converter.dart';
-import 'package:songtube/internal/media_utils.dart';
-import 'package:songtube/internal/models/download/download_info.dart';
-import 'package:songtube/internal/models/video_download.dart';
-import 'package:songtube/providers/app_settings.dart';
+import 'package:mytube/internal/ffmpeg/converter.dart';
+import 'package:mytube/internal/media_utils.dart';
+import 'package:mytube/internal/models/download/download_info.dart';
+import 'package:mytube/internal/models/video_download.dart';
+import 'package:mytube/providers/app_settings.dart';
 import 'package:uuid/uuid.dart';
 
 /// A single video download in the download queue.

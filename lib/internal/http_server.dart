@@ -6,11 +6,11 @@ import 'package:flutter/foundation.dart';
 import 'package:newpipeextractor_dart/extractors/videos.dart';
 import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/internal/media_utils.dart';
-import 'package:songtube/internal/models/download/download_info.dart';
-import 'package:songtube/main.dart';
-import 'package:songtube/providers/content_provider.dart';
-import 'package:songtube/providers/download_provider.dart';
+import 'package:mytube/internal/media_utils.dart';
+import 'package:mytube/internal/models/download/download_info.dart';
+import 'package:mytube/main.dart';
+import 'package:mytube/providers/content_provider.dart';
+import 'package:mytube/providers/download_provider.dart';
 
 // Server port
 const _port = 1458;

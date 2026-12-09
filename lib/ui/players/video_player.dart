@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:screen_brightness/screen_brightness.dart';
-import 'package:songtube/internal/models/content_wrapper.dart';
-import 'package:songtube/providers/app_settings.dart';
-import 'package:songtube/providers/content_provider.dart';
-import 'package:songtube/providers/ui_provider.dart';
-import 'package:songtube/ui/players/video_player/collapsed.dart';
-import 'package:songtube/ui/players/video_player/expanded.dart';
-import 'package:songtube/ui/players/video_player/player_widget.dart';
+import 'package:mytube/internal/models/content_wrapper.dart';
+import 'package:mytube/providers/app_settings.dart';
+import 'package:mytube/providers/content_provider.dart';
+import 'package:mytube/providers/ui_provider.dart';
+import 'package:mytube/ui/players/video_player/collapsed.dart';
+import 'package:mytube/ui/players/video_player/expanded.dart';
+import 'package:mytube/ui/players/video_player/player_widget.dart';
 
 class VideoPlayer extends StatefulWidget {
   const VideoPlayer({super.key});

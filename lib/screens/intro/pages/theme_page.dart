@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/providers/ui_provider.dart';
-import 'package:songtube/ui/animations/show_up.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/providers/ui_provider.dart';
+import 'package:mytube/ui/animations/show_up.dart';
 
 class ThemeIntroPage extends StatefulWidget {
   const ThemeIntroPage({

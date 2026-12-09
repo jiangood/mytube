@@ -1,8 +1,8 @@
 import 'package:avatar_glow/avatar_glow.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/ui/text_styles.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/ui/text_styles.dart';
 
 import '../../internal/models/update/update_detail.dart';
 import '../../internal/models/update/update_manger.dart';
@@ -50,7 +50,7 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    "SongTube",
+                    "MyTube",
                     style: bigTextStyle(context).copyWith(fontSize: 26)
                   ),
                   Row(

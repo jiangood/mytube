@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:newpipeextractor_dart/models/infoItems/channel.dart';
 import 'package:newpipeextractor_dart/models/infoItems/playlist.dart';
 import 'package:newpipeextractor_dart/models/infoItems/video.dart';
-import 'package:songtube/ui/tiles/channel_tile.dart';
-import 'package:songtube/ui/tiles/stream_playlist_tile.dart';
-import 'package:songtube/ui/tiles/stream_tile.dart';
+import 'package:mytube/ui/tiles/channel_tile.dart';
+import 'package:mytube/ui/tiles/stream_playlist_tile.dart';
+import 'package:mytube/ui/tiles/stream_tile.dart';
 
 class InfoItemRenderer extends StatelessWidget {
   const InfoItemRenderer({

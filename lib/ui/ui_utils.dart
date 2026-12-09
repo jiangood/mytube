@@ -6,11 +6,11 @@ import 'package:flutter/services.dart';
 import 'package:newpipeextractor_dart/extractors/channels.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/internal/id_helper.dart';
-import 'package:songtube/main.dart';
+import 'package:mytube/internal/id_helper.dart';
+import 'package:mytube/main.dart';
 import 'package:http/http.dart' as http;
-import 'package:songtube/providers/ui_provider.dart';
-import 'package:songtube/ui/sheets/info_item_options.dart';
+import 'package:mytube/providers/ui_provider.dart';
+import 'package:mytube/ui/sheets/info_item_options.dart';
 
 class UiUtils {
   

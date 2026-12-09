@@ -6,11 +6,11 @@ import 'package:intl/intl.dart';
 import 'package:newpipeextractor_dart/models/videoInfo.dart';
 import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/internal/color_utils.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/providers/media_provider.dart';
-import 'package:songtube/ui/animations/animated_icon.dart';
-import 'package:songtube/ui/text_styles.dart';
+import 'package:mytube/internal/color_utils.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/providers/media_provider.dart';
+import 'package:mytube/ui/animations/animated_icon.dart';
+import 'package:mytube/ui/text_styles.dart';
 import 'package:transparent_image/transparent_image.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 

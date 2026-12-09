@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:songtube/providers/app_settings.dart';
+import 'package:mytube/providers/app_settings.dart';
 
 TextStyle defaultFontStyle = AppSettings.useSystemFontFamiliy
   ? const TextStyle()

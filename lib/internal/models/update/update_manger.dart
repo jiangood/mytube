@@ -7,10 +7,10 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:rxdart/rxdart.dart';
-import 'package:songtube/internal/global.dart';
-import 'package:songtube/internal/models/update/update_detail.dart';
-import 'package:songtube/main.dart';
-import 'package:songtube/ui/components/app_update_dialog.dart';
+import 'package:mytube/internal/global.dart';
+import 'package:mytube/internal/models/update/update_detail.dart';
+import 'package:mytube/main.dart';
+import 'package:mytube/ui/components/app_update_dialog.dart';
 
 class AppUpdateManger {
   static final BehaviorSubject<double?> downloadProgress =
@@ -84,8 +84,8 @@ class AppUpdateManger {
     var headers = {
       "Accept": "application/vnd.github.v3+json",
     };
-    const songTube = "https://api.github.com/repos/jiangood/SongTube-App/releases";
-    var repoUrl = Uri.parse(songTube);
+    const myTube = "https://api.github.com/repos/jiangood/mytube/releases";
+    var repoUrl = Uri.parse(myTube);
     try {
       var response = await client.get(repoUrl, headers: headers);
       if (response.body.isNotEmpty && response.body.trim() != "[]") {
@@ -136,10 +136,10 @@ class AppUpdateManger {
     return fileName;
   }
 
-  /// Create a folder (SongTube) at download
+  /// Create a folder (MyTube) at download
   static Future<String> _createDir() async {
     final path =
-        Directory("${await AndroidPathProvider.downloadsPath}/SongTube");
+        Directory("${await AndroidPathProvider.downloadsPath}/MyTube");
     if (!(await path.exists())) {
       await path.create();
     }

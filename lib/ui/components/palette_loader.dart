@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
-import 'package:songtube/internal/media_utils.dart';
-import 'package:songtube/internal/models/colors_palette.dart';
+import 'package:mytube/internal/media_utils.dart';
+import 'package:mytube/internal/models/colors_palette.dart';
 
 class PaletteLoader extends StatefulWidget {
   const PaletteLoader({

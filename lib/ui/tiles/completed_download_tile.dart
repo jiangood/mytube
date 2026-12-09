@@ -4,15 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:songtube/internal/models/video_download.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/main.dart';
-import 'package:songtube/providers/content_provider.dart';
-import 'package:songtube/providers/download_provider.dart';
-import 'package:songtube/ui/sheets/common_sheet.dart';
-import 'package:songtube/ui/components/common_sheet_widget.dart';
-import 'package:songtube/ui/text_styles.dart';
-import 'package:songtube/ui/ui_utils.dart';
+import 'package:mytube/internal/models/video_download.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/main.dart';
+import 'package:mytube/providers/content_provider.dart';
+import 'package:mytube/providers/download_provider.dart';
+import 'package:mytube/ui/sheets/common_sheet.dart';
+import 'package:mytube/ui/components/common_sheet_widget.dart';
+import 'package:mytube/ui/text_styles.dart';
+import 'package:mytube/ui/ui_utils.dart';
 import 'package:transparent_image/transparent_image.dart';
 
 /// A simple tile used to list completed video downloads.
@@ -74,7 +74,7 @@ class CompletedDownloadTile extends StatelessWidget {
   void _share() {
     SharePlus.instance.share(ShareParams(
       title: video.title,
-      text: '${video.title} - ${video.uploader ?? 'Unknown'}\n\nShared from SongTube',
+      text: '${video.title} - ${video.uploader ?? 'Unknown'}\n\nShared from MyTube',
       files: [XFile(video.id, mimeType: 'video/*')],
     ));
   }

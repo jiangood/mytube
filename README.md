@@ -1,8 +1,9 @@
-# SongTube (Video Client Fork)
+# MyTube
 
-A fork of [SongTube](https://github.com/SongTube/SongTube-App) focused on being a
-**video client**. The original app bundled a full music player; this fork removes
-the music/audio-only features and keeps the video experience.
+MyTube is a video client for YouTube, forked from
+[SongTube](https://github.com/SongTube/SongTube-App). The original app bundled a
+full music player; this fork removes the music/audio-only features and keeps the
+video experience.
 
 ## Features
 
@@ -19,7 +20,7 @@ the music/audio-only features and keeps the video experience.
 + Picture-in-Picture support
 + Download videos up to full quality
 + Custom download folder for videos
-+ SongTube Link support (open/download videos from the browser extension)
++ MyTube Link support (open/download videos from the browser extension)
 + System, Light & Dark themes
 + UI customizations
 + English and Simplified Chinese languages
@@ -37,7 +38,7 @@ The following music-oriented features were intentionally removed in this fork:
 
 ## Build
 
-This fork targets Android only. Requirements: Flutter 3.x and the Android SDK.
+MyTube targets Android only. Requirements: Flutter 3.x and the Android SDK.
 
 Some older plugins are not AGP 9-ready. After fetching dependencies, run the
 compatibility patch once, then build:
@@ -47,6 +48,10 @@ flutter pub get
 ./tool/patch_agp9_plugins.sh
 flutter build apk
 ```
+
+Official releases are built by GitHub Actions from `v*` tags. The APK is signed
+with the release keystore stored in the repository secrets, and the workflow
+verifies the certificate fingerprint before publishing.
 
 ## Credits
 

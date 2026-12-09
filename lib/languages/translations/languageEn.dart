@@ -1,4 +1,4 @@
-import 'package:songtube/languages/languages.dart';
+import 'package:mytube/languages/languages.dart';
 
 class LanguageEn extends Languages {
 
@@ -132,9 +132,9 @@ class LanguageEn extends Languages {
   @override
   String get labelBackupAndRestoreDescription => 'Save or resture all of your local data';
   @override
-  String get labelSongtubeLink => 'SongTube Link';
+  String get labelMytubeLink => 'MyTube Link';
   @override
-  String get labelSongtubeLinkDescription => 'Allow the SongTube browser extension to detect this device';
+  String get labelMytubeLinkDescription => 'Allow the MyTube browser extension to detect this device';
   @override
   String get labelSeeMore => 'See more';
   @override
@@ -144,7 +144,7 @@ class LanguageEn extends Languages {
   @override
   String get labelEnjoyTheApp => 'Enjoy the\nApp';
   @override
-  String get labelSongtubeIsBackDescription => 'SongTube is back with a cleaner look and set of features, have fun watching videos!';
+  String get labelMytubeIsBackDescription => 'MyTube is back with a cleaner look and set of features, have fun watching videos!';
   @override
   String get labelLetsGo => 'Let\'s go';
   @override

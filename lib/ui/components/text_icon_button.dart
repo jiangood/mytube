@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:songtube/ui/animations/animated_text.dart';
-import 'package:songtube/ui/components/custom_inkwell.dart';
-import 'package:songtube/ui/text_styles.dart';
+import 'package:mytube/ui/animations/animated_text.dart';
+import 'package:mytube/ui/components/custom_inkwell.dart';
+import 'package:mytube/ui/text_styles.dart';
 
 class TextIconButton extends StatelessWidget {
   const TextIconButton({

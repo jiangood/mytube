@@ -5,15 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:newpipeextractor_dart/extractors/channels.dart';
 import 'package:newpipeextractor_dart/extractors/search.dart';
 import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
-import 'package:songtube/internal/models/channel_subscription.dart';
-import 'package:songtube/providers/app_settings.dart';
-import 'package:songtube/internal/global.dart';
-import 'package:songtube/internal/models/channel_data.dart';
-import 'package:songtube/internal/models/content_wrapper.dart';
-import 'package:songtube/main.dart';
-import 'package:songtube/services/content_service.dart';
-import 'package:songtube/ui/sheets/video_preview_sheet.dart';
-import 'package:songtube/ui/ui_utils.dart';
+import 'package:mytube/internal/models/channel_subscription.dart';
+import 'package:mytube/providers/app_settings.dart';
+import 'package:mytube/internal/global.dart';
+import 'package:mytube/internal/models/channel_data.dart';
+import 'package:mytube/internal/models/content_wrapper.dart';
+import 'package:mytube/main.dart';
+import 'package:mytube/services/content_service.dart';
+import 'package:mytube/ui/sheets/video_preview_sheet.dart';
+import 'package:mytube/ui/ui_utils.dart';
 
 class ContentProvider extends ChangeNotifier {
 

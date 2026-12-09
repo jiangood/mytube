@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:image_fade/image_fade.dart';
-import 'package:songtube/internal/models/video_preview.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/ui/components/common_sheet_widget.dart';
-import 'package:songtube/ui/sheets/common_sheet.dart';
-import 'package:songtube/ui/text_styles.dart';
+import 'package:mytube/internal/models/video_preview.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/ui/components/common_sheet_widget.dart';
+import 'package:mytube/ui/sheets/common_sheet.dart';
+import 'package:mytube/ui/text_styles.dart';
 
 import '../components/shimmer_container.dart';
 

@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
-import 'package:songtube/internal/cache_utils.dart';
-import 'package:songtube/internal/global.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/main.dart';
-import 'package:songtube/providers/content_provider.dart';
-import 'package:songtube/ui/components/common_sheet_widget.dart';
-import 'package:songtube/ui/info_item_renderer.dart';
-import 'package:songtube/ui/sheets/common_sheet.dart';
-import 'package:songtube/ui/text_styles.dart';
-import 'package:songtube/ui/ui_utils.dart';
+import 'package:mytube/internal/cache_utils.dart';
+import 'package:mytube/internal/global.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/main.dart';
+import 'package:mytube/providers/content_provider.dart';
+import 'package:mytube/ui/components/common_sheet_widget.dart';
+import 'package:mytube/ui/info_item_renderer.dart';
+import 'package:mytube/ui/sheets/common_sheet.dart';
+import 'package:mytube/ui/text_styles.dart';
+import 'package:mytube/ui/ui_utils.dart';
 
 class WatchHistoryPage extends StatefulWidget {
   const WatchHistoryPage({

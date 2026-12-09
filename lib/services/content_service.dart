@@ -9,7 +9,7 @@ import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:validators/validators.dart';
 import 'package:http/http.dart' as http;
-import 'package:songtube/internal/media_utils.dart';
+import 'package:mytube/internal/media_utils.dart';
 
 class ContentService {
 

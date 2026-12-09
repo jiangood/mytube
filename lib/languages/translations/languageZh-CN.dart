@@ -1,4 +1,4 @@
-import 'package:songtube/languages/languages.dart';
+import 'package:mytube/languages/languages.dart';
 
 class LanguageZhCN extends Languages {
 
@@ -132,9 +132,9 @@ class LanguageZhCN extends Languages {
   @override
   String get labelBackupAndRestoreDescription => '保存或恢复你的本地数据';
   @override
-  String get labelSongtubeLink => 'SongTube 链接';
+  String get labelMytubeLink => 'MyTube 链接';
   @override
-  String get labelSongtubeLinkDescription => '允许 SongTube 浏览器扩展检测此设备';
+  String get labelMytubeLinkDescription => '允许 MyTube 浏览器扩展检测此设备';
   @override
   String get labelSeeMore => '查看更多';
   @override
@@ -144,7 +144,7 @@ class LanguageZhCN extends Languages {
   @override
   String get labelEnjoyTheApp => '使用愉快';
   @override
-  String get labelSongtubeIsBackDescription => 'SongTube 已回归！更干净的外观和一系列功能，尽情观看视频吧！';
+  String get labelMytubeIsBackDescription => 'MyTube 已回归！更干净的外观和一系列功能，尽情观看视频吧！';
   @override
   String get labelLetsGo => '开始吧';
   @override

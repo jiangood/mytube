@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:songtube/internal/global.dart';
-import 'package:songtube/languages/translations/languageEn.dart';
-import 'package:songtube/languages/translations/languageZh-CN.dart';
-import 'package:songtube/main.dart';
+import 'package:mytube/internal/global.dart';
+import 'package:mytube/languages/translations/languageEn.dart';
+import 'package:mytube/languages/translations/languageZh-CN.dart';
+import 'package:mytube/main.dart';
 
-/// Multi-Language Support for SongTube, for new Languages to be supported
+/// Multi-Language Support for MyTube, for new Languages to be supported
 /// a new [File] in this project [languages/translations] folder needs to be
 /// created named: [language<Code>.dart], you can then copy the contents
 /// of any other already supported Language and adapt/translate it to your
@@ -157,13 +157,13 @@ abstract class Languages {
   String get labelWatchHistoryDescription;
   String get labelBackupAndRestore;
   String get labelBackupAndRestoreDescription;
-  String get labelSongtubeLink;
-  String get labelSongtubeLinkDescription;
+  String get labelMytubeLink;
+  String get labelMytubeLinkDescription;
   String get labelSeeMore;
   String get labelPleaseWaitAMoment;
   String get labelWeAreDone;
   String get labelEnjoyTheApp;
-  String get labelSongtubeIsBackDescription;
+  String get labelMytubeIsBackDescription;
   String get labelLetsGo;
   String get labelPoweredBy;
   String get labelGetStarted;
@@ -272,5 +272,5 @@ Locale _locale(String languageCode) {
 
 void changeLanguage(BuildContext context, String selectedLanguageCode) async {
   var locale = setLocale(selectedLanguageCode);
-  SongTube.setLocale(context, locale);
+  MyTube.setLocale(context, locale);
 }

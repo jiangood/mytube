@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/internal/global.dart';
-import 'package:songtube/providers/media_provider.dart';
+import 'package:mytube/internal/global.dart';
+import 'package:mytube/providers/media_provider.dart';
 
 class AnimatedText extends StatelessWidget {
   const AnimatedText(this.text, {

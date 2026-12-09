@@ -7,12 +7,12 @@ import 'package:flutter/material.dart';
 import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
 import 'package:pick_or_save/pick_or_save.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/internal/cache_utils.dart';
+import 'package:mytube/internal/cache_utils.dart';
 
-import 'package:songtube/internal/models/channel_subscription.dart';
-import 'package:songtube/internal/models/video_download.dart';
-import 'package:songtube/providers/content_provider.dart';
-import 'package:songtube/providers/download_provider.dart';
+import 'package:mytube/internal/models/channel_subscription.dart';
+import 'package:mytube/internal/models/video_download.dart';
+import 'package:mytube/providers/content_provider.dart';
+import 'package:mytube/providers/download_provider.dart';
 
 class BackupModel {
 
@@ -50,7 +50,7 @@ class BackupModel {
       subscriptions: contentProvider.channelSubscriptions,
       downloads: downloadProvider.downloadedVideos,
     ).toJson();
-    String fileName = 'songtube_backup-${DateTime.now().toString()}.json';
+    String fileName = 'mytube_backup-${DateTime.now().toString()}.json';
     final result = await PickOrSave().fileSaver(params: FileSaverParams(
       saveFiles: [
         SaveFileInfo(

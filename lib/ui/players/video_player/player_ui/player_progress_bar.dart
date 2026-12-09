@@ -2,9 +2,9 @@ import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:newpipeextractor_dart/models/streamSegment.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/providers/media_provider.dart';
-import 'package:songtube/ui/text_styles.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/providers/media_provider.dart';
+import 'package:mytube/ui/text_styles.dart';
 
 class VideoPlayerProgressBar extends StatefulWidget {
   final Duration position;

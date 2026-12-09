@@ -8,23 +8,23 @@ import 'package:flutter/services.dart';
 import 'package:newpipeextractor_dart/utils/url.dart';
 import 'package:provider/provider.dart';
 import 'package:receive_intent/receive_intent.dart' as intent;
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/main.dart';
-import 'package:songtube/internal/global.dart';
-import 'package:songtube/internal/media_utils.dart';
-import 'package:songtube/providers/app_settings.dart';
-import 'package:songtube/providers/content_provider.dart';
-import 'package:songtube/providers/ui_provider.dart';
-import 'package:songtube/screens/home/home_default/home_default.dart';
-import 'package:songtube/screens/home/home_downloads/home_downloads.dart';
-import 'package:songtube/screens/home/home_library/home_library.dart';
-import 'package:songtube/ui/animations/animated_icon.dart';
-import 'package:songtube/ui/components/bottom_navigation_bar.dart';
-import 'package:songtube/ui/components/fancy_scaffold.dart';
-import 'package:songtube/ui/components/nested_will_pop_scope.dart';
-import 'package:songtube/ui/sheets/auto_update_notice.dart';
-import 'package:songtube/ui/sheets/disclaimer.dart';
-import 'package:songtube/ui/ui_utils.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/main.dart';
+import 'package:mytube/internal/global.dart';
+import 'package:mytube/internal/media_utils.dart';
+import 'package:mytube/providers/app_settings.dart';
+import 'package:mytube/providers/content_provider.dart';
+import 'package:mytube/providers/ui_provider.dart';
+import 'package:mytube/screens/home/home_default/home_default.dart';
+import 'package:mytube/screens/home/home_downloads/home_downloads.dart';
+import 'package:mytube/screens/home/home_library/home_library.dart';
+import 'package:mytube/ui/animations/animated_icon.dart';
+import 'package:mytube/ui/components/bottom_navigation_bar.dart';
+import 'package:mytube/ui/components/fancy_scaffold.dart';
+import 'package:mytube/ui/components/nested_will_pop_scope.dart';
+import 'package:mytube/ui/sheets/auto_update_notice.dart';
+import 'package:mytube/ui/sheets/disclaimer.dart';
+import 'package:mytube/ui/ui_utils.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -215,7 +215,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           duration: const Duration(milliseconds: 300),
           child: screens[uiProvider.bottomNavigationBarIndex]
         ),
-        bottomNavigationBar: SongTubeNavigation(
+        bottomNavigationBar: MyTubeNavigation(
           selectedIndex: uiProvider.bottomNavigationBarIndex,
           backgroundColor: Theme.of(context).cardColor,
           onItemTap: (int tappedIndex) {

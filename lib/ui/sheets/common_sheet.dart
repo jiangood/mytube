@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:songtube/internal/global.dart';
-import 'package:songtube/ui/sheet_phill.dart';
+import 'package:mytube/internal/global.dart';
+import 'package:mytube/ui/sheet_phill.dart';
 
 class CommonSheet extends StatelessWidget {
   const CommonSheet({

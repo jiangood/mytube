@@ -1,4 +1,4 @@
-package com.artxdev.songtube;
+package com.jiangood.mytube;
 
 import com.ryanheise.audioservice.AudioServiceActivity;
 

@@ -8,17 +8,17 @@ import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
 import 'package:newpipeextractor_dart/utils/httpClient.dart';
 import 'package:provider/provider.dart';
 import 'package:roundcheckbox/roundcheckbox.dart';
-import 'package:songtube/internal/models/download/download_info.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/providers/download_provider.dart';
-import 'package:songtube/providers/media_provider.dart';
-import 'package:songtube/ui/animations/animated_icon.dart';
-import 'package:songtube/ui/animations/animated_text.dart';
-import 'package:songtube/ui/sheets/common_sheet.dart';
-import 'package:songtube/ui/sheets/downloading_snackbar.dart';
-import 'package:songtube/ui/sheets/snack_bar.dart';
-import 'package:songtube/ui/text_styles.dart';
-import 'package:songtube/internal/media_utils.dart';
+import 'package:mytube/internal/models/download/download_info.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/providers/download_provider.dart';
+import 'package:mytube/providers/media_provider.dart';
+import 'package:mytube/ui/animations/animated_icon.dart';
+import 'package:mytube/ui/animations/animated_text.dart';
+import 'package:mytube/ui/sheets/common_sheet.dart';
+import 'package:mytube/ui/sheets/downloading_snackbar.dart';
+import 'package:mytube/ui/sheets/snack_bar.dart';
+import 'package:mytube/ui/text_styles.dart';
+import 'package:mytube/internal/media_utils.dart';
 
 class VideoDownloadMenu extends StatefulWidget {
   final YoutubeVideo video;

@@ -4,17 +4,17 @@ import 'package:flutter/material.dart';
 import 'package:image_fade/image_fade.dart';
 import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/main.dart';
-import 'package:songtube/providers/content_provider.dart';
-import 'package:songtube/providers/ui_provider.dart';
-import 'package:songtube/ui/animations/animated_icon.dart';
-import 'package:songtube/ui/components/custom_inkwell.dart';
-import 'package:songtube/ui/components/shimmer_container.dart';
-import 'package:songtube/ui/sheets/info_item_options.dart';
-import 'package:songtube/ui/text_styles.dart';
-import 'package:songtube/ui/ui_utils.dart';
-import 'package:songtube/internal/media_utils.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/main.dart';
+import 'package:mytube/providers/content_provider.dart';
+import 'package:mytube/providers/ui_provider.dart';
+import 'package:mytube/ui/animations/animated_icon.dart';
+import 'package:mytube/ui/components/custom_inkwell.dart';
+import 'package:mytube/ui/components/shimmer_container.dart';
+import 'package:mytube/ui/sheets/info_item_options.dart';
+import 'package:mytube/ui/text_styles.dart';
+import 'package:mytube/ui/ui_utils.dart';
+import 'package:mytube/internal/media_utils.dart';
 
 class PlaylistTileCollapsed extends StatelessWidget {
   const PlaylistTileCollapsed({

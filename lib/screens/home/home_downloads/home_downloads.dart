@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_keyboard_visibility/flutter_keyboard_visibility.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/providers/download_provider.dart';
-import 'package:songtube/providers/media_provider.dart';
-import 'package:songtube/screens/home/home_downloads/pages/canceled.dart';
-import 'package:songtube/screens/home/home_downloads/pages/completed.dart';
-import 'package:songtube/screens/home/home_downloads/pages/queue.dart';
-import 'package:songtube/ui/animations/animated_icon.dart';
-import 'package:songtube/ui/components/custom_inkwell.dart';
-import 'package:songtube/ui/text_styles.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/providers/download_provider.dart';
+import 'package:mytube/providers/media_provider.dart';
+import 'package:mytube/screens/home/home_downloads/pages/canceled.dart';
+import 'package:mytube/screens/home/home_downloads/pages/completed.dart';
+import 'package:mytube/screens/home/home_downloads/pages/queue.dart';
+import 'package:mytube/ui/animations/animated_icon.dart';
+import 'package:mytube/ui/components/custom_inkwell.dart';
+import 'package:mytube/ui/text_styles.dart';
 
 class HomeDownloads extends StatefulWidget {
   const HomeDownloads({Key? key}) : super(key: key);

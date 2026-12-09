@@ -2,17 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bounce/flutter_bounce.dart';
 import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/internal/global.dart';
-import 'package:songtube/internal/models/content_wrapper.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/providers/content_provider.dart';
-import 'package:songtube/providers/media_provider.dart';
-import 'package:songtube/ui/animations/animated_icon.dart';
-import 'package:songtube/ui/components/slideable_panel.dart';
-import 'package:songtube/ui/players/video_player/video_content.dart';
-import 'package:songtube/ui/sheet_phill.dart';
-import 'package:songtube/ui/text_styles.dart';
-import 'package:songtube/ui/tiles/stream_tile.dart';
+import 'package:mytube/internal/global.dart';
+import 'package:mytube/internal/models/content_wrapper.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/providers/content_provider.dart';
+import 'package:mytube/providers/media_provider.dart';
+import 'package:mytube/ui/animations/animated_icon.dart';
+import 'package:mytube/ui/components/slideable_panel.dart';
+import 'package:mytube/ui/players/video_player/video_content.dart';
+import 'package:mytube/ui/sheet_phill.dart';
+import 'package:mytube/ui/text_styles.dart';
+import 'package:mytube/ui/tiles/stream_tile.dart';
 
 class VideoPlayerPlaylistContent extends StatefulWidget {
   const VideoPlayerPlaylistContent({

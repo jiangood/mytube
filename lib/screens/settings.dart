@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/providers/media_provider.dart';
-import 'package:songtube/screens/settings/download_settings.dart';
-import 'package:songtube/screens/settings/general_settings.dart';
-import 'package:songtube/screens/settings/pages_settings.dart';
-import 'package:songtube/screens/settings/video_player_settings.dart';
-import 'package:songtube/ui/text_styles.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/providers/media_provider.dart';
+import 'package:mytube/screens/settings/download_settings.dart';
+import 'package:mytube/screens/settings/general_settings.dart';
+import 'package:mytube/screens/settings/pages_settings.dart';
+import 'package:mytube/screens/settings/video_player_settings.dart';
+import 'package:mytube/ui/text_styles.dart';
 
 class ConfigurationScreen extends StatefulWidget {
   const ConfigurationScreen({super.key});

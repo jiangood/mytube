@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:songtube/services/content_service.dart';
-import 'package:songtube/ui/components/shimmer_container.dart';
-import 'package:songtube/ui/ui_utils.dart';
+import 'package:mytube/services/content_service.dart';
+import 'package:mytube/ui/components/shimmer_container.dart';
+import 'package:mytube/ui/ui_utils.dart';
 import 'package:transparent_image/transparent_image.dart';
 
 class ChannelImage extends StatelessWidget {

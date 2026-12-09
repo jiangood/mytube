@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/ui/animations/animated_text.dart';
-import 'package:songtube/ui/components/common_sheet_widget.dart';
-import 'package:songtube/ui/sheets/common_sheet.dart';
-import 'package:songtube/ui/text_styles.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/ui/animations/animated_text.dart';
+import 'package:mytube/ui/components/common_sheet_widget.dart';
+import 'package:mytube/ui/sheets/common_sheet.dart';
+import 'package:mytube/ui/text_styles.dart';
 
 class DisclaimerSheet extends StatelessWidget {
   const DisclaimerSheet({super.key});

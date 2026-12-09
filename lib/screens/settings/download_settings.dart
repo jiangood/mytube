@@ -3,10 +3,10 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/providers/app_settings.dart';
-import 'package:songtube/internal/global.dart';
-import 'package:songtube/ui/tiles/setting_tile.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/providers/app_settings.dart';
+import 'package:mytube/internal/global.dart';
+import 'package:mytube/ui/tiles/setting_tile.dart';
 
 class DownloadSettings extends StatefulWidget {
   const DownloadSettings({super.key});

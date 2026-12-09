@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/ui/animations/show_up.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/ui/animations/show_up.dart';
 
 class FinishIntroPage extends StatefulWidget {
   const FinishIntroPage({
@@ -58,7 +58,7 @@ class _FinishIntroPageState extends State<FinishIntroPage> {
             ShowUpTransition(
               delay: const Duration(milliseconds: 200),
               child: Text(
-                Languages.of(context)!.labelSongtubeIsBackDescription,
+                Languages.of(context)!.labelMytubeIsBackDescription,
                 style: GoogleFonts.poppins(
                   fontWeight: FontWeight.w600,
                   fontSize: 20,

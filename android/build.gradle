@@ -30,7 +30,7 @@ subprojects {
 // or updated upstream. Run `./gradlew :app:assembleRelease --dry-run` and grep
 // for "agp8-shim" to see the current list.
 //
-// The SongTube git dependencies used to need this too; they now set a
+// The MyTube git dependencies used to need this too; they now set a
 // namespace themselves (video_player 2.3.0, apk_installer 0.0.3,
 // newpipeextractor_dart master a9260df).
 //

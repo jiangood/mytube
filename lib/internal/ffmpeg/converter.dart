@@ -7,7 +7,7 @@ import 'package:ffmpeg_kit_flutter_new_audio/ffmpeg_kit.dart';
 import 'package:ffmpeg_kit_flutter_new_audio/ffmpeg_session.dart';
 import 'package:ffmpeg_kit_flutter_new_audio/ffprobe_kit.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:songtube/internal/media_utils.dart';
+import 'package:mytube/internal/media_utils.dart';
 
 /// FFmpeg helper used by the download pipeline.
 ///

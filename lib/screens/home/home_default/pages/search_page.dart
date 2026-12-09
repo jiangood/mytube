@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/providers/content_provider.dart';
-import 'package:songtube/ui/components/infinite_scrolling_adapter.dart';
-import 'package:songtube/ui/info_item_renderer.dart';
-import 'package:songtube/ui/tiles/channel_tile.dart';
-import 'package:songtube/ui/tiles/shimmer_tile.dart';
+import 'package:mytube/providers/content_provider.dart';
+import 'package:mytube/ui/components/infinite_scrolling_adapter.dart';
+import 'package:mytube/ui/info_item_renderer.dart';
+import 'package:mytube/ui/tiles/channel_tile.dart';
+import 'package:mytube/ui/tiles/shimmer_tile.dart';
 
 class SearchPage extends StatelessWidget {
   const SearchPage({super.key});

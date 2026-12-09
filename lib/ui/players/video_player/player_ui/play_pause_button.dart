@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:songtube/ui/animations/animated_icon.dart';
+import 'package:mytube/ui/animations/animated_icon.dart';
 
 class VideoPlayerPlayPauseButton extends StatelessWidget {
   final bool isPlaying;

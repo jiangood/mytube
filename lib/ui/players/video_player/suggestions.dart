@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/providers/app_settings.dart';
-import 'package:songtube/providers/content_provider.dart';
-import 'package:songtube/ui/info_item_renderer.dart';
+import 'package:mytube/providers/app_settings.dart';
+import 'package:mytube/providers/content_provider.dart';
+import 'package:mytube/ui/info_item_renderer.dart';
 
 class VideoPlayerSuggestions extends StatefulWidget {
   const VideoPlayerSuggestions({

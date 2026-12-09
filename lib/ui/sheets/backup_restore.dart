@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
-import 'package:songtube/internal/models/backup_model.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/ui/animations/animated_icon.dart';
-import 'package:songtube/ui/sheets/common_sheet.dart';
-import 'package:songtube/ui/sheets/snack_bar.dart';
-import 'package:songtube/ui/text_styles.dart';
+import 'package:mytube/internal/models/backup_model.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/ui/animations/animated_icon.dart';
+import 'package:mytube/ui/sheets/common_sheet.dart';
+import 'package:mytube/ui/sheets/snack_bar.dart';
+import 'package:mytube/ui/text_styles.dart';
 
 class BackupRestoreSheet extends StatelessWidget {
   const BackupRestoreSheet({super.key});

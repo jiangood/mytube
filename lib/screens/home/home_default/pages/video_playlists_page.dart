@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/providers/content_provider.dart';
-import 'package:songtube/providers/ui_provider.dart';
-import 'package:songtube/ui/text_styles.dart';
-import 'package:songtube/ui/tiles/stream_playlist_tile.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/providers/content_provider.dart';
+import 'package:mytube/providers/ui_provider.dart';
+import 'package:mytube/ui/text_styles.dart';
+import 'package:mytube/ui/tiles/stream_playlist_tile.dart';
 
 class VideoPlaylistPage extends StatelessWidget {
   const VideoPlaylistPage({super.key});

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:songtube/internal/global.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/ui/animations/show_up.dart';
+import 'package:mytube/internal/global.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/ui/animations/show_up.dart';
 
 class PermissionIntroPage extends StatefulWidget {
   const PermissionIntroPage({

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:songtube/main.dart';
-import 'package:songtube/ui/animations/animated_icon.dart';
-import 'package:songtube/ui/sheet_phill.dart';
-import 'package:songtube/ui/text_styles.dart';
+import 'package:mytube/main.dart';
+import 'package:mytube/ui/animations/animated_icon.dart';
+import 'package:mytube/ui/sheet_phill.dart';
+import 'package:mytube/ui/text_styles.dart';
 
 void showSnackbar({required Widget customSnackBar}) {
   ScaffoldMessenger.of(snackbarKey.currentContext!).clearSnackBars();

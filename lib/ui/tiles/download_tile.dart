@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:songtube/internal/models/download/download_item.dart';
-import 'package:songtube/ui/animations/animated_text.dart';
-import 'package:songtube/ui/text_styles.dart';
+import 'package:mytube/internal/models/download/download_item.dart';
+import 'package:mytube/ui/animations/animated_text.dart';
+import 'package:mytube/ui/text_styles.dart';
 import 'package:transparent_image/transparent_image.dart';
 
 class DownloadQueueTile extends StatefulWidget {

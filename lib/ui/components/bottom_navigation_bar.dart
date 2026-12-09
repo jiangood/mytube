@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
-class SongTubeNavigation extends StatefulWidget {
+class MyTubeNavigation extends StatefulWidget {
   final List<NavigationDestination> destinations;
   final NavigationDestinationLabelBehavior? labelBehavior;
   final int selectedIndex;
   final void Function(int index) onItemTap;
   final Color? backgroundColor;
 
-  const SongTubeNavigation({
+  const MyTubeNavigation({
     Key? key,
     required this.onItemTap,
     required this.destinations,
@@ -17,10 +17,10 @@ class SongTubeNavigation extends StatefulWidget {
   }) : super(key: key);
 
   @override
-  State<SongTubeNavigation> createState() => _SongTubeNavigationState();
+  State<MyTubeNavigation> createState() => _MyTubeNavigationState();
 }
 
-class _SongTubeNavigationState extends State<SongTubeNavigation> {
+class _MyTubeNavigationState extends State<MyTubeNavigation> {
   late int _selectedIndex;
 
   @override

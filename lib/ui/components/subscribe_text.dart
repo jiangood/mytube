@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/internal/models/channel_subscription.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/providers/content_provider.dart';
-import 'package:songtube/ui/animations/animated_text.dart';
-import 'package:songtube/ui/text_styles.dart';
+import 'package:mytube/internal/models/channel_subscription.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/providers/content_provider.dart';
+import 'package:mytube/ui/animations/animated_text.dart';
+import 'package:mytube/ui/text_styles.dart';
 
 class ChannelSubscribeText extends StatefulWidget {
   final String channelName;

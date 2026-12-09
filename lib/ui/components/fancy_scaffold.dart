@@ -5,11 +5,11 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/internal/global.dart';
-import 'package:songtube/providers/app_settings.dart';
-import 'package:songtube/providers/content_provider.dart';
-import 'package:songtube/providers/ui_provider.dart';
-import 'package:songtube/ui/animations/show_up.dart';
+import 'package:mytube/internal/global.dart';
+import 'package:mytube/providers/app_settings.dart';
+import 'package:mytube/providers/content_provider.dart';
+import 'package:mytube/providers/ui_provider.dart';
+import 'package:mytube/ui/animations/show_up.dart';
 import 'package:uuid/uuid.dart';
 
 enum FloatingWidgetState{

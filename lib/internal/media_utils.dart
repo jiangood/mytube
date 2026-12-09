@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart';
 import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
 import 'package:palette_generator/palette_generator.dart';
-import 'package:songtube/internal/global.dart';
-import 'package:songtube/internal/models/colors_palette.dart';
+import 'package:mytube/internal/global.dart';
+import 'package:mytube/internal/models/colors_palette.dart';
 
 /// Palette cache key for a given media id.
 String paletteId(String id) =>

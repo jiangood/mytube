@@ -4,9 +4,9 @@ import 'package:eva_icons_flutter/eva_icons_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
-import 'package:songtube/providers/content_provider.dart';
-import 'package:songtube/ui/animations/animated_icon.dart';
-import 'package:songtube/ui/text_styles.dart';
+import 'package:mytube/providers/content_provider.dart';
+import 'package:mytube/ui/animations/animated_icon.dart';
+import 'package:mytube/ui/text_styles.dart';
 
 class SearchSuggestions extends StatefulWidget {
   const SearchSuggestions({

@@ -3,13 +3,13 @@ import 'package:iconsax/iconsax.dart';
 import 'package:line_icons/line_icons.dart';
 import 'package:newpipeextractor_dart/extractors/videos.dart';
 import 'package:newpipeextractor_dart/newpipeextractor_dart.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/internal/global.dart';
-import 'package:songtube/ui/animations/animated_icon.dart';
-import 'package:songtube/ui/menus/download_menu/video.dart';
-import 'package:songtube/ui/sheets/common_sheet.dart';
-import 'package:songtube/ui/text_styles.dart';
-import 'package:songtube/ui/ui_utils.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/internal/global.dart';
+import 'package:mytube/ui/animations/animated_icon.dart';
+import 'package:mytube/ui/menus/download_menu/video.dart';
+import 'package:mytube/ui/sheets/common_sheet.dart';
+import 'package:mytube/ui/text_styles.dart';
+import 'package:mytube/ui/ui_utils.dart';
 
 class DownloadContentMenu extends StatefulWidget {
   const DownloadContentMenu({

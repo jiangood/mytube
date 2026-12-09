@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:line_icons/line_icons.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/ui/tiles/setting_tile.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/ui/tiles/setting_tile.dart';
 
 import '../../providers/app_settings.dart';
 

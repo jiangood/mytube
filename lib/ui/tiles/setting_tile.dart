@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:songtube/internal/global.dart';
-import 'package:songtube/providers/media_provider.dart';
-import 'package:songtube/ui/animations/animated_icon.dart';
-import 'package:songtube/ui/components/circular_check_box.dart';
-import 'package:songtube/ui/text_styles.dart';
+import 'package:mytube/internal/global.dart';
+import 'package:mytube/providers/media_provider.dart';
+import 'package:mytube/ui/animations/animated_icon.dart';
+import 'package:mytube/ui/components/circular_check_box.dart';
+import 'package:mytube/ui/text_styles.dart';
 
 class SettingTile extends StatelessWidget {
   const SettingTile({

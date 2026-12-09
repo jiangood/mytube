@@ -6,24 +6,24 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:receive_intent/receive_intent.dart' as intent;
-import 'package:songtube/providers/app_settings.dart';
-import 'package:songtube/internal/global.dart';
-import 'package:songtube/languages/languages.dart';
-import 'package:songtube/providers/content_provider.dart';
-import 'package:songtube/providers/download_provider.dart';
-import 'package:songtube/providers/media_provider.dart';
-import 'package:songtube/providers/sleep_timer_provider.dart';
-import 'package:songtube/providers/ui_provider.dart';
-import 'package:songtube/screens/home/home.dart';
-import 'package:songtube/screens/intro/intro.dart';
-import 'package:songtube/ui/components/fancy_scaffold.dart';
-import 'package:songtube/ui/components/nested_will_pop_scope.dart';
-import 'package:songtube/ui/components/palette_loader.dart';
-import 'package:songtube/ui/components/scroll_behaviour.dart';
-import 'package:songtube/ui/players/video_player.dart';
-import 'package:songtube/ui/themes/adaptive.dart';
-import 'package:songtube/ui/themes/dark.dart';
-import 'package:songtube/ui/themes/light.dart';
+import 'package:mytube/providers/app_settings.dart';
+import 'package:mytube/internal/global.dart';
+import 'package:mytube/languages/languages.dart';
+import 'package:mytube/providers/content_provider.dart';
+import 'package:mytube/providers/download_provider.dart';
+import 'package:mytube/providers/media_provider.dart';
+import 'package:mytube/providers/sleep_timer_provider.dart';
+import 'package:mytube/providers/ui_provider.dart';
+import 'package:mytube/screens/home/home.dart';
+import 'package:mytube/screens/intro/intro.dart';
+import 'package:mytube/ui/components/fancy_scaffold.dart';
+import 'package:mytube/ui/components/nested_will_pop_scope.dart';
+import 'package:mytube/ui/components/palette_loader.dart';
+import 'package:mytube/ui/components/scroll_behaviour.dart';
+import 'package:mytube/ui/players/video_player.dart';
+import 'package:mytube/ui/themes/adaptive.dart';
+import 'package:mytube/ui/themes/dark.dart';
+import 'package:mytube/ui/themes/light.dart';
 
 final internalNavigatorKey = GlobalKey<NavigatorState>();
 final navigatorKey = GlobalKey<NavigatorState>();
@@ -63,22 +63,22 @@ void main() async {
   // }
 
   // Run App
-  runApp(SongTube(initIntent: initIntent));
+  runApp(MyTube(initIntent: initIntent));
 }
 
-class SongTube extends StatefulWidget {
-  const SongTube({this.initIntent, Key? key}) : super(key: key);
+class MyTube extends StatefulWidget {
+  const MyTube({this.initIntent, Key? key}) : super(key: key);
   final intent.Intent? initIntent;
   static void setLocale(BuildContext context, Locale newLocale) {
-    var state = context.findAncestorStateOfType<_SongTubeState>();
+    var state = context.findAncestorStateOfType<_MyTubeState>();
     state!.setLocale(newLocale);
   }
 
   @override
-  State<SongTube> createState() => _SongTubeState();
+  State<MyTube> createState() => _MyTubeState();
 }
 
-class _SongTubeState extends State<SongTube> {
+class _MyTubeState extends State<MyTube> {
 
   // Intent
   intent.Intent? get initIntent => widget.initIntent;

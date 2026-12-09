@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:songtube/internal/global.dart';
-import 'package:songtube/providers/app_settings.dart';
-import 'package:songtube/ui/components/fancy_scaffold.dart';
-import 'package:songtube/ui/components/palette_loader.dart';
+import 'package:mytube/internal/global.dart';
+import 'package:mytube/providers/app_settings.dart';
+import 'package:mytube/ui/components/fancy_scaffold.dart';
+import 'package:mytube/ui/components/palette_loader.dart';
 
 class UiProvider extends ChangeNotifier {
 
