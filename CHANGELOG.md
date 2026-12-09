@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.4.0
+
+### Player
+- Removed the video description from the portrait playback page.
+- Reduced the video title size so it takes less vertical space.
+
 ## 2.3.0
 
 ### Player
