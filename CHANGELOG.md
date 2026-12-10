@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.7.0
+
+### Blacklist
+- Channels, videos and keywords can be blocked from a video's overflow menu or
+  managed in Settings → Blacklist.
+- Blocked channels, videos and keywords are hidden from search results, the
+  subscription feed and related videos, with blocked keywords matching both
+  titles and channel names.
+
+### Downloads
+- Downloads pause when connectivity drops and resume automatically on the next
+  network, keeping already downloaded data instead of starting over.
+- Expired stream URLs are refreshed instead of failing the download.
+- Completed downloads open by tapping the row.
+
 ## 2.6.1
 
 ### Downloads
