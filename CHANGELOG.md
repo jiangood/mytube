@@ -1,6 +1,17 @@
 # Changelog
 
-## Unreleased
+## 2.8.0
+
+### Downloads
+- The quality list now starts on the best available resolution and hides
+  anything below 720p unless the video has nothing higher.
+- Audio tracks are sorted by language, with the device language or the one
+  chosen in Settings shown first. Tracks for the same language are reduced to
+  the best quality stream so the list stays short and easy to pick from.
+
+### Blacklist
+- The blacklist now blocks channels only; video and keyword blocking were
+  removed.
 
 ### Read video
 - AI summaries now work out of the box with a built-in free service that needs
