@@ -108,6 +108,8 @@
     <string name="blacklist_channels">Blocked channels</string>
     <string name="block_channel">Block this channel</string>
     <string name="blocked">Blocked</string>
+    <string name="unblock_channel">Unblock this channel</string>
+    <string name="unblocked">Unblocked</string>
     <string name="download_settings">Downloads</string>
     <string name="max_simultaneous_downloads">Maximum simultaneous downloads</string>
     <string name="in_app_updates">In-app updates</string>

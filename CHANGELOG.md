@@ -1,5 +1,29 @@
 # Changelog
 
+## 2.8.1
+
+### Blacklist
+- Channels can now be blocked or unblocked directly from the top bar of the
+  channel page, with the blocked state reflected by the icon.
+
+### Player
+- The listen page now fits on one screen. Artwork shrinks with the available
+  height, and in landscape the artwork and track details sit side by side, so
+  the transport, speed and sleep-timer controls no longer need scrolling.
+
+### Downloads
+- The download options sheet opens fully expanded and shows quality and
+  audio-track choices as fixed-height radio rows, keeping the download button
+  visible.
+
+### Read video
+- Captions load from the track URL as extracted (TTML) first, then fall back
+  through WebVTT, JSON3 and SRV3 until one format parses. Legacy SRV
+  transcripts and TTML clock timings are now understood instead of showing
+  "Couldn't load captions".
+- A failed caption load can be retried from the notice, and the in-app log
+  records the HTTP status and a response preview for diagnosis.
+
 ## 2.8.0
 
 ### Downloads

@@ -1,5 +1,6 @@
 package com.jiangood.mytube.ui.channel
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +17,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -39,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,7 +81,9 @@ fun ChannelScreen(
     val library = rememberLibraryRepository()
     val libraryData by library.data.collectAsStateWithLifecycle(initialValue = LibraryData())
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val isSubscribed = libraryData.subscriptions.any { it.channelId == channelId }
+    val isBlocked = libraryData.blockedChannels.any { it.channelId == channelId }
     var tab by rememberSaveable { mutableIntStateOf(0) }
 
     LaunchedEffect(channelId) { viewModel.load(channelId) }
@@ -109,6 +115,33 @@ fun ChannelScreen(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                },
+                actions = {
+                    IconButton(
+                        onClick = {
+                            scope.launch {
+                                if (isBlocked) {
+                                    library.unblockChannel(channelId)
+                                    Toast.makeText(context, R.string.unblocked, Toast.LENGTH_SHORT).show()
+                                } else {
+                                    library.blockChannel(channelId, state.name, state.avatarUrl)
+                                    Toast.makeText(context, R.string.blocked, Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        },
+                    ) {
+                        Icon(
+                            imageVector = if (isBlocked) Icons.Filled.Block else Icons.Outlined.Block,
+                            contentDescription = stringResource(
+                                if (isBlocked) R.string.unblock_channel else R.string.block_channel,
+                            ),
+                            tint = if (isBlocked) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                    }
                 },
             )
         },

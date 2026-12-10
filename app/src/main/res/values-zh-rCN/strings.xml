@@ -106,6 +106,8 @@
     <string name="blacklist_channels">屏蔽的频道</string>
     <string name="block_channel">屏蔽此频道</string>
     <string name="blocked">已屏蔽</string>
+    <string name="unblock_channel">取消屏蔽此频道</string>
+    <string name="unblocked">已取消屏蔽</string>
     <string name="download_settings">下载</string>
     <string name="max_simultaneous_downloads">最大同时下载数</string>
     <string name="in_app_updates">应用内更新</string>
