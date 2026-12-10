@@ -52,6 +52,10 @@
     <string name="delete">删除</string>
     <string name="download_resume">继续</string>
     <string name="download_redownload">重新下载</string>
+    <string name="download_progress">%1$d%%</string>
+    <string name="download_options_failed">无法加载下载选项</string>
+    <string name="download_delete_title">删除下载？</string>
+    <string name="download_delete_message">这将从本设备删除已下载的视频文件。</string>
     <string name="downloads_empty_active">暂无进行中的下载。</string>
     <string name="downloads_empty_completed">还没有已下载的视频。</string>
     <string name="downloads_tab_active">下载中</string>

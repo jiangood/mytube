@@ -24,13 +24,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -48,12 +46,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import com.jiangood.mytube.R
-import com.jiangood.mytube.data.model.VideoDetails
 import com.jiangood.mytube.data.model.VideoItem
-import com.jiangood.mytube.ui.rememberContentRepository
 import com.jiangood.mytube.ui.rememberDownloadRepository
 import com.jiangood.mytube.ui.rememberLibraryRepository
 import com.jiangood.mytube.ui.viewCountLabel
@@ -211,15 +206,12 @@ private fun VideoMenu(
 ) {
     val context = LocalContext.current
     val library = rememberLibraryRepository()
-    val contentRepository = rememberContentRepository()
     val downloadRepository = rememberDownloadRepository()
     val scope = rememberCoroutineScope()
     val shareTitle = stringResource(R.string.share)
     val downloadStarted = stringResource(R.string.download_started)
-    val downloadFailed = stringResource(R.string.download_error)
     var expanded by remember { mutableStateOf(false) }
-    var preparingDownload by remember { mutableStateOf(false) }
-    var downloadDetails by remember { mutableStateOf<VideoDetails?>(null) }
+    var downloadVideoId by remember { mutableStateOf<String?>(null) }
 
     Box {
         IconButton(onClick = { expanded = true }) {
@@ -248,19 +240,9 @@ private fun VideoMenu(
             if (!item.isLive) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.download)) },
-                    enabled = !preparingDownload,
                     onClick = {
                         expanded = false
-                        preparingDownload = true
-                        scope.launch {
-                            try {
-                                downloadDetails = contentRepository.video(item.videoId)
-                            } catch (error: Exception) {
-                                Toast.makeText(context, downloadFailed, Toast.LENGTH_SHORT).show()
-                            } finally {
-                                preparingDownload = false
-                            }
-                        }
+                        downloadVideoId = item.videoId
                     },
                 )
             }
@@ -284,36 +266,17 @@ private fun VideoMenu(
         }
     }
 
-    val details = downloadDetails
-    if (details != null) {
-        DownloadSheet(
-            details = details,
-            selectedAudioIndex = 0,
-            onDownload = { quality ->
+    val downloadId = downloadVideoId
+    if (downloadId != null) {
+        DownloadOptionsSheet(
+            videoId = downloadId,
+            onDownload = { details, quality ->
                 downloadRepository.enqueue(details, quality)
                 Toast.makeText(context, downloadStarted, Toast.LENGTH_SHORT).show()
-                downloadDetails = null
+                downloadVideoId = null
             },
-            onDismiss = { downloadDetails = null },
+            onDismiss = { downloadVideoId = null },
         )
-    }
-
-    if (preparingDownload) {
-        Dialog(onDismissRequest = { }) {
-            Surface(shape = RoundedCornerShape(16.dp)) {
-                Row(
-                    modifier = Modifier.padding(24.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(24.dp),
-                        strokeWidth = 2.dp,
-                    )
-                    Text(stringResource(R.string.loading))
-                }
-            }
-        }
     }
 }
 

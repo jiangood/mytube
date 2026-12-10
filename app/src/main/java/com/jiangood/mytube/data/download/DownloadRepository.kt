@@ -193,6 +193,35 @@ class DownloadRepository(private val context: Context) {
     }
 
     /**
+     * Restarts a task with a newly chosen quality: updates everything tied to
+     * the stream, then deletes the old file and partial data before queueing
+     * it again.
+     */
+    fun redownload(id: String, details: VideoDetails, quality: VideoQuality) {
+        if (_tasks.value.none { it.id == id }) return
+        val container = if (quality.videoUrl.contains("webm", true)) "webm" else "mp4"
+        _tasks.update { tasks ->
+            tasks.map {
+                if (it.id == id) {
+                    it.copy(
+                        title = details.title,
+                        uploader = details.uploader,
+                        thumbnailUrl = details.thumbnailUrl,
+                        qualityLabel = quality.label,
+                        videoUrl = quality.videoUrl,
+                        audioUrl = quality.audioUrl,
+                        container = container,
+                    )
+                } else {
+                    it
+                }
+            }
+        }
+        persist()
+        redownload(id)
+    }
+
+    /**
      * Starts the task over from scratch: deletes the published file and any
      * partial download data, then queues it again.
      */

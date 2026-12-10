@@ -141,7 +141,8 @@ import com.jiangood.mytube.playback.PlaybackCommands
 import com.jiangood.mytube.playback.PlaybackService
 import com.jiangood.mytube.playback.PlaybackStateHolder
 import com.jiangood.mytube.playback.SleepTimer
-import com.jiangood.mytube.ui.components.DownloadSheet
+import com.jiangood.mytube.ui.components.DownloadOptionsSheet
+import com.jiangood.mytube.ui.components.audioTrackDescription
 import com.jiangood.mytube.ui.components.VideoCard
 import com.jiangood.mytube.ui.rememberContentRepository
 import com.jiangood.mytube.ui.rememberDownloadRepository
@@ -778,10 +779,10 @@ private fun PlayerContent(
     }
 
     if (showDownloadSheet) {
-        DownloadSheet(
+        DownloadOptionsSheet(
             details = details,
-            selectedAudioIndex = selectedAudioIndex,
-            onDownload = { quality ->
+            initialAudioIndex = selectedAudioIndex,
+            onDownload = { _, quality ->
                 downloadRepository.enqueue(details, quality)
                 Toast.makeText(
                     context,
@@ -1488,24 +1489,6 @@ private fun SpeedSheet(
             }
         }
     }
-}
-
-@Composable
-private fun audioTrackDescription(track: AudioTrack): String {
-    val bitrate = if (track.bitrate > 0) {
-        stringResource(R.string.audio_bitrate, track.bitrate)
-    } else {
-        ""
-    }
-    val dub = stringResource(R.string.audio_dub)
-    val descriptive = stringResource(R.string.audio_description)
-    val parts = buildList {
-        if (bitrate.isNotEmpty()) add(bitrate)
-        track.language?.let(::add)
-        if (track.kind == AudioTrackKind.DUBBED) add(dub)
-        if (track.kind == AudioTrackKind.DESCRIPTIVE) add(descriptive)
-    }
-    return parts.joinToString(" · ")
 }
 
 private fun isNearEnd(positionMs: Long, durationMs: Long): Boolean {

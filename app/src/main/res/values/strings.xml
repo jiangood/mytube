@@ -54,6 +54,10 @@
     <string name="delete">Delete</string>
     <string name="download_resume">Resume</string>
     <string name="download_redownload">Redownload</string>
+    <string name="download_progress">%1$d%%</string>
+    <string name="download_options_failed">Couldn\'t load download options</string>
+    <string name="download_delete_title">Delete download?</string>
+    <string name="download_delete_message">This removes the downloaded file from this device.</string>
     <string name="downloads_empty_active">No downloads in progress.</string>
     <string name="downloads_empty_completed">No downloaded videos yet.</string>
     <string name="downloads_tab_active">Downloading</string>
