@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -77,26 +76,10 @@ fun DownloadsScreen(
     val activeLabel = stringResource(R.string.downloads_tab_active)
     val completedLabel = stringResource(R.string.downloads_tab_completed)
 
-    val hasFinished = tasks.any {
-        it.status == DownloadStatus.COMPLETED ||
-            it.status == DownloadStatus.CANCELED ||
-            it.status == DownloadStatus.ERROR
-    }
-
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.nav_downloads)) },
-                actions = {
-                    if (hasFinished) {
-                        IconButton(onClick = { repository.clearFinished() }) {
-                            Icon(
-                                Icons.Outlined.DeleteSweep,
-                                contentDescription = stringResource(R.string.clear_completed),
-                            )
-                        }
-                    }
-                },
             )
         },
     ) { padding ->
