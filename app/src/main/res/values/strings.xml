@@ -137,6 +137,7 @@
     <string name="fullscreen">Fullscreen</string>
     <string name="exit_fullscreen">Exit fullscreen</string>
     <string name="playback_speed">Playback speed</string>
+    <string name="playback_speed_with_value">Playback speed (%1$sx)</string>
     <string name="quality_audio">Quality and audio</string>
     <string name="picture_in_picture">Picture-in-picture</string>
     <string name="playback_failed">Couldn\'t play this video. Please try again.</string>

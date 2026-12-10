@@ -56,7 +56,6 @@ import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -70,9 +69,13 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -95,6 +98,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -1208,86 +1212,106 @@ private fun VideoInfoHeader(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 12.dp)
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            AssistChip(
+            InfoActionButton(
+                icon = if (isFavorite) {
+                    Icons.Filled.Favorite
+                } else {
+                    Icons.Outlined.FavoriteBorder
+                },
+                contentDescription = stringResource(
+                    if (isFavorite) R.string.saved else R.string.save,
+                ),
                 onClick = onToggleFavorite,
-                label = {
-                    Text(
-                        stringResource(
-                            if (isFavorite) R.string.saved else R.string.save,
-                        ),
-                    )
+                tint = if (isFavorite) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
                 },
-                leadingIcon = {
-                    Icon(
-                        imageVector = if (isFavorite) {
-                            Icons.Filled.Favorite
-                        } else {
-                            Icons.Outlined.FavoriteBorder
-                        },
-                        contentDescription = null,
-                    )
-                },
+                modifier = Modifier.weight(1f),
             )
-            AssistChip(
+            InfoActionButton(
+                icon = Icons.Outlined.MenuBook,
+                contentDescription = stringResource(R.string.read_video),
                 onClick = onRead,
-                label = { Text(stringResource(R.string.read_video)) },
-                leadingIcon = {
-                    Icon(Icons.Outlined.MenuBook, contentDescription = null)
-                },
+                modifier = Modifier.weight(1f),
             )
             if (!localPlayback && details.qualities.isNotEmpty()) {
-                AssistChip(
+                InfoActionButton(
+                    icon = Icons.Outlined.Tune,
+                    contentDescription = stringResource(R.string.quality_audio),
                     onClick = onQuality,
-                    label = { Text(stringResource(R.string.quality_audio)) },
-                    leadingIcon = {
-                        Icon(Icons.Outlined.Tune, contentDescription = null)
-                    },
+                    modifier = Modifier.weight(1f),
                 )
             }
-            AssistChip(
+            InfoActionButton(
+                icon = Icons.Outlined.Speed,
+                contentDescription = stringResource(
+                    R.string.playback_speed_with_value,
+                    formatSpeed(speed),
+                ),
                 onClick = onSpeed,
-                label = {
-                    Text(stringResource(R.string.speed_value, formatSpeed(speed)))
-                },
-                leadingIcon = {
-                    Icon(Icons.Outlined.Speed, contentDescription = null)
-                },
+                modifier = Modifier.weight(1f),
             )
             if (!localPlayback && details.qualities.isNotEmpty()) {
-                AssistChip(
+                InfoActionButton(
+                    icon = Icons.Outlined.Download,
+                    contentDescription = stringResource(R.string.download),
                     onClick = onDownload,
-                    label = { Text(stringResource(R.string.download)) },
-                    leadingIcon = {
-                        Icon(Icons.Outlined.Download, contentDescription = null)
-                    },
+                    modifier = Modifier.weight(1f),
                 )
             }
-            AssistChip(
+            InfoActionButton(
+                icon = Icons.Outlined.Headphones,
+                contentDescription = stringResource(R.string.listen_mode),
                 onClick = onListen,
-                label = { Text(stringResource(R.string.listen_mode)) },
-                leadingIcon = {
-                    Icon(Icons.Outlined.Headphones, contentDescription = null)
-                },
+                modifier = Modifier.weight(1f),
             )
             if (pipSupported) {
-                AssistChip(
+                InfoActionButton(
+                    icon = Icons.Outlined.PictureInPictureAlt,
+                    contentDescription = stringResource(R.string.picture_in_picture),
                     onClick = onPip,
-                    label = { Text(stringResource(R.string.picture_in_picture)) },
-                    leadingIcon = {
-                        Icon(Icons.Outlined.PictureInPictureAlt, contentDescription = null)
-                    },
+                    modifier = Modifier.weight(1f),
                 )
             }
-            AssistChip(
+            InfoActionButton(
+                icon = Icons.Outlined.Share,
+                contentDescription = stringResource(R.string.share),
                 onClick = onShare,
-                label = { Text(stringResource(R.string.share)) },
-                leadingIcon = {
-                    Icon(Icons.Outlined.Share, contentDescription = null)
-                },
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun InfoActionButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+) {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+        tooltip = {
+            PlainTooltip {
+                Text(contentDescription)
+            }
+        },
+        state = rememberTooltipState(),
+        modifier = modifier,
+    ) {
+        IconButton(onClick = onClick) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = tint,
+                modifier = Modifier.size(22.dp),
             )
         }
     }
