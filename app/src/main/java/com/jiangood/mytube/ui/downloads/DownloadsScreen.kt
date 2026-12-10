@@ -2,6 +2,7 @@ package com.jiangood.mytube.ui.downloads
 
 import android.text.format.Formatter
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -168,8 +169,18 @@ private fun DownloadRow(
     val context = LocalContext.current
     var menuExpanded by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    val canOpen = task.status == DownloadStatus.COMPLETED && task.outputUri != null
 
-    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(
+                enabled = canOpen,
+                onClickLabel = stringResource(R.string.open),
+                onClick = onOpen,
+            )
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             AsyncImage(
                 model = task.thumbnailUrl,
@@ -239,14 +250,7 @@ private fun DownloadRow(
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 when (task.status) {
-                    DownloadStatus.COMPLETED -> {
-                        TextButton(
-                            onClick = onOpen,
-                            enabled = task.outputUri != null,
-                        ) {
-                            Text(stringResource(R.string.open))
-                        }
-                    }
+                    DownloadStatus.COMPLETED -> Unit
 
                     DownloadStatus.ERROR, DownloadStatus.CANCELED -> {
                         TextButton(onClick = onContinue) {
@@ -256,7 +260,7 @@ private fun DownloadRow(
 
                     else -> {
                         TextButton(onClick = onCancel) {
-                            Text(stringResource(R.string.cancel))
+                            Text(stringResource(R.string.download_pause))
                         }
                     }
                 }
@@ -318,7 +322,11 @@ private fun DownloadRow(
 @Composable
 private fun progressText(task: DownloadTask, context: android.content.Context): String {
     return when (task.status) {
-        DownloadStatus.QUEUED -> stringResource(R.string.download_queued)
+        DownloadStatus.QUEUED -> if (task.waitingForNetwork) {
+            stringResource(R.string.download_waiting_network)
+        } else {
+            stringResource(R.string.download_queued)
+        }
         DownloadStatus.DOWNLOADING -> buildString {
             if (task.bytesPerSecond > 0) {
                 append(
@@ -360,6 +368,10 @@ private fun progressText(task: DownloadTask, context: android.content.Context): 
             }
 
         DownloadStatus.CANCELED -> stringResource(R.string.download_canceled)
-        DownloadStatus.ERROR -> stringResource(R.string.download_error)
+        DownloadStatus.ERROR -> if (task.waitingForNetwork) {
+            stringResource(R.string.download_waiting_network)
+        } else {
+            stringResource(R.string.download_error)
+        }
     }
 }

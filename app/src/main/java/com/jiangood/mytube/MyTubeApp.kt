@@ -56,7 +56,7 @@ class AppContainer(private val application: Application) {
         LibraryRepository(LibraryStore(appContext))
     }
     val downloadRepository: DownloadRepository by lazy {
-        DownloadRepository(appContext)
+        DownloadRepository(appContext, settingsRepository, contentRepository)
     }
     val settingsRepository: SettingsRepository by lazy {
         SettingsRepository(appContext)

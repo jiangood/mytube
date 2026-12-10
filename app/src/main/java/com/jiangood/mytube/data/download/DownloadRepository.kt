@@ -14,10 +14,10 @@ import androidx.core.content.ContextCompat
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.jiangood.mytube.data.extractor.MyTubeDownloader
+import com.jiangood.mytube.data.local.SettingsRepository
 import com.jiangood.mytube.data.model.VideoDetails
 import com.jiangood.mytube.data.model.VideoQuality
-import com.jiangood.mytube.util.parseContentRangeTotal
+import com.jiangood.mytube.data.repo.ContentRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,16 +26,19 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import java.io.File
-import java.io.FileOutputStream
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.zip.CRC32
 
@@ -69,7 +72,19 @@ data class DownloadTask(
     val outputUri: String? = null,
     val error: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
+    /** NewPipe itag of the selected video stream, used to refresh signed URLs. */
+    val itag: Int = 0,
+    /** Label of the selected audio track, so a dubbed track survives a URL refresh. */
+    val audioTrackLabel: String? = null,
+    /** When [videoUrl]/[audioUrl] were last resolved from the extractor. */
+    val urlsRefreshedAt: Long? = null,
+    /** True while an interrupted download waits for connectivity to return. */
+    val waitingForNetwork: Boolean = false,
 )
+
+/** An IOException raised while transferring bytes, as opposed to muxing or saving. */
+private class DownloadTransportException(message: String?, cause: Throwable) :
+    IOException(message, cause)
 
 private val Context.downloadDataStore by preferencesDataStore(name = "mytube_downloads")
 
@@ -92,17 +107,31 @@ class DownloadStore(private val context: Context) {
     }
 }
 
-class DownloadRepository(private val context: Context) {
+class DownloadRepository(
+    private val context: Context,
+    private val settingsRepository: SettingsRepository? = null,
+    private val contentRepository: ContentRepository? = null,
+) {
 
     private val store = DownloadStore(context)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
         .build()
+    private val downloader = RangeDownloader(client)
+    private val networkMonitor = NetworkMonitor(context)
+    private val tempDir = File(context.cacheDir, "downloads")
+    private val persistMutex = Mutex()
 
     private val _tasks = MutableStateFlow<List<DownloadTask>>(emptyList())
     val tasks: StateFlow<List<DownloadTask>> = _tasks.asStateFlow()
+
+    private val _ready = MutableStateFlow(false)
+
+    /** True once the persisted queue has been loaded after a process start. */
+    val ready: StateFlow<Boolean> = _ready.asStateFlow()
 
     @Volatile
     private var processing = false
@@ -111,30 +140,26 @@ class DownloadRepository(private val context: Context) {
     private var maxConcurrent: Int = 3
 
     /** Ids of tasks whose worker coroutine is currently running. */
-    private val runningTasks = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val runningTasks = ConcurrentHashMap.newKeySet<String>()
+
+    /** Cancellation handles for running workers, so pause stops sockets at once. */
+    private val cancellations = ConcurrentHashMap<String, DownloadCancellation>()
 
     init {
-        scope.launch {
-            val saved = store.load().map { task ->
-                if (task.status in setOf(
-                        DownloadStatus.DOWNLOADING,
-                        DownloadStatus.MUXING,
-                        DownloadStatus.SAVING,
-                    )
-                ) {
-                    task.copy(
-                        status = DownloadStatus.QUEUED,
-                        progress = 0f,
-                        bytesPerSecond = 0L,
-                        bytesDownloaded = 0L,
-                        totalBytes = 0L,
-                    )
-                } else {
-                    task
+        settingsRepository?.let { settings ->
+            scope.launch {
+                settings.settings.collect { appSettings ->
+                    setMaxConcurrent(appSettings.maxConcurrentDownloads)
                 }
             }
-            _tasks.value = saved
         }
+        runCatching {
+            networkMonitor.observe(
+                onAvailable = { scope.launch { handleNetworkAvailable() } },
+                onLost = { scope.launch { handleNetworkLost() } },
+            )
+        }
+        scope.launch { loadSavedTasks() }
     }
 
     fun enqueue(details: VideoDetails, quality: VideoQuality) {
@@ -148,6 +173,12 @@ class DownloadRepository(private val context: Context) {
             videoUrl = quality.videoUrl,
             audioUrl = quality.audioUrl,
             container = if (quality.videoUrl.contains("webm", true)) "webm" else "mp4",
+            itag = quality.itag,
+            audioTrackLabel = details.audioTracks
+                .firstOrNull { it.url == quality.audioUrl }
+                ?.label,
+            urlsRefreshedAt = System.currentTimeMillis(),
+            waitingForNetwork = !networkMonitor.isOnline(),
         )
         _tasks.update { current ->
             if (current.any { it.videoId == task.videoId && it.qualityLabel == task.qualityLabel && it.status == DownloadStatus.COMPLETED }) {
@@ -167,21 +198,37 @@ class DownloadRepository(private val context: Context) {
     }
 
     fun cancel(id: String) {
+        cancellations[id]?.cancel()
         _tasks.update { tasks ->
-            tasks.map { if (it.id == id) it.copy(status = DownloadStatus.CANCELED) else it }
+            tasks.map {
+                if (it.id == id && (it.status in WORKING || it.isWaitingForNetwork())) {
+                    it.copy(
+                        status = DownloadStatus.CANCELED,
+                        bytesPerSecond = 0L,
+                        waitingForNetwork = false,
+                        error = null,
+                    )
+                } else {
+                    it
+                }
+            }
         }
         persist()
     }
 
+    /**
+     * Queues a paused or failed task again. Partial data is kept, so the
+     * download continues from the bytes that are already on disk.
+     */
     fun continueDownload(id: String) {
         _tasks.update { tasks ->
             tasks.map {
                 if (it.id == id && it.status in setOf(DownloadStatus.CANCELED, DownloadStatus.ERROR)) {
                     it.copy(
                         status = DownloadStatus.QUEUED,
-                        progress = 0f,
                         bytesPerSecond = 0L,
                         error = null,
+                        waitingForNetwork = !networkMonitor.isOnline(),
                     )
                 } else {
                     it
@@ -211,6 +258,11 @@ class DownloadRepository(private val context: Context) {
                         videoUrl = quality.videoUrl,
                         audioUrl = quality.audioUrl,
                         container = container,
+                        itag = quality.itag,
+                        audioTrackLabel = details.audioTracks
+                            .firstOrNull { track -> track.url == quality.audioUrl }
+                            ?.label,
+                        urlsRefreshedAt = System.currentTimeMillis(),
                     )
                 } else {
                     it
@@ -242,6 +294,7 @@ class DownloadRepository(private val context: Context) {
                 }
             }
         }
+        cancellations[id]?.cancel()
         persist()
         scope.launch {
             while (runningTasks.contains(id)) delay(50)
@@ -264,6 +317,7 @@ class DownloadRepository(private val context: Context) {
                         totalBytes = 0L,
                         outputUri = null,
                         error = null,
+                        waitingForNetwork = !networkMonitor.isOnline(),
                     )
                 } else {
                     it
@@ -275,20 +329,16 @@ class DownloadRepository(private val context: Context) {
     }
 
     fun remove(id: String) {
-        val task = _tasks.value.firstOrNull { it.id == id }
-        if (task != null && task.status in setOf(
-                DownloadStatus.QUEUED,
-                DownloadStatus.DOWNLOADING,
-                DownloadStatus.MUXING,
-                DownloadStatus.SAVING,
-            )
-        ) {
-            cancel(id)
-        }
-        task?.let { deleteOutput(it) }
+        val task = _tasks.value.firstOrNull { it.id == id } ?: return
+        if (task.status in WORKING) cancel(id)
+        deleteOutput(task)
         _tasks.update { tasks -> tasks.filterNot { it.id == id } }
-        clearTempFiles(id)
         persist()
+        // Let the worker notice the cancellation before its files disappear.
+        scope.launch {
+            while (runningTasks.contains(id)) delay(50)
+            clearTempFiles(id)
+        }
     }
 
     fun clearFinished() {
@@ -309,6 +359,7 @@ class DownloadRepository(private val context: Context) {
     }
 
     fun start() {
+        if (_tasks.value.none { it.status in WORKING || it.isWaitingForNetwork() }) return
         runCatching {
             ContextCompat.startForegroundService(
                 context,
@@ -319,7 +370,7 @@ class DownloadRepository(private val context: Context) {
     }
 
     fun replaceAll(tasks: List<DownloadTask>) {
-        _tasks.value = tasks
+        _tasks.value = tasks.map(::restoreTask)
         persist()
         resume()
     }
@@ -332,270 +383,393 @@ class DownloadRepository(private val context: Context) {
     fun processQueue() {
         if (processing) return
         if (_tasks.value.none { it.status == DownloadStatus.QUEUED }) return
+        if (!networkMonitor.isOnline()) {
+            markQueuedWaiting()
+            return
+        }
         processing = true
         scope.launch {
             try {
-                val activeStatuses = setOf(
-                    DownloadStatus.DOWNLOADING,
-                    DownloadStatus.MUXING,
-                    DownloadStatus.SAVING,
-                )
                 while (true) {
-                    val active = _tasks.value.count { it.status in activeStatuses }
-                    val slots = (maxConcurrent - active).coerceAtLeast(0)
-                    if (slots > 0) {
-                        _tasks.value
-                            .filter { it.status == DownloadStatus.QUEUED }
-                            .take(slots)
-                            .forEach { task ->
-                                update(task.id) {
-                                    it.copy(
-                                        status = DownloadStatus.DOWNLOADING,
-                                        progress = 0f,
-                                        bytesPerSecond = 0L,
-                                    )
+                    val online = networkMonitor.isOnline()
+                    if (online) {
+                        val active = _tasks.value.count { it.status in ACTIVE }
+                        val slots = (maxConcurrent - active).coerceAtLeast(0)
+                        if (slots > 0) {
+                            _tasks.value
+                                .filter { it.status == DownloadStatus.QUEUED }
+                                .take(slots)
+                                .forEach { task ->
+                                    update(task.id) {
+                                        if (it.status == DownloadStatus.QUEUED) {
+                                            it.copy(
+                                                status = DownloadStatus.DOWNLOADING,
+                                                bytesPerSecond = 0L,
+                                                waitingForNetwork = false,
+                                            )
+                                        } else {
+                                            it
+                                        }
+                                    }
+                                    // Only start when the task was still queued;
+                                    // a pause may have won the race above.
+                                    val started = _tasks.value.firstOrNull { it.id == task.id }
+                                    if (started?.status == DownloadStatus.DOWNLOADING) {
+                                        launch { runTask(started) }
+                                    }
                                 }
-                                launch { runTask(task) }
-                            }
+                        }
                     }
-                    val hasWork = _tasks.value.any {
-                        it.status == DownloadStatus.QUEUED || it.status in activeStatuses
-                    }
+                    val hasWork = _tasks.value.any { it.status in WORKING }
                     if (!hasWork) break
-                    kotlinx.coroutines.delay(300)
+                    if (!online && _tasks.value.none { it.status in ACTIVE }) break
+                    delay(300)
                 }
             } finally {
                 processing = false
+                // A task may have been queued while the loop was exiting.
+                if (_tasks.value.any { it.status == DownloadStatus.QUEUED } &&
+                    networkMonitor.isOnline()
+                ) {
+                    processQueue()
+                }
             }
         }
+    }
+
+    private suspend fun loadSavedTasks() {
+        try {
+            val saved = runCatching { store.load() }.getOrDefault(emptyList())
+            cleanupOrphanFiles(saved)
+            // A completed task's media is already in MediaStore; its temporary
+            // files are leftovers from a process death right after publishing.
+            saved.filter { it.status == DownloadStatus.COMPLETED }
+                .forEach { clearTempFiles(it.id) }
+            val restored = saved.map(::restoreTask)
+            _tasks.update { current ->
+                val currentIds = current.mapTo(HashSet()) { it.id }
+                current + restored.filter { it.id !in currentIds }
+            }
+            _ready.value = true
+            persist()
+            if (_tasks.value.any { it.status == DownloadStatus.QUEUED }) {
+                start()
+            }
+        } finally {
+            // Never leave the foreground service waiting for a load that will
+            // not complete.
+            _ready.value = true
+        }
+    }
+
+    /**
+     * Repairs tasks that were interrupted by a process death: their status is
+     * reset to queued and the progress is taken from the part files that the
+     * downloader left behind, so a restart continues instead of starting over.
+     */
+    private fun restoreTask(task: DownloadTask): DownloadTask {
+        // A transport error is retried automatically once a network is back.
+        if (task.status == DownloadStatus.ERROR && task.waitingForNetwork) {
+            return if (networkMonitor.isOnline()) {
+                task.copy(status = DownloadStatus.QUEUED, waitingForNetwork = false, error = null)
+            } else {
+                task
+            }
+        }
+        // Publishing succeeded right before the process died. The MediaStore
+        // entry is already valid, so do not download or publish it again.
+        if (task.status == DownloadStatus.SAVING && task.outputUri != null) {
+            return task.copy(
+                status = DownloadStatus.COMPLETED,
+                progress = 1f,
+                bytesPerSecond = 0L,
+                error = null,
+                waitingForNetwork = false,
+            )
+        }
+        if (task.status !in INTERRUPTED) {
+            return if (task.status == DownloadStatus.QUEUED) {
+                task.copy(waitingForNetwork = !networkMonitor.isOnline())
+            } else {
+                task
+            }
+        }
+        val video = downloader.inspect(videoFile(task))
+        val audio = if (task.audioUrl != null) {
+            downloader.inspect(audioFile(task))
+        } else {
+            DownloadProgress(0, 0)
+        }
+        val total = video.total + audio.total
+        val videoFraction = if (video.total > 0) {
+            video.downloaded.toFloat() / video.total.toFloat()
+        } else {
+            0f
+        }
+        val audioFraction = if (audio.total > 0) {
+            audio.downloaded.toFloat() / audio.total.toFloat()
+        } else {
+            0f
+        }
+        val progress = if (task.audioUrl != null) {
+            (videoFraction * 0.45f + audioFraction * 0.45f).coerceIn(0f, 0.9f)
+        } else {
+            (videoFraction * 0.9f).coerceIn(0f, 0.9f)
+        }
+        return task.copy(
+            status = DownloadStatus.QUEUED,
+            progress = progress,
+            bytesPerSecond = 0L,
+            bytesDownloaded = video.downloaded + audio.downloaded,
+            totalBytes = total,
+            waitingForNetwork = !networkMonitor.isOnline(),
+        )
     }
 
     private suspend fun runTask(task: DownloadTask) {
         runningTasks.add(task.id)
+        val cancellation = DownloadCancellation()
+        cancellations[task.id] = cancellation
         try {
-            runTaskInternal(task)
+            runTaskInternal(task, cancellation)
         } finally {
+            cancellations.remove(task.id)
             runningTasks.remove(task.id)
         }
     }
 
-    private suspend fun runTaskInternal(task: DownloadTask) {
-        val tempDir = File(context.cacheDir, "downloads").apply { mkdirs() }
-        val extension = if (task.container == "webm") "webm" else "mp4"
-        val videoFile = File(tempDir, "${task.id}-video.$extension")
-        val audioFile = File(tempDir, "${task.id}-audio.m4a")
-        val outputFile = File(tempDir, "${task.id}-merged.$extension")
-        var videoTotal = 0L
-        var videoDownloaded = if (videoFile.isFile) videoFile.length() else 0L
-        var audioTotal = 0L
-        var audioDownloaded = if (audioFile.isFile) audioFile.length() else 0L
-        fun reportBytes() {
-            val total = videoTotal + audioTotal
-            val downloaded = videoDownloaded + audioDownloaded
-            update(task.id) {
-                it.copy(
-                    bytesDownloaded = if (total > 0L) downloaded.coerceAtMost(total) else downloaded,
-                    totalBytes = total,
-                )
-            }
-        }
+    private suspend fun runTaskInternal(snapshot: DownloadTask, cancellation: DownloadCancellation) {
+        if (cancellation.isCanceled || taskCanceled(snapshot.id)) return
+        if (_tasks.value.none { it.id == snapshot.id }) return
+
+        var task = snapshot
         var completed = false
         try {
-            update(task.id) {
-                it.copy(
-                    status = DownloadStatus.DOWNLOADING,
-                    progress = 0f,
-                    bytesPerSecond = 0L,
-                    bytesDownloaded = videoDownloaded + audioDownloaded,
-                    totalBytes = 0L,
-                )
-            }
-
-            download(
-                task.videoUrl,
-                videoFile,
-                task.id,
-                0f,
-                if (task.audioUrl != null) 0.45f else 0.9f,
-            ) { downloaded, total ->
-                videoDownloaded = downloaded
-                videoTotal = total
-                reportBytes()
-            }
-            if (task.audioUrl != null) {
-                download(task.audioUrl, audioFile, task.id, 0.45f, 0.9f) { downloaded, total ->
-                    audioDownloaded = downloaded
-                    audioTotal = total
-                    reportBytes()
+            // Signed stream URLs expire. Refresh them before resuming an old
+            // task instead of failing with HTTP 403.
+            if (shouldRefreshUrls(task)) {
+                refreshUrls(task)?.let { refreshed ->
+                    task = refreshed
+                    applyRefreshedUrls(refreshed)
                 }
             }
+            cancellation.check()
 
-            if (taskCanceled(task.id)) throw CancellationException("Canceled")
-            val source = if (task.audioUrl != null) {
-                update(task.id) {
-                    it.copy(
-                        status = DownloadStatus.MUXING,
-                        progress = 0.92f,
-                        bytesPerSecond = 0L,
-                    )
-                }
-                mux(videoFile, audioFile, outputFile, task.container)
-                outputFile
-            } else {
-                videoFile
-            }
-
-            if (taskCanceled(task.id)) throw CancellationException("Canceled")
-            update(task.id) {
-                it.copy(status = DownloadStatus.SAVING, progress = 0.96f, bytesPerSecond = 0L)
-            }
-            val finalSize = source.length()
-            val uri = publish(source, task, extension)
-            completed = true
-            update(task.id) {
-                it.copy(
-                    status = DownloadStatus.COMPLETED,
-                    progress = 1f,
-                    bytesPerSecond = 0L,
-                    bytesDownloaded = finalSize,
-                    totalBytes = finalSize,
-                    outputUri = uri.toString(),
-                    error = null,
-                )
+            try {
+                runPipeline(task, cancellation)
+                completed = true
+            } catch (http: DownloadHttpException) {
+                if (http.code != 403 && http.code != 410) throw http
+                val refreshed = refreshUrls(task) ?: throw http
+                task = refreshed
+                applyRefreshedUrls(refreshed)
+                runPipeline(task, cancellation)
+                completed = true
             }
         } catch (canceled: CancellationException) {
-            update(task.id) { it.copy(status = DownloadStatus.CANCELED, bytesPerSecond = 0L) }
+            update(task.id) {
+                it.copy(
+                    status = DownloadStatus.CANCELED,
+                    bytesPerSecond = 0L,
+                    waitingForNetwork = false,
+                )
+            }
+        } catch (network: NetworkUnavailableException) {
+            update(task.id) {
+                it.copy(
+                    status = DownloadStatus.QUEUED,
+                    bytesPerSecond = 0L,
+                    error = null,
+                    waitingForNetwork = true,
+                )
+            }
+            scheduleNetworkRecheck()
         } catch (error: Exception) {
+            // Transport failures often mean the connection changed under us.
+            // Keep such tasks eligible for an automatic retry when the next
+            // network becomes available instead of stopping for good.
+            val networkFailure = error is DownloadTransportException
             update(task.id) {
                 it.copy(
                     status = DownloadStatus.ERROR,
                     bytesPerSecond = 0L,
                     error = error.message ?: error.javaClass.simpleName,
+                    waitingForNetwork = networkFailure,
                 )
             }
         } finally {
-            runCatching { outputFile.delete() }
-            // Keep partial video/audio files after a cancel or error so that a
-            // retry can continue with an HTTP range request instead of starting
-            // over. They are removed once the task completes or is deleted.
             if (completed || _tasks.value.none { it.id == task.id }) {
-                runCatching { videoFile.delete() }
-                runCatching { audioFile.delete() }
+                clearTempFiles(task.id)
+            } else {
+                // Keep partial streams and their part files after a pause or a
+                // failure so a retry can continue with range requests. The
+                // merged intermediate file is never reusable.
+                runCatching {
+                    File(tempDir, "${task.id}-merged.${extensionFor(task)}").delete()
+                }
             }
             persist()
-            if (_tasks.value.none {
-                    it.status == DownloadStatus.QUEUED ||
-                        it.status == DownloadStatus.DOWNLOADING ||
-                        it.status == DownloadStatus.MUXING ||
-                        it.status == DownloadStatus.SAVING
-                }
-            ) {
+            if (_tasks.value.none { it.status in WORKING || it.isWaitingForNetwork() }) {
                 runCatching { context.stopService(Intent(context, DownloadService::class.java)) }
             }
         }
     }
 
-    private fun download(
-        url: String,
-        target: File,
-        taskId: String,
-        progressStart: Float,
-        progressEnd: Float,
-        onBytes: (downloaded: Long, total: Long) -> Unit,
-    ) {
-        // Try twice: the first attempt may resume, and the second starts over
-        // without a range if the server reports the partial file as invalid.
-        repeat(2) {
-            val existing = if (target.isFile) target.length() else 0L
-            val builder = Request.Builder()
-                .url(url)
-                .header("User-Agent", MyTubeDownloader.USER_AGENT)
-            if (existing > 0) builder.header("Range", "bytes=$existing-")
-            client.newCall(builder.build()).execute().use { response ->
-                if (response.code == 416 && existing > 0) {
-                    val knownTotal = parseContentRangeTotal(response.header("Content-Range"))
-                    if (knownTotal != null && existing == knownTotal) {
-                        // The partial file is already the full download.
-                        onBytes(existing, knownTotal)
-                        update(taskId) {
-                            it.copy(progress = progressEnd, bytesPerSecond = 0L)
-                        }
-                        return
+    private suspend fun runPipeline(task: DownloadTask, cancellation: DownloadCancellation) {        cancellation.check()
+        val extension = extensionFor(task)
+        val videoFile = videoFile(task)
+        val audioFile = audioFile(task)
+        val outputFile = File(tempDir, "${task.id}-merged.$extension")
+
+        var videoDownloaded = 0L
+        var videoTotal = 0L
+        var audioDownloaded = 0L
+        var audioTotal = 0L
+        var lastSampleBytes = 0L
+        var lastSampleTime = 0L
+        var smoothedRate = 0.0
+
+        fun report() {
+            val downloaded = videoDownloaded + audioDownloaded
+            val total = videoTotal + audioTotal
+            val now = System.currentTimeMillis()
+            if (lastSampleTime > 0L) {
+                val elapsed = now - lastSampleTime
+                if (elapsed >= 300L) {
+                    val instant = (downloaded - lastSampleBytes) * 1000.0 / elapsed
+                    smoothedRate = if (smoothedRate <= 0.0) {
+                        instant
+                    } else {
+                        smoothedRate * 0.7 + instant * 0.3
                     }
-                    runCatching { target.delete() }
-                    return@repeat
+                    lastSampleBytes = downloaded
+                    lastSampleTime = now
                 }
-                if (!response.isSuccessful) error("HTTP ${response.code}")
-                val body = response.body ?: error("Empty response")
-                val resuming = response.code == 206 && existing > 0
-                val resumeOffset = if (resuming) existing else 0L
-                val length = body.contentLength()
-                val total = if (resuming) {
-                    parseContentRangeTotal(response.header("Content-Range"))
-                        ?: length.takeIf { it > 0 }?.plus(resumeOffset)
-                        ?: 0L
-                } else {
-                    length.takeIf { it > 0 } ?: 0L
-                }
-                var downloaded = resumeOffset
-                var sampleBytes = resumeOffset
-                var sampleTime = System.currentTimeMillis()
-                var smoothedRate = 0.0
-                onBytes(downloaded, total)
-                val initialFraction = if (total > 0) {
-                    (resumeOffset.toFloat() / total.toFloat()).coerceIn(0f, 1f)
-                } else {
-                    0f
-                }
-                update(taskId) {
-                    it.copy(
-                        progress = progressStart + (progressEnd - progressStart) * initialFraction,
-                        bytesPerSecond = 0L,
-                    )
-                }
-                body.byteStream().use { input ->
-                    FileOutputStream(target, resuming).use { output ->
-                        val buffer = ByteArray(64 * 1024)
-                        var lastUpdate = 0L
-                        while (true) {
-                            if (taskCanceled(taskId)) throw CancellationException("Canceled")
-                            val read = input.read(buffer)
-                            if (read < 0) break
-                            output.write(buffer, 0, read)
-                            downloaded += read
-                            val now = System.currentTimeMillis()
-                            if (now - lastUpdate > 300) {
-                                lastUpdate = now
-                                val elapsed = now - sampleTime
-                                if (elapsed > 0) {
-                                    val instant = (downloaded - sampleBytes) * 1000.0 / elapsed
-                                    smoothedRate = if (smoothedRate <= 0.0) {
-                                        instant
-                                    } else {
-                                        smoothedRate * 0.7 + instant * 0.3
-                                    }
-                                    sampleBytes = downloaded
-                                    sampleTime = now
-                                }
-                                val fraction = if (total > 0) {
-                                    (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f)
-                                } else {
-                                    0f
-                                }
-                                val progress = progressStart + (progressEnd - progressStart) * fraction
-                                onBytes(downloaded, total)
-                                update(taskId) {
-                                    it.copy(progress = progress, bytesPerSecond = smoothedRate.toLong())
-                                }
-                            }
-                        }
-                    }
-                }
-                onBytes(downloaded, total)
-                return
+            } else {
+                lastSampleBytes = downloaded
+                lastSampleTime = now
+            }
+            val videoFraction = if (videoTotal > 0) {
+                videoDownloaded.toFloat() / videoTotal.toFloat()
+            } else {
+                0f
+            }
+            val audioFraction = if (audioTotal > 0) {
+                audioDownloaded.toFloat() / audioTotal.toFloat()
+            } else {
+                0f
+            }
+            val progress = if (task.audioUrl != null) {
+                0.45f * videoFraction + 0.45f * audioFraction
+            } else {
+                0.9f * videoFraction
+            }
+            update(task.id) {
+                it.copy(
+                    bytesDownloaded = downloaded,
+                    totalBytes = total,
+                    progress = progress.coerceIn(0f, 0.9f),
+                    bytesPerSecond = smoothedRate.toLong().coerceAtLeast(0L),
+                    waitingForNetwork = false,
+                )
             }
         }
-        error("Could not resume download")
+
+        val initialVideo = downloader.inspect(videoFile)
+        videoDownloaded = initialVideo.downloaded
+        videoTotal = initialVideo.total
+        if (task.audioUrl != null) {
+            val initialAudio = downloader.inspect(audioFile)
+            audioDownloaded = initialAudio.downloaded
+            audioTotal = initialAudio.total
+        }
+
+        update(task.id) {
+            it.copy(
+                status = DownloadStatus.DOWNLOADING,
+                bytesPerSecond = 0L,
+                bytesDownloaded = videoDownloaded + audioDownloaded,
+                totalBytes = videoTotal + audioTotal,
+                waitingForNetwork = false,
+                error = null,
+            )
+        }
+        report()
+
+        downloadStream(task.videoUrl, videoFile, cancellation) { downloaded, total ->
+            videoDownloaded = downloaded
+            videoTotal = total
+            report()
+        }
+
+        if (task.audioUrl != null) {
+            downloadStream(task.audioUrl, audioFile, cancellation) { downloaded, total ->
+                audioDownloaded = downloaded
+                audioTotal = total
+                report()
+            }
+        }
+
+        cancellation.check()
+        val source = if (task.audioUrl != null) {
+            update(task.id) {
+                it.copy(
+                    status = DownloadStatus.MUXING,
+                    progress = 0.92f,
+                    bytesPerSecond = 0L,
+                )
+            }
+            mux(videoFile, audioFile, outputFile, task.container)
+            outputFile
+        } else {
+            videoFile
+        }
+
+        cancellation.check()
+        update(task.id) {
+            it.copy(status = DownloadStatus.SAVING, progress = 0.96f, bytesPerSecond = 0L)
+        }
+        val finalSize = source.length()
+        val uri = publish(source, task, extension)
+        update(task.id) { it.copy(outputUri = uri.toString()) }
+        persistNow()
+        update(task.id) {
+            it.copy(
+                status = DownloadStatus.COMPLETED,
+                progress = 1f,
+                bytesPerSecond = 0L,
+                bytesDownloaded = finalSize,
+                totalBytes = finalSize,
+                outputUri = uri.toString(),
+                error = null,
+                waitingForNetwork = false,
+            )
+        }
+    }
+
+    private suspend fun downloadStream(
+        url: String,
+        target: File,
+        cancellation: DownloadCancellation,
+        onProgress: (downloaded: Long, total: Long) -> Unit,
+    ) {
+        try {
+            downloader.download(
+                url = url,
+                target = target,
+                cancellation = cancellation,
+                isOnline = networkMonitor::isOnline,
+                onProgress = onProgress,
+            )
+        } catch (http: DownloadHttpException) {
+            throw http
+        } catch (network: NetworkUnavailableException) {
+            throw network
+        } catch (error: IOException) {
+            // Wrap transfer errors so the retry policy can distinguish them
+            // from muxing or MediaStore failures, which are not network related.
+            throw DownloadTransportException(error.message, error)
+        }
     }
 
     private fun mux(video: File, audio: File, output: File, container: String) {
@@ -678,7 +852,7 @@ class DownloadRepository(private val context: Context) {
             ?: error("Could not create media entry")
         try {
             resolver.openOutputStream(uri)?.use { output ->
-                source.inputStream().use { input -> input.copyTo(output) }
+                source.inputStream().use { input -> input.copyTo(output, 128 * 1024) }
             } ?: error("Could not open media output")
             values.clear()
             values.put(MediaStore.Video.Media.IS_PENDING, 0)
@@ -687,6 +861,146 @@ class DownloadRepository(private val context: Context) {
         } catch (error: Exception) {
             runCatching { resolver.delete(uri, null, null) }
             throw error
+        }
+    }
+
+    private suspend fun handleNetworkAvailable() {
+        if (!networkMonitor.isOnline()) return
+        // Wake tasks that were waiting for the network, and give downloads that
+        // failed with a transport error another chance on the new connection.
+        var changed = false
+        _tasks.update { tasks ->
+            tasks.map {
+                when {
+                    it.status == DownloadStatus.ERROR && it.waitingForNetwork -> {
+                        changed = true
+                        it.copy(
+                            status = DownloadStatus.QUEUED,
+                            bytesPerSecond = 0L,
+                            waitingForNetwork = false,
+                            error = null,
+                        )
+                    }
+
+                    it.waitingForNetwork -> {
+                        changed = true
+                        it.copy(waitingForNetwork = false)
+                    }
+
+                    else -> it
+                }
+            }
+        }
+        if (changed) persist()
+        if (_tasks.value.any { it.status == DownloadStatus.QUEUED }) {
+            runCatching {
+                ContextCompat.startForegroundService(
+                    context,
+                    Intent(context, DownloadService::class.java),
+                )
+            }
+            processQueue()
+        }
+    }
+
+    private fun handleNetworkLost() {
+        // Unblock reads immediately instead of waiting for a socket timeout.
+        // This also makes a Wi-Fi to mobile handover resume quickly on the new
+        // network; the retry loop checks the live connectivity state.
+        cancellations.values.forEach { it.abortCalls() }
+        if (networkMonitor.isOnline()) return
+        if (_tasks.value.any { it.status == DownloadStatus.DOWNLOADING }) {
+            _tasks.update { tasks ->
+                tasks.map {
+                    if (it.status == DownloadStatus.DOWNLOADING) {
+                        it.copy(bytesPerSecond = 0L)
+                    } else {
+                        it
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Connectivity callbacks can be missed while the app is in the background.
+     * If that happens, check again shortly instead of staying paused forever.
+     */
+    private fun scheduleNetworkRecheck() {
+        scope.launch {
+            delay(20_000)
+            if (networkMonitor.isOnline() && _tasks.value.any { it.status == DownloadStatus.QUEUED }) {
+                handleNetworkAvailable()
+            }
+        }
+    }
+
+    private fun markQueuedWaiting() {
+        if (_tasks.value.none { it.status == DownloadStatus.QUEUED && !it.waitingForNetwork }) return
+        _tasks.update { tasks ->
+            tasks.map {
+                if (it.status == DownloadStatus.QUEUED) it.copy(waitingForNetwork = true) else it
+            }
+        }
+        persist()
+    }
+
+    private fun shouldRefreshUrls(task: DownloadTask): Boolean {
+        if (contentRepository == null) return false
+        val fetchedAt = task.urlsRefreshedAt ?: task.createdAt
+        return System.currentTimeMillis() - fetchedAt > URL_REFRESH_INTERVAL_MS
+    }
+
+    private suspend fun refreshUrls(task: DownloadTask): DownloadTask? {
+        val content = contentRepository ?: return null
+        val details = runCatching { content.video(task.videoId) }.getOrNull() ?: return null
+        val videoOnly = task.audioUrl != null
+        val candidates = details.qualities.filter { it.isVideoOnly == videoOnly }
+        val quality = candidates.firstOrNull { task.itag != 0 && it.itag == task.itag }
+            ?: candidates.firstOrNull { it.label == task.qualityLabel }
+            ?: return null
+        val audioUrl = if (task.audioUrl != null) {
+            val label = task.audioTrackLabel
+            if (label != null) {
+                details.audioTracks.firstOrNull { it.label == label }?.url ?: return null
+            } else {
+                quality.audioUrl
+                    ?: details.audioTracks.firstOrNull()?.url
+                    ?: return null
+            }
+        } else {
+            null
+        }
+        return task.copy(
+            videoUrl = quality.videoUrl,
+            audioUrl = audioUrl,
+            qualityLabel = quality.label,
+            itag = quality.itag,
+            urlsRefreshedAt = System.currentTimeMillis(),
+        )
+    }
+
+    private fun applyRefreshedUrls(task: DownloadTask) {
+        update(task.id) {
+            it.copy(
+                videoUrl = task.videoUrl,
+                audioUrl = task.audioUrl,
+                qualityLabel = task.qualityLabel,
+                itag = task.itag,
+                audioTrackLabel = task.audioTrackLabel,
+                urlsRefreshedAt = task.urlsRefreshedAt,
+            )
+        }
+        persist()
+    }
+
+    private fun cleanupOrphanFiles(tasks: List<DownloadTask>) {
+        if (!tempDir.isDirectory) return
+        val prefixes = (tasks.map { it.id } + _tasks.value.map { it.id }).map { "$it-" }
+        tempDir.listFiles()?.forEach { file ->
+            if (prefixes.none { file.name.startsWith(it) }) {
+                runCatching { file.deleteRecursively() }
+            }
         }
     }
 
@@ -700,14 +1014,23 @@ class DownloadRepository(private val context: Context) {
     }
 
     private fun persist() {
-        val snapshot = _tasks.value
-        scope.launch { runCatching { store.save(snapshot) } }
+        scope.launch {
+            persistMutex.withLock {
+                runCatching { store.save(_tasks.value) }
+            }
+        }
+    }
+
+    private suspend fun persistNow() {
+        persistMutex.withLock {
+            runCatching { store.save(_tasks.value) }
+        }
     }
 
     private fun clearTempFiles(taskId: String) {
-        val dir = File(context.cacheDir, "downloads")
-        dir.listFiles()?.forEach { file ->
-            if (file.name.startsWith("$taskId-")) runCatching { file.delete() }
+        if (!tempDir.isDirectory) return
+        tempDir.listFiles()?.forEach { file ->
+            if (file.name.startsWith("$taskId-")) runCatching { file.deleteRecursively() }
         }
     }
 
@@ -716,13 +1039,37 @@ class DownloadRepository(private val context: Context) {
         runCatching { context.contentResolver.delete(Uri.parse(uri), null, null) }
     }
 
+    private fun videoFile(task: DownloadTask): File =
+        File(tempDir, "${task.id}-video.${extensionFor(task)}")
+
+    private fun audioFile(task: DownloadTask): File =
+        File(tempDir, "${task.id}-audio.m4a")
+
+    private fun extensionFor(task: DownloadTask): String =
+        if (task.container == "webm") "webm" else "mp4"
+
     private fun buildId(videoId: String, quality: String): String {
         val crc = CRC32().apply { update("$videoId-$quality".toByteArray()) }
         return "$videoId-${crc.value}"
     }
 
+    /** True for failed tasks that only need a network connection to retry. */
+    private fun DownloadTask.isWaitingForNetwork(): Boolean =
+        status == DownloadStatus.ERROR && waitingForNetwork
+
     private fun sanitize(name: String): String {
         val cleaned = name.replace(Regex("[\\\\/:*?\"<>|\\n\\r]"), "_").trim()
         return cleaned.take(120).ifBlank { "video" }
+    }
+
+    companion object {
+        private val ACTIVE = setOf(
+            DownloadStatus.DOWNLOADING,
+            DownloadStatus.MUXING,
+            DownloadStatus.SAVING,
+        )
+        private val WORKING = ACTIVE + DownloadStatus.QUEUED
+        private val INTERRUPTED = ACTIVE
+        private const val URL_REFRESH_INTERVAL_MS = 30 * 60 * 1000L
     }
 }

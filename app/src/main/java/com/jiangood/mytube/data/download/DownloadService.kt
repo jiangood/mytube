@@ -7,7 +7,6 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.jiangood.mytube.MainActivity
@@ -18,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 class DownloadService : Service() {
@@ -36,20 +36,22 @@ class DownloadService : Service() {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
         )
         scope.launch {
-            repository.tasks.collectLatest { tasks ->
-                val manager = getSystemService(NotificationManager::class.java)
-                manager.notify(NOTIFICATION_ID, buildNotification(tasks))
-                val hasWork = tasks.any {
-                    it.status == DownloadStatus.QUEUED ||
-                        it.status == DownloadStatus.DOWNLOADING ||
-                        it.status == DownloadStatus.MUXING ||
-                        it.status == DownloadStatus.SAVING
+            combine(repository.tasks, repository.ready) { tasks, ready -> tasks to ready }
+                .collectLatest { (tasks, ready) ->
+                    val manager = getSystemService(NotificationManager::class.java)
+                    manager.notify(NOTIFICATION_ID, buildNotification(tasks))
+                    val hasWork = tasks.any {
+                        it.status == DownloadStatus.QUEUED ||
+                            it.status == DownloadStatus.DOWNLOADING ||
+                            it.status == DownloadStatus.MUXING ||
+                            it.status == DownloadStatus.SAVING ||
+                            (it.status == DownloadStatus.ERROR && it.waitingForNetwork)
+                    }
+                    if (ready && !hasWork) {
+                        stopForeground(STOP_FOREGROUND_REMOVE)
+                        stopSelf()
+                    }
                 }
-                if (tasks.isNotEmpty() && !hasWork) {
-                    stopForeground(STOP_FOREGROUND_REMOVE)
-                    stopSelf()
-                }
-            }
         }
     }
 
@@ -87,6 +89,9 @@ class DownloadService : Service() {
                 it.status == DownloadStatus.MUXING ||
                 it.status == DownloadStatus.SAVING
         } ?: tasks.firstOrNull { it.status == DownloadStatus.QUEUED }
+            ?: tasks.firstOrNull {
+                it.status == DownloadStatus.ERROR && it.waitingForNetwork
+            }
 
         val openIntent = PendingIntent.getActivity(
             this,
@@ -103,7 +108,16 @@ class DownloadService : Service() {
                     DownloadStatus.DOWNLOADING -> getString(R.string.download_downloading)
                     DownloadStatus.MUXING -> getString(R.string.download_muxing)
                     DownloadStatus.SAVING -> getString(R.string.download_saving)
-                    DownloadStatus.QUEUED -> getString(R.string.download_queued)
+                    DownloadStatus.QUEUED -> if (active.waitingForNetwork) {
+                        getString(R.string.download_waiting_network)
+                    } else {
+                        getString(R.string.download_queued)
+                    }
+                    DownloadStatus.ERROR -> if (active.waitingForNetwork) {
+                        getString(R.string.download_waiting_network)
+                    } else {
+                        getString(R.string.download_error)
+                    }
                     else -> getString(R.string.nav_downloads)
                 },
             )
@@ -124,7 +138,7 @@ class DownloadService : Service() {
             )
             builder.addAction(
                 android.R.drawable.ic_menu_close_clear_cancel,
-                getString(R.string.cancel),
+                getString(R.string.download_pause),
                 cancelIntent,
             )
         }
