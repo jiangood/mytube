@@ -2,7 +2,6 @@ package com.jiangood.mytube
 
 import android.app.Application
 import android.content.Context
-import com.jiangood.mytube.data.ai.AiSummaryClient
 import com.jiangood.mytube.data.download.DownloadRepository
 import com.jiangood.mytube.data.extractor.Extractor
 import com.jiangood.mytube.link.LinkServer
@@ -61,7 +60,6 @@ class AppContainer(private val application: Application) {
     val settingsRepository: SettingsRepository by lazy {
         SettingsRepository(appContext)
     }
-    val aiSummaryClient: AiSummaryClient by lazy { AiSummaryClient() }
 }
 
 val Context.myTubeApp: MyTubeApp

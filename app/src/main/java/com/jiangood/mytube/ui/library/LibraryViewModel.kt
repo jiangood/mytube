@@ -24,8 +24,4 @@ class LibraryViewModel(private val repository: LibraryRepository) : ViewModel() 
     fun removeFavorite(videoId: String) {
         viewModelScope.launch { repository.removeFavorite(videoId) }
     }
-
-    fun removeSavedArticle(videoId: String) {
-        viewModelScope.launch { repository.removeSavedArticle(videoId) }
-    }
 }

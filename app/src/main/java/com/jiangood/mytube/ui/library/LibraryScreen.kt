@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteSweep
@@ -42,7 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -50,7 +48,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import coil.compose.AsyncImage
 import com.jiangood.mytube.R
-import com.jiangood.mytube.data.local.StoredArticle
 import com.jiangood.mytube.data.local.StoredChannel
 import com.jiangood.mytube.data.local.StoredVideo
 import com.jiangood.mytube.data.local.toVideoItem
@@ -58,14 +55,12 @@ import com.jiangood.mytube.ui.components.EmptyView
 import com.jiangood.mytube.ui.components.VideoCard
 import com.jiangood.mytube.ui.rememberLibraryRepository
 import com.jiangood.mytube.ui.subscriberLabel
-import com.jiangood.mytube.util.Formats
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(
     onVideoClick: (String) -> Unit,
     onChannelClick: (String) -> Unit,
-    onArticleClick: (String) -> Unit,
     onSettingsClick: () -> Unit,
 ) {
     val repository = rememberLibraryRepository()
@@ -118,11 +113,6 @@ fun LibraryScreen(
                 Tab(
                     selected = tab == 2,
                     onClick = { tab = 2 },
-                    text = { Text(stringResource(R.string.articles)) },
-                )
-                Tab(
-                    selected = tab == 3,
-                    onClick = { tab = 3 },
                     text = { Text(stringResource(R.string.subscriptions)) },
                 )
             }
@@ -142,12 +132,7 @@ fun LibraryScreen(
                     onChannelClick = onChannelClick,
                     onRemove = viewModel::removeFavorite,
                 )
-                2 -> ArticleList(
-                    articles = data.savedArticles,
-                    onArticleClick = onArticleClick,
-                    onRemove = viewModel::removeSavedArticle,
-                )
-                else -> SubscriptionList(
+                2 -> SubscriptionList(
                     subscriptions = data.subscriptions,
                     onChannelClick = onChannelClick,
                 )
@@ -216,74 +201,6 @@ private fun VideoList(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun ArticleList(
-    articles: List<StoredArticle>,
-    onArticleClick: (String) -> Unit,
-    onRemove: (String) -> Unit,
-) {
-    if (articles.isEmpty()) {
-        EmptyView(text = stringResource(R.string.no_articles))
-        return
-    }
-    LazyColumn(modifier = Modifier.fillMaxSize()) {
-        items(articles, key = { it.article.videoId }) { stored ->
-            val article = stored.article
-            val savedDate = Formats.uploadDate(epochMillis = stored.savedAt, fallback = null)
-            val meta = listOfNotNull(
-                article.uploader?.takeIf { it.isNotBlank() },
-                if (article.readingMinutes > 0) {
-                    stringResource(R.string.article_read_time, article.readingMinutes)
-                } else {
-                    null
-                },
-                savedDate,
-            ).joinToString(" · ")
-            ListItem(
-                headlineContent = {
-                    Text(
-                        text = article.title,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                supportingContent = {
-                    if (meta.isNotEmpty()) {
-                        Text(
-                            text = meta,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                },
-                leadingContent = {
-                    AsyncImage(
-                        model = article.thumbnailUrl,
-                        contentDescription = null,
-                        modifier = Modifier
-                            .size(width = 96.dp, height = 54.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
-                        contentScale = ContentScale.Crop,
-                    )
-                },
-                trailingContent = {
-                    IconButton(onClick = { onRemove(article.videoId) }) {
-                        Icon(
-                            Icons.Outlined.Close,
-                            contentDescription = stringResource(R.string.remove),
-                        )
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onArticleClick(article.videoId) },
-            )
-            HorizontalDivider()
         }
     }
 }

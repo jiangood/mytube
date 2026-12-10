@@ -55,7 +55,6 @@ import com.jiangood.mytube.ui.player.ListenScreen
 import com.jiangood.mytube.ui.playlist.PlaylistScreen
 import com.jiangood.mytube.ui.components.MiniPlayer
 import com.jiangood.mytube.ui.player.PlayerScreen
-import com.jiangood.mytube.ui.read.ReadScreen
 import com.jiangood.mytube.ui.search.SearchScreen
 import com.jiangood.mytube.ui.settings.BlacklistScreen
 import com.jiangood.mytube.ui.settings.LogScreen
@@ -336,9 +335,6 @@ fun MyTubeRoot() {
                     onChannelClick = { channelId ->
                         openChannel(channelId)
                     },
-                    onArticleClick = { videoId ->
-                        navController.navigate("read/$videoId")
-                    },
                     onSettingsClick = { navController.navigate("settings") },
                 )
             }
@@ -401,20 +397,6 @@ fun MyTubeRoot() {
                     onListenClick = { videoId ->
                         navController.navigate("listen/$videoId")
                     },
-                    onReadClick = { videoId ->
-                        navController.navigate("read/$videoId")
-                    },
-                )
-            }
-            composable("read/{videoId}") { entry ->
-                val videoId = entry.arguments?.getString("videoId").orEmpty()
-                ReadScreen(
-                    videoId = videoId,
-                    onBack = { navController.popBackStack() },
-                    onPlayFrom = { seconds ->
-                        navController.navigate(playerRoute(videoId, startSeconds = seconds))
-                    },
-                    onOpenSettings = { navController.navigate("settings") },
                 )
             }
             composable("listen/{videoId}") { entry ->

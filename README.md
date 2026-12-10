@@ -17,11 +17,6 @@ data.
 + next and picture-in-picture
 + Background playback, picture-in-picture and a global mini player with progress
 + Listen mode with playback speed and a sleep timer (including end of video)
-+ Read mode that turns a video's captions into an article with reading time,
-+ caption language switching and jump-to-moment links, plus save, copy and
-+ share actions
-+ Optional AI summaries for articles with a built-in free service that needs no
-+ API key, or any OpenAI-compatible endpoint of your choice
 + Favorites, watch history, subscriptions, watched-progress indicators and resume
 + Channel blacklist with quick blocking from the video menu; blocked channels
 + are hidden from search results and recommendations

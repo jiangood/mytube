@@ -96,9 +96,6 @@
     <string name="auto_picture_in_picture">Automatic picture-in-picture</string>
     <string name="autoplay_next">Autoplay next video</string>
     <string name="autoplay_next_description">Play the first related video when the current one ends</string>
-    <string name="audio_language">Audio language</string>
-    <string name="audio_language_auto">Automatic</string>
-    <string name="audio_language_original">Original</string>
     <string name="watch_history">Watch history</string>
     <string name="blacklist">Blacklist</string>
     <string name="blacklist_description">Blocked channels are hidden from search results and recommendations.</string>
@@ -183,45 +180,6 @@
     <string name="playlist_by">By %1$s</string>
     <string name="play_all">Play all</string>
     <string name="speed_value">%1$sx</string>
-
-    <string name="read_video">Read</string>
-    <string name="articles">Articles</string>
-    <string name="no_articles">No saved articles yet</string>
-    <string name="article_failed">Couldn\'t create an article for this video</string>
-    <string name="article_empty">No readable content. This video has no captions or description.</string>
-    <string name="article_no_captions">This video has no captions, so only its description is shown.</string>
-    <string name="article_captions_failed">Couldn\'t load captions. Showing the description instead.</string>
-    <string name="article_auto_captions">Auto-generated captions</string>
-    <string name="article_auto_short">Auto</string>
-    <string name="article_read_time">%1$d min read</string>
-    <string name="article_copy">Copy text</string>
-    <string name="article_copied">Article copied</string>
-    <string name="article_caption_language">Captions: %1$s</string>
-    <string name="article_play_from">Play from here</string>
-    <string name="about_video">About this video</string>
-
-    <string name="ai_summary">AI summary</string>
-    <string name="ai_summary_description">Generate a short summary of the article. The built-in free service needs no key; you can also use any OpenAI-compatible endpoint.</string>
-    <string name="ai_provider">Service</string>
-    <string name="ai_provider_free">Free online (no key)</string>
-    <string name="ai_provider_custom">Custom (OpenAI-compatible)</string>
-    <string name="ai_free_title">Built-in free service</string>
-    <string name="ai_free_description">No API key needed. Uses Pollinations and may be rate-limited; long transcripts are shortened automatically.</string>
-    <string name="ai_endpoint">Endpoint</string>
-    <string name="ai_endpoint_hint">Base URL, e.g. https://api.openai.com/v1</string>
-    <string name="ai_model">Model</string>
-    <string name="ai_model_hint">Model name, e.g. gpt-4o-mini</string>
-    <string name="ai_api_key">API key</string>
-    <string name="ai_api_key_hint">Stored only on this device</string>
-    <string name="ai_api_key_not_set">Not set</string>
-    <string name="ai_summary_generating">Generating summary…</string>
-    <string name="ai_summary_generate">Generate</string>
-    <string name="ai_summary_regenerate">Regenerate summary</string>
-    <string name="ai_summary_failed">Couldn\'t generate the summary. The free service may be rate-limited — wait a minute and retry, or change the service in Settings.</string>
-    <string name="ai_summary_setup_message">Add an endpoint and model in Settings to use AI summaries.</string>
-    <string name="ai_summary_consent_message">AI summaries send this article\'s text to an online service (the built-in free service by default). Avoid using them for private or sensitive content.</string>
-    <string name="open_settings">Open settings</string>
-    <string name="save_changes">Save</string>
 
     <plurals name="view_count">
         <item quantity="one">%1$s view</item>

@@ -5,7 +5,6 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.jiangood.mytube.data.model.ChannelDetails
-import com.jiangood.mytube.data.model.VideoArticle
 import com.jiangood.mytube.data.model.VideoDetails
 import com.jiangood.mytube.data.model.VideoItem
 import kotlinx.coroutines.flow.Flow
@@ -42,18 +41,11 @@ data class StoredChannel(
 )
 
 @Serializable
-data class StoredArticle(
-    val article: VideoArticle,
-    val savedAt: Long = 0,
-)
-
-@Serializable
 data class LibraryData(
     val favorites: List<StoredVideo> = emptyList(),
     val history: List<StoredVideo> = emptyList(),
     val subscriptions: List<StoredChannel> = emptyList(),
     val progress: Map<String, Long> = emptyMap(),
-    val savedArticles: List<StoredArticle> = emptyList(),
     val blockedChannels: List<StoredChannel> = emptyList(),
 )
 
@@ -127,54 +119,6 @@ class LibraryRepository(private val store: LibraryStore) {
     suspend fun removeFavorite(videoId: String) {
         store.update { current ->
             current.copy(favorites = current.favorites.filterNot { it.videoId == videoId })
-        }
-    }
-
-    suspend fun toggleSavedArticle(article: VideoArticle) {
-        if (article.videoId.isBlank()) return
-        store.update { current ->
-            if (current.savedArticles.any { it.article.videoId == article.videoId }) {
-                current.copy(
-                    savedArticles = current.savedArticles.filterNot {
-                        it.article.videoId == article.videoId
-                    },
-                )
-            } else {
-                current.copy(
-                    savedArticles = listOf(
-                        StoredArticle(article, System.currentTimeMillis()),
-                    ) + current.savedArticles,
-                )
-            }
-        }
-    }
-
-    suspend fun removeSavedArticle(videoId: String) {
-        store.update { current ->
-            current.copy(
-                savedArticles = current.savedArticles.filterNot {
-                    it.article.videoId == videoId
-                },
-            )
-        }
-    }
-
-    suspend fun updateSavedArticle(article: VideoArticle) {
-        if (article.videoId.isBlank()) return
-        store.update { current ->
-            if (current.savedArticles.none { it.article.videoId == article.videoId }) {
-                current
-            } else {
-                current.copy(
-                    savedArticles = current.savedArticles.map { stored ->
-                        if (stored.article.videoId == article.videoId) {
-                            stored.copy(article = article)
-                        } else {
-                            stored
-                        }
-                    },
-                )
-            }
         }
     }
 

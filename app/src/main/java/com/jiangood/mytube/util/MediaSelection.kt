@@ -10,8 +10,8 @@ import java.util.Locale
  *
  * Video qualities below 720p are hidden when a higher resolution exists, and
  * audio tracks are reduced to the best stream per language/track so the list
- * only contains meaningful choices. The language matching the "Audio language"
- * setting (or the device language when set to automatic) is shown first.
+ * only contains meaningful choices. Tracks in the device language are shown
+ * first.
  */
 object MediaSelection {
 

@@ -36,15 +36,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jiangood.mytube.R
-import com.jiangood.mytube.data.local.AppSettings
 import com.jiangood.mytube.data.model.AudioTrack
 import com.jiangood.mytube.data.model.AudioTrackKind
 import com.jiangood.mytube.data.model.VideoDetails
 import com.jiangood.mytube.data.model.VideoQuality
 import com.jiangood.mytube.ui.rememberContentRepository
-import com.jiangood.mytube.ui.rememberSettingsRepository
 import com.jiangood.mytube.util.MediaSelection
 
 /**
@@ -138,30 +135,19 @@ private fun DownloadOptionsContent(
                 ?: 0,
         )
     }
-    val settingsRepository = rememberSettingsRepository()
-    val settings by settingsRepository.settings.collectAsStateWithLifecycle(
-        initialValue = AppSettings(),
-    )
-    val audioIndices = remember(details.audioTracks, settings.audioLanguage) {
-        MediaSelection.visibleAudioIndices(
-            details.audioTracks,
-            settings.audioLanguage,
-        )
+    val audioIndices = remember(details.audioTracks) {
+        MediaSelection.visibleAudioIndices(details.audioTracks, "auto")
     }
     var audioIndex by remember(
         details.videoId,
         initialAudioIndex,
-        settings.audioLanguage,
         audioIndices,
     ) {
         mutableIntStateOf(
             if (initialAudioIndex in audioIndices) {
                 initialAudioIndex
             } else {
-                MediaSelection.defaultAudioIndex(
-                    details.audioTracks,
-                    settings.audioLanguage,
-                )
+                MediaSelection.defaultAudioIndex(details.audioTracks, "auto")
             },
         )
     }

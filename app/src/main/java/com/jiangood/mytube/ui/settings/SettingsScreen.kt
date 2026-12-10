@@ -23,7 +23,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -43,13 +42,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jiangood.mytube.BuildConfig
 import com.jiangood.mytube.R
-import com.jiangood.mytube.data.ai.AiProvider
 import com.jiangood.mytube.data.local.AppSettings
 import com.jiangood.mytube.data.local.AppThemeMode
 import com.jiangood.mytube.data.local.BackupPayload
@@ -94,11 +90,6 @@ fun SettingsScreen(
 
     var showThemeDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
-    var showAudioDialog by remember { mutableStateOf(false) }
-    var showAiProviderDialog by remember { mutableStateOf(false) }
-    var showAiEndpointDialog by remember { mutableStateOf(false) }
-    var showAiModelDialog by remember { mutableStateOf(false) }
-    var showAiKeyDialog by remember { mutableStateOf(false) }
     var pendingRestore by remember { mutableStateOf<Uri?>(null) }
     var maxDownloads by remember(settings.maxConcurrentDownloads) {
         mutableFloatStateOf(settings.maxConcurrentDownloads.toFloat())
@@ -233,13 +224,6 @@ fun SettingsScreen(
                     },
                 )
             }
-            item {
-                SettingsClick(
-                    title = stringResource(R.string.audio_language),
-                    value = audioLanguageLabel(settings.audioLanguage),
-                    onClick = { showAudioDialog = true },
-                )
-            }
 
             item { SectionTitle(stringResource(R.string.nav_library)) }
             item {
@@ -298,60 +282,6 @@ fun SettingsScreen(
                         scope.launch { settingsRepository.setInAppUpdates(it) }
                     },
                 )
-            }
-
-            item { SectionTitle(stringResource(R.string.ai_summary)) }
-            item {
-                Text(
-                    text = stringResource(R.string.ai_summary_description),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            item {
-                SettingsClick(
-                    title = stringResource(R.string.ai_provider),
-                    value = when (settings.aiProvider) {
-                        AiProvider.FREE -> stringResource(R.string.ai_provider_free)
-                        AiProvider.CUSTOM -> stringResource(R.string.ai_provider_custom)
-                    },
-                    onClick = { showAiProviderDialog = true },
-                )
-            }
-            if (settings.aiProvider == AiProvider.FREE) {
-                item {
-                    ListItem(
-                        headlineContent = { Text(stringResource(R.string.ai_free_title)) },
-                        supportingContent = { Text(stringResource(R.string.ai_free_description)) },
-                    )
-                }
-            } else {
-                item {
-                    SettingsClick(
-                        title = stringResource(R.string.ai_endpoint),
-                        value = settings.aiBaseUrl,
-                        onClick = { showAiEndpointDialog = true },
-                    )
-                }
-                item {
-                    SettingsClick(
-                        title = stringResource(R.string.ai_model),
-                        value = settings.aiModel,
-                        onClick = { showAiModelDialog = true },
-                    )
-                }
-                item {
-                    SettingsClick(
-                        title = stringResource(R.string.ai_api_key),
-                        value = if (settings.aiApiKey.isBlank()) {
-                            stringResource(R.string.ai_api_key_not_set)
-                        } else {
-                            "••••" + settings.aiApiKey.takeLast(4)
-                        },
-                        onClick = { showAiKeyDialog = true },
-                    )
-                }
             }
 
             item { SectionTitle(stringResource(R.string.backup_restore)) }
@@ -479,79 +409,6 @@ fun SettingsScreen(
         )
     }
 
-    if (showAudioDialog) {
-        ChoiceDialog(
-            title = stringResource(R.string.audio_language),
-            options = listOf(
-                "auto" to stringResource(R.string.audio_language_auto),
-                "original" to stringResource(R.string.audio_language_original),
-                "en" to "English",
-                "zh" to "简体中文",
-            ),
-            selected = settings.audioLanguage,
-            onSelect = {
-                scope.launch { settingsRepository.setAudioLanguage(it) }
-                showAudioDialog = false
-            },
-            onDismiss = { showAudioDialog = false },
-        )
-    }
-
-    if (showAiProviderDialog) {
-        ChoiceDialog(
-            title = stringResource(R.string.ai_provider),
-            options = listOf(
-                AiProvider.FREE to stringResource(R.string.ai_provider_free),
-                AiProvider.CUSTOM to stringResource(R.string.ai_provider_custom),
-            ),
-            selected = settings.aiProvider,
-            onSelect = {
-                scope.launch { settingsRepository.setAiProvider(it) }
-                showAiProviderDialog = false
-            },
-            onDismiss = { showAiProviderDialog = false },
-        )
-    }
-
-    if (showAiEndpointDialog) {
-        TextInputDialog(
-            title = stringResource(R.string.ai_endpoint),
-            initial = settings.aiBaseUrl,
-            label = stringResource(R.string.ai_endpoint_hint),
-            onSave = {
-                scope.launch { settingsRepository.setAiBaseUrl(it) }
-                showAiEndpointDialog = false
-            },
-            onDismiss = { showAiEndpointDialog = false },
-        )
-    }
-
-    if (showAiModelDialog) {
-        TextInputDialog(
-            title = stringResource(R.string.ai_model),
-            initial = settings.aiModel,
-            label = stringResource(R.string.ai_model_hint),
-            onSave = {
-                scope.launch { settingsRepository.setAiModel(it) }
-                showAiModelDialog = false
-            },
-            onDismiss = { showAiModelDialog = false },
-        )
-    }
-
-    if (showAiKeyDialog) {
-        TextInputDialog(
-            title = stringResource(R.string.ai_api_key),
-            initial = settings.aiApiKey,
-            label = stringResource(R.string.ai_api_key_hint),
-            password = true,
-            onSave = {
-                scope.launch { settingsRepository.setAiApiKey(it) }
-                showAiKeyDialog = false
-            },
-            onDismiss = { showAiKeyDialog = false },
-        )
-    }
 }
 
 @Composable
@@ -636,56 +493,10 @@ private fun <T> ChoiceDialog(
 }
 
 @Composable
-private fun TextInputDialog(
-    title: String,
-    initial: String,
-    label: String,
-    password: Boolean = false,
-    onSave: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var value by remember(initial) { mutableStateOf(initial) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            OutlinedTextField(
-                value = value,
-                onValueChange = { value = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(label) },
-                singleLine = true,
-                visualTransformation = if (password) {
-                    PasswordVisualTransformation()
-                } else {
-                    VisualTransformation.None
-                },
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = { onSave(value.trim()) }) {
-                Text(stringResource(R.string.save_changes))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-        },
-    )
-}
-
-@Composable
 private fun languageLabel(language: String): String = when (language) {
     "en" -> "English"
     "zh" -> "简体中文"
     else -> stringResource(R.string.language_system)
-}
-
-@Composable
-private fun audioLanguageLabel(language: String): String = when (language) {
-    "original" -> stringResource(R.string.audio_language_original)
-    "en" -> "English"
-    "zh" -> "简体中文"
-    else -> stringResource(R.string.audio_language_auto)
 }
 
 private fun applyLanguage(context: android.content.Context, language: String) {

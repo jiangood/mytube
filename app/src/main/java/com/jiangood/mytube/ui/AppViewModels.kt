@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import com.jiangood.mytube.data.download.DownloadRepository
-import com.jiangood.mytube.data.ai.AiSummaryClient
 import com.jiangood.mytube.data.local.LibraryRepository
 import com.jiangood.mytube.data.local.SettingsRepository
 import com.jiangood.mytube.data.repo.ContentRepository
@@ -32,10 +31,4 @@ fun rememberDownloadRepository(): DownloadRepository {
 fun rememberSettingsRepository(): SettingsRepository {
     val context = LocalContext.current
     return remember(context) { context.myTubeApp.container.settingsRepository }
-}
-
-@Composable
-fun rememberAiSummaryClient(): AiSummaryClient {
-    val context = LocalContext.current
-    return remember(context) { context.myTubeApp.container.aiSummaryClient }
 }

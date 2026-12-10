@@ -50,7 +50,6 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.Headphones
-import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material.icons.outlined.Share
@@ -177,7 +176,6 @@ fun PlayerScreen(
     onVideoClick: (String) -> Unit,
     onChannelClick: (String) -> Unit,
     onListenClick: (String) -> Unit,
-    onReadClick: (String) -> Unit,
 ) {
     val repository = rememberContentRepository()
     val downloadRepository = rememberDownloadRepository()
@@ -268,7 +266,6 @@ fun PlayerScreen(
                 onVideoClick = onVideoClick,
                 onChannelClick = onChannelClick,
                 onListenClick = onListenClick,
-                onReadClick = onReadClick,
             )
         }
     }
@@ -355,7 +352,6 @@ private fun PlayerContent(
     onVideoClick: (String) -> Unit,
     onChannelClick: (String) -> Unit,
     onListenClick: (String) -> Unit,
-    onReadClick: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val localPlayback = !localUri.isNullOrBlank()
@@ -411,8 +407,8 @@ private fun PlayerContent(
                 .takeIf { it >= 0 } ?: 0,
         )
     }
-    var selectedAudioIndex by remember(details.videoId, settings.audioLanguage) {
-        mutableIntStateOf(chooseAudioIndex(details.audioTracks, settings.audioLanguage))
+    var selectedAudioIndex by remember(details.videoId) {
+        mutableIntStateOf(chooseAudioIndex(details.audioTracks, "auto"))
     }
     var resumePosition by remember { mutableLongStateOf(0L) }
     var resumeMillis by remember(details.videoId) { mutableStateOf<Long?>(null) }
@@ -682,7 +678,6 @@ private fun PlayerContent(
                 onQuality = { showQualitySheet = true },
                 onSpeed = { showSpeedSheet = true },
                 onListen = { onListenClick(details.videoId) },
-                onRead = { onReadClick(details.videoId) },
                 onDownload = { showDownloadSheet = true },
                 onPip = { (context.findActivity() as? MainActivity)?.enterPipMode() },
                 onRetry = {
@@ -723,7 +718,6 @@ private fun PlayerContent(
                 onQuality = { showQualitySheet = true },
                 onSpeed = { showSpeedSheet = true },
                 onListen = { onListenClick(details.videoId) },
-                onRead = { onReadClick(details.videoId) },
                 onDownload = { showDownloadSheet = true },
                 onPip = { (context.findActivity() as? MainActivity)?.enterPipMode() },
                 onRetry = {
@@ -754,7 +748,6 @@ private fun PlayerContent(
                         onSpeed = { showSpeedSheet = true },
                         onDownload = { showDownloadSheet = true },
                         onListen = { onListenClick(details.videoId) },
-                        onRead = { onReadClick(details.videoId) },
                         onPip = { (context.findActivity() as? MainActivity)?.enterPipMode() },
                         onShare = { shareVideo(context, details.videoId) },
                     )
@@ -881,7 +874,6 @@ private fun PlayerContent(
             details = details,
             selectedQualityIndex = selectedQualityIndex,
             selectedAudioIndex = selectedAudioIndex,
-            audioLanguage = settings.audioLanguage,
             onSelectQuality = { index ->
                 if (index != selectedQualityIndex) {
                     resumePosition = controller?.currentPosition ?: 0L
@@ -949,7 +941,6 @@ private fun PlayerSurface(
     onQuality: () -> Unit,
     onSpeed: () -> Unit,
     onListen: () -> Unit,
-    onRead: () -> Unit,
     onDownload: () -> Unit,
     onPip: () -> Unit,
     onRetry: () -> Unit,
@@ -1106,13 +1097,6 @@ private fun PlayerSurface(
                                             onClick = {
                                                 showMenu = false
                                                 onListen()
-                                            },
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.read_video)) },
-                                            onClick = {
-                                                showMenu = false
-                                                onRead()
                                             },
                                         )
                                         if (qualitiesAvailable) {
@@ -1326,7 +1310,6 @@ private fun VideoInfoHeader(
     onSpeed: () -> Unit,
     onDownload: () -> Unit,
     onListen: () -> Unit,
-    onRead: () -> Unit,
     onPip: () -> Unit,
     onShare: () -> Unit,
 ) {
@@ -1373,12 +1356,6 @@ private fun VideoInfoHeader(
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
-                modifier = Modifier.weight(1f),
-            )
-            InfoActionButton(
-                icon = Icons.Outlined.MenuBook,
-                contentDescription = stringResource(R.string.read_video),
-                onClick = onRead,
                 modifier = Modifier.weight(1f),
             )
             if (!localPlayback && details.qualities.isNotEmpty()) {
@@ -1572,7 +1549,6 @@ private fun QualitySheet(
     details: VideoDetails,
     selectedQualityIndex: Int,
     selectedAudioIndex: Int,
-    audioLanguage: String,
     onSelectQuality: (Int) -> Unit,
     onSelectAudio: (Int) -> Unit,
     onDismiss: () -> Unit,
@@ -1580,8 +1556,8 @@ private fun QualitySheet(
     val qualityIndices = remember(details.qualities) {
         MediaSelection.visibleQualityIndices(details.qualities)
     }
-    val audioIndices = remember(details.audioTracks, audioLanguage) {
-        MediaSelection.visibleAudioIndices(details.audioTracks, audioLanguage)
+    val audioIndices = remember(details.audioTracks) {
+        MediaSelection.visibleAudioIndices(details.audioTracks, "auto")
     }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         LazyColumn(
