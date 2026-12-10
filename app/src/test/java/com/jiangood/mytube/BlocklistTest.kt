@@ -2,7 +2,7 @@ package com.jiangood.mytube
 
 import com.jiangood.mytube.data.local.LibraryData
 import com.jiangood.mytube.data.local.StoredChannel
-import com.jiangood.mytube.data.local.StoredVideo
+import com.jiangood.mytube.data.local.blocklistSize
 import com.jiangood.mytube.data.local.filterBlocked
 import com.jiangood.mytube.data.local.isBlocked
 import com.jiangood.mytube.data.model.VideoItem
@@ -30,16 +30,6 @@ class BlocklistTest {
     )
 
     @Test
-    fun blockedVideoIsHidden() {
-        val data = LibraryData(
-            blockedVideos = listOf(StoredVideo(videoId = "video", title = "A video")),
-        )
-
-        assertTrue(data.isBlocked(video()))
-        assertFalse(data.isBlocked(video(id = "other")))
-    }
-
-    @Test
     fun blockedChannelMatchesIdOrName() {
         val data = LibraryData(
             blockedChannels = listOf(StoredChannel(channelId = "UC123", name = "Channel")),
@@ -51,25 +41,31 @@ class BlocklistTest {
     }
 
     @Test
-    fun keywordMatchesTitleAndUploaderIgnoringCase() {
-        val data = LibraryData(blockedKeywords = listOf("spoiler", "news"))
-
-        assertTrue(data.isBlocked(video(title = "Big SPOILER inside")))
-        assertTrue(data.isBlocked(video(title = "Something", uploader = "Daily News")))
-        assertFalse(data.isBlocked(video(title = "Something else", uploader = "Other")))
-    }
-
-    @Test
-    fun filterBlockedKeepsAllowedOrderAndIgnoresBlankKeywords() {
-        val videos = listOf(video(id = "one"), video(id = "two"), video(id = "three"))
+    fun videosFromAllowedChannelsAreKeptInOrder() {
+        val videos = listOf(
+            video(id = "one", uploaderId = "UC1", uploader = "One"),
+            video(id = "two", uploaderId = "UC2", uploader = "Two"),
+            video(id = "three", uploaderId = "UC3", uploader = "Three"),
+        )
         val data = LibraryData(
-            blockedVideos = listOf(StoredVideo(videoId = "two", title = "Two")),
-            blockedKeywords = listOf(" ", ""),
+            blockedChannels = listOf(StoredChannel(channelId = "UC2", name = "Two")),
         )
 
         assertEquals(
             listOf("one", "three"),
             data.filterBlocked(videos).map { it.videoId },
         )
+    }
+
+    @Test
+    fun blocklistSizeCountsChannelsOnly() {
+        val data = LibraryData(
+            blockedChannels = listOf(
+                StoredChannel(channelId = "UC1", name = "One"),
+                StoredChannel(channelId = "UC2", name = "Two"),
+            ),
+        )
+
+        assertEquals(2, data.blocklistSize())
     }
 }

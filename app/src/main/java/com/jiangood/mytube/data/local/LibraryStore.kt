@@ -55,8 +55,6 @@ data class LibraryData(
     val progress: Map<String, Long> = emptyMap(),
     val savedArticles: List<StoredArticle> = emptyList(),
     val blockedChannels: List<StoredChannel> = emptyList(),
-    val blockedVideos: List<StoredVideo> = emptyList(),
-    val blockedKeywords: List<String> = emptyList(),
 )
 
 class LibraryStore(private val context: Context) {
@@ -231,34 +229,6 @@ class LibraryRepository(private val store: LibraryStore) {
         }
     }
 
-    suspend fun blockVideo(video: VideoItem) {
-        if (video.videoId.isBlank()) return
-        store.update { current ->
-            if (current.blockedVideos.any { it.videoId == video.videoId }) {
-                current
-            } else {
-                current.copy(
-                    blockedVideos = listOf(video.toStored()) + current.blockedVideos,
-                )
-            }
-        }
-    }
-
-    suspend fun unblockVideo(videoId: String) {
-        if (videoId.isBlank()) return
-        store.update { current ->
-            if (current.blockedVideos.none { it.videoId == videoId }) {
-                current
-            } else {
-                current.copy(
-                    blockedVideos = current.blockedVideos.filterNot {
-                        it.videoId == videoId
-                    },
-                )
-            }
-        }
-    }
-
     suspend fun blockChannel(video: VideoItem) {
         val channelId = video.uploaderId?.takeIf { it.isNotBlank() } ?: return
         blockChannel(channelId, video.uploader.orEmpty(), video.uploaderAvatarUrl)
@@ -304,41 +274,8 @@ class LibraryRepository(private val store: LibraryStore) {
         }
     }
 
-    suspend fun addBlockedKeyword(keyword: String) {
-        val trimmed = keyword.trim()
-        if (trimmed.isEmpty()) return
-        store.update { current ->
-            if (current.blockedKeywords.any { it.equals(trimmed, ignoreCase = true) }) {
-                current
-            } else {
-                current.copy(blockedKeywords = current.blockedKeywords + trimmed)
-            }
-        }
-    }
-
-    suspend fun removeBlockedKeyword(keyword: String) {
-        if (keyword.isBlank()) return
-        store.update { current ->
-            if (current.blockedKeywords.none { it.equals(keyword, ignoreCase = true) }) {
-                current
-            } else {
-                current.copy(
-                    blockedKeywords = current.blockedKeywords.filterNot {
-                        it.equals(keyword, ignoreCase = true)
-                    },
-                )
-            }
-        }
-    }
-
     suspend fun clearBlocklist() {
-        store.update {
-            it.copy(
-                blockedChannels = emptyList(),
-                blockedVideos = emptyList(),
-                blockedKeywords = emptyList(),
-            )
-        }
+        store.update { it.copy(blockedChannels = emptyList()) }
     }
 }
 

@@ -39,12 +39,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jiangood.mytube.R
+import com.jiangood.mytube.data.local.AppSettings
 import com.jiangood.mytube.data.model.AudioTrack
 import com.jiangood.mytube.data.model.AudioTrackKind
 import com.jiangood.mytube.data.model.VideoDetails
 import com.jiangood.mytube.data.model.VideoQuality
 import com.jiangood.mytube.ui.rememberContentRepository
+import com.jiangood.mytube.ui.rememberSettingsRepository
+import com.jiangood.mytube.util.MediaSelection
 
 /**
  * Shared download options entry point. Callers can either pass already loaded
@@ -55,7 +59,7 @@ import com.jiangood.mytube.ui.rememberContentRepository
 fun DownloadOptionsSheet(
     videoId: String? = null,
     details: VideoDetails? = null,
-    initialAudioIndex: Int = 0,
+    initialAudioIndex: Int = -1,
     onDownload: (VideoDetails, VideoQuality) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -126,16 +130,46 @@ private fun DownloadOptionsContent(
     onDownload: (VideoDetails, VideoQuality) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var qualityIndex by remember(details.videoId) {
-        mutableIntStateOf(defaultQualityIndex(details.qualities))
+    val qualityIndices = remember(details.qualities) {
+        MediaSelection.visibleQualityIndices(details.qualities)
     }
-    var audioIndex by remember(details.videoId, initialAudioIndex) {
+    var qualityIndex by remember(details.videoId, qualityIndices) {
         mutableIntStateOf(
-            initialAudioIndex.coerceIn(0, (details.audioTracks.size - 1).coerceAtLeast(0)),
+            MediaSelection.bestQualityIndex(details.qualities, qualityIndices)
+                .takeIf { it >= 0 }
+                ?: qualityIndices.firstOrNull()
+                ?: 0,
+        )
+    }
+    val settingsRepository = rememberSettingsRepository()
+    val settings by settingsRepository.settings.collectAsStateWithLifecycle(
+        initialValue = AppSettings(),
+    )
+    val audioIndices = remember(details.audioTracks, settings.audioLanguage) {
+        MediaSelection.visibleAudioIndices(
+            details.audioTracks,
+            settings.audioLanguage,
+        )
+    }
+    var audioIndex by remember(
+        details.videoId,
+        initialAudioIndex,
+        settings.audioLanguage,
+        audioIndices,
+    ) {
+        mutableIntStateOf(
+            if (initialAudioIndex in audioIndices) {
+                initialAudioIndex
+            } else {
+                MediaSelection.defaultAudioIndex(
+                    details.audioTracks,
+                    settings.audioLanguage,
+                )
+            },
         )
     }
     val selectedQuality = details.qualities.getOrNull(qualityIndex)
-    val showAudioTracks = details.audioTracks.size > 1 && selectedQuality?.isVideoOnly == true
+    val showAudioTracks = audioIndices.size > 1 && selectedQuality?.isVideoOnly == true
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -150,7 +184,7 @@ private fun DownloadOptionsContent(
                 contentPadding = PaddingValues(bottom = 8.dp),
             ) {
                 item { SectionHeader(R.string.download_quality) }
-                items(details.qualities.indices.toList(), key = { "quality-$it" }) { index ->
+                items(qualityIndices, key = { "quality-$it" }) { index ->
                     val quality = details.qualities[index]
                     ListItem(
                         headlineContent = { Text(quality.label) },
@@ -168,7 +202,7 @@ private fun DownloadOptionsContent(
                         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                         SectionHeader(R.string.audio_track)
                     }
-                    items(details.audioTracks.indices.toList(), key = { "audio-$it" }) { index ->
+                    items(audioIndices, key = { "audio-$it" }) { index ->
                         val track = details.audioTracks[index]
                         ListItem(
                             headlineContent = { Text(track.label) },
@@ -230,11 +264,6 @@ private fun qualityDescription(quality: VideoQuality): String {
         append(kind)
         quality.codec?.let { append(" · $it") }
     }
-}
-
-private fun defaultQualityIndex(qualities: List<VideoQuality>): Int {
-    val preferred = qualities.indexOfFirst { it.height in 720..1080 }
-    return if (preferred >= 0) preferred else 0
 }
 
 @Composable

@@ -1,0 +1,118 @@
+package com.jiangood.mytube
+
+import com.jiangood.mytube.data.model.AudioTrack
+import com.jiangood.mytube.data.model.AudioTrackKind
+import com.jiangood.mytube.data.model.VideoQuality
+import com.jiangood.mytube.util.MediaSelection
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class MediaSelectionTest {
+
+    @Test
+    fun hidesQualitiesBelow720() {
+        val qualities = listOf(
+            quality(2160),
+            quality(1080),
+            quality(720),
+            quality(480),
+            quality(360),
+        )
+        assertEquals(listOf(0, 1, 2), MediaSelection.visibleQualityIndices(qualities))
+    }
+
+    @Test
+    fun keepsLowQualitiesWhenNothingIsHd() {
+        val qualities = listOf(quality(480), quality(360))
+        assertEquals(listOf(0, 1), MediaSelection.visibleQualityIndices(qualities))
+    }
+
+    @Test
+    fun picksTheBestQuality() {
+        val qualities = listOf(
+            quality(1080, fps = 60),
+            quality(2160, fps = 30),
+            quality(1080, fps = 30, bitrate = 9_000),
+        )
+        val visible = MediaSelection.visibleQualityIndices(qualities)
+        assertEquals(1, MediaSelection.bestQualityIndex(qualities, visible))
+    }
+
+    @Test
+    fun keepsOnlyTheBestAudioStreamPerLanguageAndKind() {
+        val tracks = listOf(
+            track("English original", "en", AudioTrackKind.ORIGINAL, 64),
+            track("English original HQ", "en", AudioTrackKind.ORIGINAL, 128),
+            track("Chinese dub", "zh", AudioTrackKind.DUBBED, 64),
+            track("Chinese dub HQ", "zh", AudioTrackKind.DUBBED, 128),
+            track("English descriptive", "en", AudioTrackKind.DESCRIPTIVE, 64),
+        )
+
+        assertEquals(
+            listOf(3, 1, 4),
+            MediaSelection.visibleAudioIndices(tracks, "zh"),
+        )
+        assertEquals(3, MediaSelection.defaultAudioIndex(tracks, "zh"))
+    }
+
+    @Test
+    fun sortsAudioByLanguageWithTheSelectedLanguageFirst() {
+        val tracks = listOf(
+            track("English original", "en-US", AudioTrackKind.ORIGINAL, 128),
+            track("Chinese dub", "zh-CN", AudioTrackKind.DUBBED, 128),
+            track("Japanese dub", "ja", AudioTrackKind.DUBBED, 128),
+        )
+
+        assertEquals(
+            listOf(1, 0, 2),
+            MediaSelection.visibleAudioIndices(tracks, "zh"),
+        )
+        assertEquals(
+            listOf(0, 2, 1),
+            MediaSelection.visibleAudioIndices(tracks, "en"),
+        )
+    }
+
+    @Test
+    fun selectsTheOriginalTrackWhenNoLanguageMatches() {
+        val tracks = listOf(
+            track("Chinese dub", "zh", AudioTrackKind.DUBBED, 128),
+            track("Original", null, AudioTrackKind.ORIGINAL, 64),
+        )
+
+        assertEquals(1, MediaSelection.defaultAudioIndex(tracks, "en"))
+        assertEquals(1, MediaSelection.defaultAudioIndex(tracks, "original"))
+    }
+
+    private fun quality(
+        height: Int,
+        fps: Int = 30,
+        bitrate: Int = height * 1_000,
+    ) = VideoQuality(
+        label = "${height}p",
+        videoUrl = "https://example.com/video-$height",
+        audioUrl = null,
+        height = height,
+        width = height * 16 / 9,
+        fps = fps,
+        bitrate = bitrate,
+        codec = "avc1",
+        itag = height,
+        isVideoOnly = true,
+    )
+
+    private fun track(
+        label: String,
+        language: String?,
+        kind: AudioTrackKind,
+        bitrate: Int,
+    ) = AudioTrack(
+        label = label,
+        url = "https://example.com/audio-$label",
+        bitrate = bitrate,
+        codec = "mp4a",
+        language = language,
+        trackId = null,
+        kind = kind,
+    )
+}

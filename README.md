@@ -23,8 +23,8 @@ data.
 + Optional AI summaries for articles with a built-in free service that needs no
 + API key, or any OpenAI-compatible endpoint of your choice
 + Favorites, watch history, subscriptions, watched-progress indicators and resume
-+ Blacklist for channels, videos and keywords, with quick blocking from the
-+ video menu; blocked items are hidden from search results and recommendations
++ Channel blacklist with quick blocking from the video menu; blocked channels
++ are hidden from search results and recommendations
 + Download queue with foreground notifications, video + audio muxing and
 + MediaStore saving to `Movies/MyTube`
 + Full red/neutral Material 3 palette, splash screen, light/dark themes and

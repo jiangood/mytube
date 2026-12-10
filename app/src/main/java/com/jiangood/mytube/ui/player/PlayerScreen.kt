@@ -137,7 +137,6 @@ import com.jiangood.mytube.data.local.AppSettings
 import com.jiangood.mytube.data.local.LibraryData
 import com.jiangood.mytube.data.local.filterBlocked
 import com.jiangood.mytube.data.model.AudioTrack
-import com.jiangood.mytube.data.model.AudioTrackKind
 import com.jiangood.mytube.data.model.ChannelDetails
 import com.jiangood.mytube.data.model.VideoDetails
 import com.jiangood.mytube.playback.NowPlaying
@@ -156,6 +155,7 @@ import com.jiangood.mytube.ui.subscriberLabel
 import com.jiangood.mytube.ui.viewCountLabel
 import com.jiangood.mytube.util.AppLog
 import com.jiangood.mytube.util.Formats
+import com.jiangood.mytube.util.MediaSelection
 import com.jiangood.mytube.util.YouTubeUrl
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -163,7 +163,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -814,6 +813,7 @@ private fun PlayerContent(
             details = details,
             selectedQualityIndex = selectedQualityIndex,
             selectedAudioIndex = selectedAudioIndex,
+            audioLanguage = settings.audioLanguage,
             onSelectQuality = { index ->
                 if (index != selectedQualityIndex) {
                     resumePosition = controller?.currentPosition ?: 0L
@@ -1456,10 +1456,17 @@ private fun QualitySheet(
     details: VideoDetails,
     selectedQualityIndex: Int,
     selectedAudioIndex: Int,
+    audioLanguage: String,
     onSelectQuality: (Int) -> Unit,
     onSelectAudio: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val qualityIndices = remember(details.qualities) {
+        MediaSelection.visibleQualityIndices(details.qualities)
+    }
+    val audioIndices = remember(details.audioTracks, audioLanguage) {
+        MediaSelection.visibleAudioIndices(details.audioTracks, audioLanguage)
+    }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         LazyColumn(
             modifier = Modifier
@@ -1475,7 +1482,7 @@ private fun QualitySheet(
                     fontWeight = FontWeight.Bold,
                 )
             }
-            items(details.qualities.indices.toList(), key = { it }) { index ->
+            items(qualityIndices, key = { "quality-$it" }) { index ->
                 val quality = details.qualities[index]
                 ListItem(
                     headlineContent = { Text(quality.label) },
@@ -1502,7 +1509,7 @@ private fun QualitySheet(
                     modifier = Modifier.clickable { onSelectQuality(index) },
                 )
             }
-            if (details.audioTracks.size > 1 &&
+            if (audioIndices.size > 1 &&
                 details.qualities.getOrNull(selectedQualityIndex)?.isVideoOnly == true
             ) {
                 item {
@@ -1514,7 +1521,7 @@ private fun QualitySheet(
                         fontWeight = FontWeight.Bold,
                     )
                 }
-                items(details.audioTracks.indices.toList(), key = { "audio-$it" }) { index ->
+                items(audioIndices, key = { "audio-$it" }) { index ->
                     val track = details.audioTracks[index]
                     ListItem(
                         headlineContent = { Text(track.label) },
@@ -1594,24 +1601,8 @@ private fun shareVideo(context: Context, videoId: String) {
     }
 }
 
-private fun chooseAudioIndex(tracks: List<AudioTrack>, preference: String): Int {
-    if (tracks.isEmpty()) return 0
-    val language = when (preference) {
-        "original" -> null
-        "auto" -> Locale.getDefault().language
-        else -> preference
-    }
-    if (!language.isNullOrBlank()) {
-        val matching = tracks.indexOfFirst {
-            it.kind != AudioTrackKind.DESCRIPTIVE &&
-                it.language?.startsWith(language, ignoreCase = true) == true
-        }
-        if (matching >= 0) return matching
-    }
-    return tracks.indexOfFirst {
-        it.kind == AudioTrackKind.ORIGINAL || it.kind == AudioTrackKind.UNKNOWN
-    }.takeIf { it >= 0 } ?: 0
-}
+private fun chooseAudioIndex(tracks: List<AudioTrack>, preference: String): Int =
+    MediaSelection.defaultAudioIndex(tracks, preference)
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this

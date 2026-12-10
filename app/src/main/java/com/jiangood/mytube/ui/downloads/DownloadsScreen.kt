@@ -17,6 +17,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -236,14 +238,20 @@ private fun DownloadRow(
                     DownloadStatus.COMPLETED -> Unit
 
                     DownloadStatus.ERROR, DownloadStatus.CANCELED -> {
-                        TextButton(onClick = onContinue) {
-                            Text(stringResource(R.string.download_resume))
+                        IconButton(onClick = onContinue) {
+                            Icon(
+                                Icons.Filled.PlayArrow,
+                                contentDescription = stringResource(R.string.download_resume),
+                            )
                         }
                     }
 
                     else -> {
-                        TextButton(onClick = onCancel) {
-                            Text(stringResource(R.string.download_pause))
+                        IconButton(onClick = onCancel) {
+                            Icon(
+                                Icons.Filled.Pause,
+                                contentDescription = stringResource(R.string.download_pause),
+                            )
                         }
                     }
                 }
@@ -310,25 +318,17 @@ private fun progressText(task: DownloadTask, context: android.content.Context): 
         } else {
             stringResource(R.string.download_queued)
         }
-        DownloadStatus.DOWNLOADING -> buildString {
+        DownloadStatus.DOWNLOADING -> buildList {
             if (task.bytesPerSecond > 0) {
-                append(
+                add(
                     stringResource(
                         R.string.download_speed,
                         Formatter.formatShortFileSize(context, task.bytesPerSecond),
                     ),
                 )
-                append(" · ")
             }
-            append(
-                stringResource(
-                    R.string.download_progress,
-                    (task.progress * 100).toInt().coerceIn(0, 100),
-                ),
-            )
             if (task.totalBytes > 0) {
-                append(" · ")
-                append(
+                add(
                     stringResource(
                         R.string.download_downloaded_of_total,
                         Formatter.formatShortFileSize(context, task.bytesDownloaded),
@@ -336,7 +336,7 @@ private fun progressText(task: DownloadTask, context: android.content.Context): 
                     ),
                 )
             }
-        }
+        }.joinToString(" · ")
 
         DownloadStatus.MUXING -> stringResource(R.string.download_muxing)
         DownloadStatus.SAVING -> stringResource(R.string.download_saving)
