@@ -8,16 +8,20 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Pause
@@ -43,17 +47,18 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -77,6 +82,10 @@ import com.jiangood.mytube.util.AppLog
 import com.jiangood.mytube.util.Formats
 import kotlinx.coroutines.delay
 import kotlin.math.max
+
+// The artwork shrinks with the available height so the page never scrolls.
+private val ArtworkMaxSize = 240.dp
+private val CompactHeightThreshold = 600.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -277,206 +286,602 @@ private fun ListenContent(
             )
         },
     ) { padding ->
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .padding(padding),
         ) {
-            Box(
-                modifier = Modifier
-                    .padding(top = 16.dp)
-                    .size(280.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                MaterialTheme.colorScheme.primaryContainer,
-                                MaterialTheme.colorScheme.surfaceVariant,
-                            ),
-                        ),
-                    ),
-            ) {
-                AsyncImage(
-                    model = details.thumbnailUrl,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
+            if (maxWidth > maxHeight) {
+                ListenLandscapeContent(
+                    details = details,
+                    isPlaying = isPlaying,
+                    position = position,
+                    duration = duration,
+                    sliderPosition = sliderPosition,
+                    speed = speed,
+                    activeMinutes = activeMinutes,
+                    remainingMs = remaining,
+                    failure = playbackFailure,
+                    onTogglePlay = {
+                        controller?.let { if (it.isPlaying) it.pause() else it.play() }
+                    },
+                    onSliderChange = { sliderPosition = it },
+                    onSliderChangeFinished = {
+                        sliderPosition?.let { controller?.seekTo(it.toLong()) }
+                        sliderPosition = null
+                    },
+                    onSpeedChange = { value ->
+                        speed = value
+                        controller?.setPlaybackSpeed(value)
+                    },
+                    onSleepTimerStart = { minutes -> SleepTimer.start(minutes) },
+                    onSleepTimerCancel = { SleepTimer.cancel() },
+                )
+            } else {
+                ListenPortraitContent(
+                    details = details,
+                    isPlaying = isPlaying,
+                    position = position,
+                    duration = duration,
+                    sliderPosition = sliderPosition,
+                    speed = speed,
+                    activeMinutes = activeMinutes,
+                    remainingMs = remaining,
+                    failure = playbackFailure,
+                    compact = maxHeight < CompactHeightThreshold,
+                    onTogglePlay = {
+                        controller?.let { if (it.isPlaying) it.pause() else it.play() }
+                    },
+                    onSliderChange = { sliderPosition = it },
+                    onSliderChangeFinished = {
+                        sliderPosition?.let { controller?.seekTo(it.toLong()) }
+                        sliderPosition = null
+                    },
+                    onSpeedChange = { value ->
+                        speed = value
+                        controller?.setPlaybackSpeed(value)
+                    },
+                    onSleepTimerStart = { minutes -> SleepTimer.start(minutes) },
+                    onSleepTimerCancel = { SleepTimer.cancel() },
                 )
             }
-            Text(
-                text = details.title,
-                modifier = Modifier.padding(top = 24.dp),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = details.uploader ?: stringResource(R.string.unknown_uploader),
-                modifier = Modifier.padding(top = 6.dp),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        }
+    }
+}
 
+@Composable
+private fun ListenPortraitContent(
+    details: VideoDetails,
+    isPlaying: Boolean,
+    position: Long,
+    duration: Long,
+    sliderPosition: Float?,
+    speed: Float,
+    activeMinutes: Int?,
+    remainingMs: Long?,
+    failure: PlaybackFailure?,
+    compact: Boolean,
+    onTogglePlay: () -> Unit,
+    onSliderChange: (Float) -> Unit,
+    onSliderChangeFinished: () -> Unit,
+    onSpeedChange: (Float) -> Unit,
+    onSleepTimerStart: (Int) -> Unit,
+    onSleepTimerCancel: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 24.dp, vertical = if (compact) 4.dp else 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentAlignment = Alignment.Center,
+        ) {
+            ListenArtwork(
+                thumbnailUrl = details.thumbnailUrl,
+                size = minOf(maxWidth, maxHeight, ArtworkMaxSize),
+            )
+        }
+        ListenTrackInfo(details = details, compact = compact)
+        if (compact) {
+            ListenCompactTransport(
+                isPlaying = isPlaying,
+                position = position,
+                duration = duration,
+                sliderPosition = sliderPosition,
+                onTogglePlay = onTogglePlay,
+                onSliderChange = onSliderChange,
+                onSliderChangeFinished = onSliderChangeFinished,
+            )
+        } else {
+            ListenTransport(
+                isPlaying = isPlaying,
+                position = position,
+                duration = duration,
+                sliderPosition = sliderPosition,
+                compact = false,
+                onTogglePlay = onTogglePlay,
+                onSliderChange = onSliderChange,
+                onSliderChangeFinished = onSliderChangeFinished,
+            )
+        }
+        failure?.let { ListenPlaybackFailure(failure = it, compact = compact) }
+        ListenSpeedSection(
+            speed = speed,
+            compact = compact,
+            inline = compact,
+            onSpeedChange = onSpeedChange,
+        )
+        ListenSleepSection(
+            activeMinutes = activeMinutes,
+            remainingMs = remainingMs,
+            compact = compact,
+            inline = compact,
+            onStart = onSleepTimerStart,
+            onCancel = onSleepTimerCancel,
+        )
+    }
+}
+
+@Composable
+private fun ListenLandscapeContent(
+    details: VideoDetails,
+    isPlaying: Boolean,
+    position: Long,
+    duration: Long,
+    sliderPosition: Float?,
+    speed: Float,
+    activeMinutes: Int?,
+    remainingMs: Long?,
+    failure: PlaybackFailure?,
+    onTogglePlay: () -> Unit,
+    onSliderChange: (Float) -> Unit,
+    onSliderChangeFinished: () -> Unit,
+    onSpeedChange: (Float) -> Unit,
+    onSleepTimerStart: (Int) -> Unit,
+    onSleepTimerCancel: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 24.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight(),
+            contentAlignment = Alignment.Center,
+        ) {
+            ListenArtwork(
+                thumbnailUrl = details.thumbnailUrl,
+                size = minOf(maxWidth, maxHeight, ArtworkMaxSize),
+            )
+        }
+        Column(
+            modifier = Modifier
+                .weight(1.25f)
+                .fillMaxHeight(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            ListenTrackInfo(details = details, compact = true, maxTitleLines = 1)
+            ListenCompactTransport(
+                isPlaying = isPlaying,
+                position = position,
+                duration = duration,
+                sliderPosition = sliderPosition,
+                onTogglePlay = onTogglePlay,
+                onSliderChange = onSliderChange,
+                onSliderChangeFinished = onSliderChangeFinished,
+            )
+            failure?.let { ListenPlaybackFailure(failure = it, compact = true) }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    ListenSpeedSection(
+                        speed = speed,
+                        compact = true,
+                        inline = false,
+                        onSpeedChange = onSpeedChange,
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    ListenSleepSection(
+                        activeMinutes = activeMinutes,
+                        remainingMs = remainingMs,
+                        compact = true,
+                        inline = false,
+                        onStart = onSleepTimerStart,
+                        onCancel = onSleepTimerCancel,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ListenArtwork(
+    thumbnailUrl: String?,
+    size: Dp,
+) {
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(RoundedCornerShape(24.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        MaterialTheme.colorScheme.primaryContainer,
+                        MaterialTheme.colorScheme.surfaceVariant,
+                    ),
+                ),
+            ),
+    ) {
+        AsyncImage(
+            model = thumbnailUrl,
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop,
+        )
+    }
+}
+
+@Composable
+private fun ListenTrackInfo(
+    details: VideoDetails,
+    compact: Boolean,
+    maxTitleLines: Int = 2,
+) {
+    Text(
+        text = details.title,
+        modifier = Modifier.padding(top = if (compact) 8.dp else 12.dp),
+        style = if (compact) {
+            MaterialTheme.typography.titleLarge
+        } else {
+            MaterialTheme.typography.headlineSmall
+        },
+        fontWeight = FontWeight.Bold,
+        textAlign = TextAlign.Center,
+        maxLines = maxTitleLines,
+        overflow = TextOverflow.Ellipsis,
+    )
+    Text(
+        text = details.uploader ?: stringResource(R.string.unknown_uploader),
+        modifier = Modifier.padding(top = 2.dp),
+        style = if (compact) {
+            MaterialTheme.typography.bodyMedium
+        } else {
+            MaterialTheme.typography.bodyLarge
+        },
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+@Composable
+private fun ListenTransport(
+    isPlaying: Boolean,
+    position: Long,
+    duration: Long,
+    sliderPosition: Float?,
+    compact: Boolean,
+    onTogglePlay: () -> Unit,
+    onSliderChange: (Float) -> Unit,
+    onSliderChangeFinished: () -> Unit,
+) {
+    val displayedPosition = sliderPosition ?: position.toFloat()
+    Slider(
+        value = displayedPosition,
+        onValueChange = onSliderChange,
+        onValueChangeFinished = onSliderChangeFinished,
+        valueRange = 0f..max(duration, 1L).toFloat(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = if (compact) 8.dp else 12.dp),
+    )
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = Formats.duration(displayedPosition.toLong() / 1000),
+            style = MaterialTheme.typography.labelMedium,
+        )
+        Text(
+            text = Formats.duration(duration / 1000),
+            style = MaterialTheme.typography.labelMedium,
+        )
+    }
+    FilledIconButton(
+        onClick = onTogglePlay,
+        modifier = Modifier
+            .padding(top = if (compact) 4.dp else 8.dp)
+            .size(if (compact) 56.dp else 64.dp),
+    ) {
+        Icon(
+            imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+            contentDescription = stringResource(
+                if (isPlaying) R.string.pause else R.string.play,
+            ),
+            modifier = Modifier.size(if (compact) 28.dp else 32.dp),
+        )
+    }
+}
+
+@Composable
+private fun ListenCompactTransport(
+    isPlaying: Boolean,
+    position: Long,
+    duration: Long,
+    sliderPosition: Float?,
+    onTogglePlay: () -> Unit,
+    onSliderChange: (Float) -> Unit,
+    onSliderChangeFinished: () -> Unit,
+) {
+    val displayedPosition = sliderPosition ?: position.toFloat()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FilledIconButton(
+            onClick = onTogglePlay,
+            modifier = Modifier.size(56.dp),
+        ) {
+            Icon(
+                imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                contentDescription = stringResource(
+                    if (isPlaying) R.string.pause else R.string.play,
+                ),
+                modifier = Modifier.size(28.dp),
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
             Slider(
-                value = sliderPosition ?: position.toFloat(),
-                onValueChange = { sliderPosition = it },
-                onValueChangeFinished = {
-                    sliderPosition?.let { controller?.seekTo(it.toLong()) }
-                    sliderPosition = null
-                },
+                value = displayedPosition,
+                onValueChange = onSliderChange,
+                onValueChangeFinished = onSliderChangeFinished,
                 valueRange = 0f..max(duration, 1L).toFloat(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 24.dp),
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    Formats.duration((sliderPosition ?: position.toFloat()).toLong() / 1000),
+                    text = Formats.duration(displayedPosition.toLong() / 1000),
                     style = MaterialTheme.typography.labelMedium,
                 )
-                Text(Formats.duration(duration / 1000), style = MaterialTheme.typography.labelMedium)
-            }
-
-            FilledIconButton(
-                onClick = {
-                    controller?.let { if (it.isPlaying) it.pause() else it.play() }
-                },
-                modifier = Modifier
-                    .padding(top = 12.dp)
-                    .size(72.dp),
-            ) {
-                Icon(
-                    imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                    contentDescription = stringResource(
-                        if (isPlaying) R.string.pause else R.string.play,
-                    ),
-                    modifier = Modifier.size(36.dp),
-                )
-            }
-
-            playbackFailure?.let { failure ->
                 Text(
-                    text = stringResource(R.string.playback_failed),
-                    modifier = Modifier.padding(top = 16.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = stringResource(failure.reason.messageRes),
-                    modifier = Modifier.padding(top = 4.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-                failure.detail?.let { detail ->
-                    Text(
-                        text = detail,
-                        modifier = Modifier.padding(top = 4.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                        textAlign = TextAlign.Center,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-
-            Text(
-                text = stringResource(R.string.speed),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 24.dp),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp)
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                listOf(0.75f, 1f, 1.25f, 1.5f, 2f).forEach { value ->
-                    FilterChip(
-                        selected = speed == value,
-                        onClick = {
-                            speed = value
-                            controller?.setPlaybackSpeed(value)
-                        },
-                        label = {
-                            val label = if (value % 1f == 0f) {
-                                value.toInt().toString()
-                            } else {
-                                value.toString()
-                            }
-                            Text(stringResource(R.string.speed_value, label))
-                        },
-                    )
-                }
-            }
-
-            Text(
-                text = stringResource(R.string.sleep_timer),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 24.dp),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp)
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                listOf(20, 40, 60).forEach { minutes ->
-                    FilterChip(
-                        selected = activeMinutes == minutes,
-                        onClick = { SleepTimer.start(minutes) },
-                        label = {
-                            Text(
-                                pluralStringResource(
-                                    R.plurals.sleep_timer_minutes,
-                                    minutes,
-                                    minutes,
-                                ),
-                            )
-                        },
-                    )
-                }
-                if (activeMinutes != null) {
-                    AssistChip(
-                        onClick = { SleepTimer.cancel() },
-                        label = { Text(stringResource(R.string.sleep_timer_off)) },
-                    )
-                }
-            }
-            if (remaining != null) {
-                Text(
-                    text = stringResource(
-                        R.string.sleep_timer_remaining,
-                        formatRemaining(remaining!!),
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = Formats.duration(duration / 1000),
+                    style = MaterialTheme.typography.labelMedium,
                 )
             }
-
-            Box(modifier = Modifier.size(24.dp))
         }
+    }
+}
+
+@Composable
+private fun ListenPlaybackFailure(
+    failure: PlaybackFailure,
+    compact: Boolean,
+) {
+    Text(
+        text = stringResource(R.string.playback_failed),
+        modifier = Modifier.padding(top = if (compact) 4.dp else 8.dp),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+        textAlign = TextAlign.Center,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+    Text(
+        text = stringResource(failure.reason.messageRes),
+        modifier = Modifier.padding(top = 2.dp),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+    )
+    if (!compact) {
+        failure.detail?.let { detail ->
+            Text(
+                text = detail,
+                modifier = Modifier.padding(top = 2.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ListenInlineSection(
+    title: String,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            modifier = Modifier.widthIn(max = 120.dp),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun ListenSpeedSection(
+    speed: Float,
+    compact: Boolean,
+    inline: Boolean,
+    onSpeedChange: (Float) -> Unit,
+) {
+    val title = stringResource(R.string.speed)
+    if (inline) {
+        ListenInlineSection(title = title) {
+            ListenSpeedChips(speed = speed, onSpeedChange = onSpeedChange)
+        }
+    } else {
+        Text(
+            text = title,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = if (compact) 10.dp else 14.dp),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = if (compact) 2.dp else 4.dp)
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ListenSpeedChips(speed = speed, onSpeedChange = onSpeedChange)
+        }
+    }
+}
+
+@Composable
+private fun ListenSpeedChips(
+    speed: Float,
+    onSpeedChange: (Float) -> Unit,
+) {
+    listOf(0.75f, 1f, 1.25f, 1.5f, 2f).forEach { value ->
+        FilterChip(
+            selected = speed == value,
+            onClick = { onSpeedChange(value) },
+            label = {
+                val label = if (value % 1f == 0f) {
+                    value.toInt().toString()
+                } else {
+                    value.toString()
+                }
+                Text(stringResource(R.string.speed_value, label))
+            },
+        )
+    }
+}
+
+@Composable
+private fun ListenSleepSection(
+    activeMinutes: Int?,
+    remainingMs: Long?,
+    compact: Boolean,
+    inline: Boolean,
+    onStart: (Int) -> Unit,
+    onCancel: () -> Unit,
+) {
+    val title = stringResource(R.string.sleep_timer)
+    if (inline) {
+        ListenInlineSection(title = title) {
+            ListenSleepChips(
+                activeMinutes = activeMinutes,
+                onStart = onStart,
+                onCancel = onCancel,
+            )
+        }
+    } else {
+        Text(
+            text = title,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = if (compact) 10.dp else 14.dp),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = if (compact) 2.dp else 4.dp)
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ListenSleepChips(
+                activeMinutes = activeMinutes,
+                onStart = onStart,
+                onCancel = onCancel,
+            )
+        }
+    }
+    if (remainingMs != null) {
+        Text(
+            text = stringResource(
+                R.string.sleep_timer_remaining,
+                formatRemaining(remainingMs),
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun ListenSleepChips(
+    activeMinutes: Int?,
+    onStart: (Int) -> Unit,
+    onCancel: () -> Unit,
+) {
+    listOf(20, 40, 60).forEach { minutes ->
+        FilterChip(
+            selected = activeMinutes == minutes,
+            onClick = { onStart(minutes) },
+            label = {
+                Text(
+                    pluralStringResource(
+                        R.plurals.sleep_timer_minutes,
+                        minutes,
+                        minutes,
+                    ),
+                )
+            },
+        )
+    }
+    if (activeMinutes != null) {
+        AssistChip(
+            onClick = onCancel,
+            label = { Text(stringResource(R.string.sleep_timer_off)) },
+        )
     }
 }
 
