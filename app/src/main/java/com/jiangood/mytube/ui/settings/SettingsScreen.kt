@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jiangood.mytube.BuildConfig
 import com.jiangood.mytube.R
+import com.jiangood.mytube.data.ai.AiProvider
 import com.jiangood.mytube.data.local.AppSettings
 import com.jiangood.mytube.data.local.AppThemeMode
 import com.jiangood.mytube.data.local.BackupPayload
@@ -94,6 +95,7 @@ fun SettingsScreen(
     var showThemeDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showAudioDialog by remember { mutableStateOf(false) }
+    var showAiProviderDialog by remember { mutableStateOf(false) }
     var showAiEndpointDialog by remember { mutableStateOf(false) }
     var showAiModelDialog by remember { mutableStateOf(false) }
     var showAiKeyDialog by remember { mutableStateOf(false) }
@@ -309,28 +311,47 @@ fun SettingsScreen(
             }
             item {
                 SettingsClick(
-                    title = stringResource(R.string.ai_endpoint),
-                    value = settings.aiBaseUrl,
-                    onClick = { showAiEndpointDialog = true },
-                )
-            }
-            item {
-                SettingsClick(
-                    title = stringResource(R.string.ai_model),
-                    value = settings.aiModel,
-                    onClick = { showAiModelDialog = true },
-                )
-            }
-            item {
-                SettingsClick(
-                    title = stringResource(R.string.ai_api_key),
-                    value = if (settings.aiApiKey.isBlank()) {
-                        stringResource(R.string.ai_api_key_not_set)
-                    } else {
-                        "••••" + settings.aiApiKey.takeLast(4)
+                    title = stringResource(R.string.ai_provider),
+                    value = when (settings.aiProvider) {
+                        AiProvider.FREE -> stringResource(R.string.ai_provider_free)
+                        AiProvider.CUSTOM -> stringResource(R.string.ai_provider_custom)
                     },
-                    onClick = { showAiKeyDialog = true },
+                    onClick = { showAiProviderDialog = true },
                 )
+            }
+            if (settings.aiProvider == AiProvider.FREE) {
+                item {
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.ai_free_title)) },
+                        supportingContent = { Text(stringResource(R.string.ai_free_description)) },
+                    )
+                }
+            } else {
+                item {
+                    SettingsClick(
+                        title = stringResource(R.string.ai_endpoint),
+                        value = settings.aiBaseUrl,
+                        onClick = { showAiEndpointDialog = true },
+                    )
+                }
+                item {
+                    SettingsClick(
+                        title = stringResource(R.string.ai_model),
+                        value = settings.aiModel,
+                        onClick = { showAiModelDialog = true },
+                    )
+                }
+                item {
+                    SettingsClick(
+                        title = stringResource(R.string.ai_api_key),
+                        value = if (settings.aiApiKey.isBlank()) {
+                            stringResource(R.string.ai_api_key_not_set)
+                        } else {
+                            "••••" + settings.aiApiKey.takeLast(4)
+                        },
+                        onClick = { showAiKeyDialog = true },
+                    )
+                }
             }
 
             item { SectionTitle(stringResource(R.string.backup_restore)) }
@@ -473,6 +494,22 @@ fun SettingsScreen(
                 showAudioDialog = false
             },
             onDismiss = { showAudioDialog = false },
+        )
+    }
+
+    if (showAiProviderDialog) {
+        ChoiceDialog(
+            title = stringResource(R.string.ai_provider),
+            options = listOf(
+                AiProvider.FREE to stringResource(R.string.ai_provider_free),
+                AiProvider.CUSTOM to stringResource(R.string.ai_provider_custom),
+            ),
+            selected = settings.aiProvider,
+            onSelect = {
+                scope.launch { settingsRepository.setAiProvider(it) }
+                showAiProviderDialog = false
+            },
+            onDismiss = { showAiProviderDialog = false },
         )
     }
 

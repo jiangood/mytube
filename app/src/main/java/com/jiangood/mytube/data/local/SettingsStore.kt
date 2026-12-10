@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.jiangood.mytube.data.ai.AiProvider
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -25,6 +26,7 @@ data class AppSettings(
     val audioLanguage: String = "auto",
     val maxConcurrentDownloads: Int = 3,
     val inAppUpdates: Boolean = true,
+    val aiProvider: AiProvider = AiProvider.FREE,
     val aiBaseUrl: String = "https://api.openai.com/v1",
     val aiModel: String = "gpt-4o-mini",
     val aiApiKey: String = "",
@@ -44,6 +46,7 @@ class SettingsRepository(private val context: Context) {
     private val keyAudioLanguage = stringPreferencesKey("audio_language")
     private val keyMaxDownloads = intPreferencesKey("max_downloads")
     private val keyInAppUpdates = booleanPreferencesKey("in_app_updates")
+    private val keyAiProvider = stringPreferencesKey("ai_provider")
     private val keyAiBaseUrl = stringPreferencesKey("ai_base_url")
     private val keyAiModel = stringPreferencesKey("ai_model")
     private val keyAiApiKey = stringPreferencesKey("ai_api_key")
@@ -65,6 +68,12 @@ class SettingsRepository(private val context: Context) {
             audioLanguage = preferences[keyAudioLanguage] ?: "auto",
             maxConcurrentDownloads = (preferences[keyMaxDownloads] ?: 3).coerceIn(1, 6),
             inAppUpdates = preferences[keyInAppUpdates] ?: true,
+            aiProvider = preferences[keyAiProvider]?.let { AiProvider.fromName(it) }
+                ?: if (preferences[keyAiApiKey].isNullOrBlank()) {
+                    AiProvider.FREE
+                } else {
+                    AiProvider.CUSTOM
+                },
             aiBaseUrl = preferences[keyAiBaseUrl] ?: "https://api.openai.com/v1",
             aiModel = preferences[keyAiModel] ?: "gpt-4o-mini",
             aiApiKey = preferences[keyAiApiKey].orEmpty(),
@@ -111,6 +120,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setInAppUpdates(enabled: Boolean) {
         context.settingsDataStore.edit { it[keyInAppUpdates] = enabled }
+    }
+
+    suspend fun setAiProvider(provider: AiProvider) {
+        context.settingsDataStore.edit { it[keyAiProvider] = provider.name }
     }
 
     suspend fun setAiBaseUrl(url: String) {

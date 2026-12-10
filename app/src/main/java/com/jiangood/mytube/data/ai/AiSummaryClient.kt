@@ -2,8 +2,10 @@ package com.jiangood.mytube.data.ai
 
 import com.jiangood.mytube.data.model.VideoArticle
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -19,22 +21,54 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
+enum class AiProvider {
+    /** Built-in, free, no API key: Pollinations' OpenAI-compatible endpoint. */
+    FREE,
+
+    /** Any user-configured OpenAI-compatible service. */
+    CUSTOM,
+    ;
+
+    companion object {
+        fun fromName(name: String?): AiProvider =
+            entries.firstOrNull { it.name == name } ?: FREE
+    }
+}
+
 data class AiSummaryConfig(
+    val provider: AiProvider,
     val baseUrl: String,
     val model: String,
     val apiKey: String,
 ) {
     val isConfigured: Boolean
-        get() = baseUrl.isNotBlank() && model.isNotBlank() && apiKey.isNotBlank()
+        get() = when (provider) {
+            AiProvider.FREE -> true
+            AiProvider.CUSTOM -> baseUrl.isNotBlank() && model.isNotBlank()
+        }
+
+    /** Short label shown on the summary card. */
+    val displayName: String
+        get() = when (provider) {
+            AiProvider.FREE -> FREE_DISPLAY_NAME
+            AiProvider.CUSTOM -> model
+        }
+
+    companion object {
+        const val FREE_BASE_URL = "https://text.pollinations.ai/openai"
+        const val FREE_MODEL = "openai-fast"
+        const val FREE_DISPLAY_NAME = "Pollinations"
+    }
 }
 
 /**
  * OpenAI-compatible chat-completions client for AI article summaries.
  *
- * Long transcripts are summarized in chunks first and then combined, so even
- * long videos stay within the model's context window and keep their middle
- * sections. Every request is sequential to be gentle with provider rate
- * limits.
+ * The built-in free provider needs no API key, so it sends one request per
+ * summary and truncates very long transcripts. Custom providers are
+ * summarized in chunks first and then combined, so even long videos stay
+ * within the model's context window and keep their middle sections. Every
+ * request is sequential to be gentle with provider rate limits.
  */
 class AiSummaryClient {
 
@@ -56,10 +90,13 @@ class AiSummaryClient {
     ): String = withContext(Dispatchers.IO) {
         require(config.isConfigured) { "AI summary is not configured" }
         val language = languageName(appLanguage)
-        val source = sourceText(article).take(MAX_SOURCE_CHARS)
+        val isFree = config.provider == AiProvider.FREE
+        val source = sourceText(article).take(if (isFree) FREE_MAX_SOURCE_CHARS else MAX_SOURCE_CHARS)
         require(source.isNotBlank()) { "This article has no text to summarize" }
 
-        if (source.length <= CHUNK_CHARS) {
+        // The free service allows one request every ~45 seconds, so a single
+        // truncated request is much better than a long chain of chunk calls.
+        if (isFree || source.length <= CHUNK_CHARS) {
             return@withContext request(
                 config = config,
                 system = summarySystem(language),
@@ -74,14 +111,15 @@ class AiSummaryClient {
         }
 
         val chunks = chunkText(source, CHUNK_CHARS)
-        val partials = chunks.mapIndexed { index, chunk ->
-            request(
+        val partials = mutableListOf<String>()
+        for (index in chunks.indices) {
+            partials += request(
                 config = config,
                 system = chunkSystem(language),
                 user = buildString {
                     append("Title: ").append(article.title).append('\n')
                     append("Part ").append(index + 1).append(" of ")
-                    append(chunks.size).append(":\n\n").append(chunk)
+                    append(chunks.size).append(":\n\n").append(chunks[index])
                 },
             )
         }
@@ -103,7 +141,7 @@ class AiSummaryClient {
         )
     }
 
-    private fun request(config: AiSummaryConfig, system: String, user: String): String {
+    private suspend fun request(config: AiSummaryConfig, system: String, user: String): String {
         val payload = buildJsonObject {
             put("model", config.model)
             put("temperature", 0.2)
@@ -119,41 +157,75 @@ class AiSummaryClient {
                 }
             }
         }
-        val request = Request.Builder()
+        val builder = Request.Builder()
             .url(endpoint(config.baseUrl))
-            .header("Authorization", "Bearer ${config.apiKey}")
             .header("Accept", "application/json")
             .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
-            .build()
-
-        return client.newCall(request).execute().use { response ->
-            val raw = response.body?.string().orEmpty()
-            if (!response.isSuccessful) {
-                val apiMessage = runCatching {
-                    Json.parseToJsonElement(raw).jsonObject["error"]
-                        ?.jsonObject
-                        ?.get("message")
-                        ?.jsonPrimitive
-                        ?.contentOrNull
-                }.getOrNull()
-                val suffix = apiMessage?.take(300)?.let { ": $it" }.orEmpty()
-                error("AI request failed with HTTP ${response.code}$suffix")
-            }
-            val root = runCatching { Json.parseToJsonElement(raw).jsonObject }
-                .getOrElse { error("AI returned an unreadable response") }
-            root["choices"]
-                ?.jsonArray
-                ?.firstOrNull()
-                ?.jsonObject
-                ?.get("message")
-                ?.jsonObject
-                ?.get("content")
-                ?.jsonPrimitive
-                ?.contentOrNull
-                ?.trim()
-                ?.takeIf { it.isNotEmpty() }
-                ?: error("AI returned an empty summary")
+        if (config.apiKey.isNotBlank()) {
+            builder.header("Authorization", "Bearer ${config.apiKey}")
         }
+        val request = builder.build()
+
+        var attempt = 0
+        while (true) {
+            val (code, raw) = withContext(Dispatchers.IO) {
+                client.newCall(request).execute().use { response ->
+                    response.code to response.body?.string().orEmpty()
+                }
+            }
+            if (code in 200..299) {
+                return parseSummary(raw)
+            }
+
+            val apiMessage = apiErrorMessage(raw)
+            val retryAfter = if (code == 402 || code == 429) {
+                retryAfterSeconds(raw, apiMessage)
+            } else {
+                null
+            }
+            if (retryAfter != null && attempt == 0 && retryAfter <= MAX_RETRY_WAIT_SECONDS) {
+                // The free tier is rate-limited per IP; wait once instead of
+                // failing immediately on the first summary.
+                attempt++
+                delay((retryAfter + 5) * 1000L)
+                continue
+            }
+            val suffix = apiMessage?.take(300)?.let { ": $it" }.orEmpty()
+            error("AI request failed with HTTP $code$suffix")
+        }
+    }
+
+    private fun parseSummary(raw: String): String {
+        val root = runCatching { Json.parseToJsonElement(raw).jsonObject }
+            .getOrElse { error("AI returned an unreadable response") }
+        return root["choices"]
+            ?.jsonArray
+            ?.firstOrNull()
+            ?.jsonObject
+            ?.get("message")
+            ?.jsonObject
+            ?.get("content")
+            ?.jsonPrimitive
+            ?.contentOrNull
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: error("AI returned an empty summary")
+    }
+
+    private fun apiErrorMessage(raw: String): String? = runCatching {
+        val element = Json.parseToJsonElement(raw).jsonObject
+        element["error"]?.let { error ->
+            when (error) {
+                is JsonObject -> error["message"]?.jsonPrimitive?.contentOrNull
+                else -> error.jsonPrimitive.contentOrNull
+            }
+        } ?: element["message"]?.jsonPrimitive?.contentOrNull
+    }.getOrNull()
+
+    private fun retryAfterSeconds(raw: String, message: String?): Int? {
+        val text = listOfNotNull(message, raw).joinToString(" ")
+        val match = Regex("(?i)retry after\\s+(\\d+)\\s*s").find(text) ?: return null
+        return match.groupValues[1].toIntOrNull()
     }
 
     private fun sourceText(article: VideoArticle): String = buildString {
@@ -189,7 +261,12 @@ class AiSummaryClient {
         require(base.startsWith("http://") || base.startsWith("https://")) {
             "AI endpoint must start with http:// or https://"
         }
-        return if (base.endsWith("/chat/completions")) base else "$base/chat/completions"
+        return when {
+            base.endsWith("/chat/completions") -> base
+            // Pollinations exposes the OpenAI-compatible endpoint at /openai.
+            base.endsWith("/openai") -> base
+            else -> "$base/chat/completions"
+        }
     }
 
     private fun languageName(appLanguage: String): String = when (appLanguage) {
@@ -224,6 +301,8 @@ class AiSummaryClient {
     private companion object {
         const val CHUNK_CHARS = 16_000
         const val MAX_SOURCE_CHARS = 96_000
+        const val FREE_MAX_SOURCE_CHARS = 20_000
+        const val MAX_RETRY_WAIT_SECONDS = 70
         val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
     }
 }

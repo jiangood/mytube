@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Read video
+- AI summaries now work out of the box with a built-in free service that needs
+  no API key. Long transcripts are shortened for the free tier, and a custom
+  OpenAI-compatible endpoint can still be configured in Settings.
+
 ## 2.7.0
 
 ### Blacklist

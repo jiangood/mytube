@@ -2,6 +2,7 @@ package com.jiangood.mytube.ui.read
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.jiangood.mytube.data.ai.AiProvider
 import com.jiangood.mytube.data.ai.AiSummaryClient
 import com.jiangood.mytube.data.ai.AiSummaryConfig
 import com.jiangood.mytube.data.article.ArticleBuilder
@@ -178,7 +179,7 @@ class ReadViewModel(
                 if (_state.value.article == article) {
                     val updated = article.copy(
                         aiSummary = summary,
-                        aiSummaryModel = config.model,
+                        aiSummaryModel = config.displayName,
                     )
                     _state.update { it.copy(article = updated, summarizing = false) }
                     library.updateSavedArticle(updated)
@@ -255,8 +256,18 @@ class ReadViewModel(
     }
 }
 
-private fun AppSettings.toAiConfig() = AiSummaryConfig(
-    baseUrl = aiBaseUrl,
-    model = aiModel,
-    apiKey = aiApiKey,
-)
+private fun AppSettings.toAiConfig(): AiSummaryConfig = when (aiProvider) {
+    AiProvider.FREE -> AiSummaryConfig(
+        provider = AiProvider.FREE,
+        baseUrl = AiSummaryConfig.FREE_BASE_URL,
+        model = AiSummaryConfig.FREE_MODEL,
+        apiKey = "",
+    )
+
+    AiProvider.CUSTOM -> AiSummaryConfig(
+        provider = AiProvider.CUSTOM,
+        baseUrl = aiBaseUrl,
+        model = aiModel,
+        apiKey = aiApiKey,
+    )
+}

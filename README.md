@@ -20,8 +20,8 @@ data.
 + Read mode that turns a video's captions into an article with reading time,
 + caption language switching and jump-to-moment links, plus save, copy and
 + share actions
-+ Optional AI summaries for articles through any OpenAI-compatible endpoint,
-+ with endpoint, model and API key settings
++ Optional AI summaries for articles with a built-in free service that needs no
++ API key, or any OpenAI-compatible endpoint of your choice
 + Favorites, watch history, subscriptions, watched-progress indicators and resume
 + Blacklist for channels, videos and keywords, with quick blocking from the
 + video menu; blocked items are hidden from search results and recommendations

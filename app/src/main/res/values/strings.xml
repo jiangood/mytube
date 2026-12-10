@@ -188,7 +188,12 @@
     <string name="about_video">About this video</string>
 
     <string name="ai_summary">AI summary</string>
-    <string name="ai_summary_description">Generate a short summary with an OpenAI-compatible service. The article text is sent to the provider you configure.</string>
+    <string name="ai_summary_description">Generate a short summary of the article. The built-in free service needs no key; you can also use any OpenAI-compatible endpoint.</string>
+    <string name="ai_provider">Service</string>
+    <string name="ai_provider_free">Free online (no key)</string>
+    <string name="ai_provider_custom">Custom (OpenAI-compatible)</string>
+    <string name="ai_free_title">Built-in free service</string>
+    <string name="ai_free_description">No API key needed. Uses Pollinations and may be rate-limited; long transcripts are shortened automatically.</string>
     <string name="ai_endpoint">Endpoint</string>
     <string name="ai_endpoint_hint">Base URL, e.g. https://api.openai.com/v1</string>
     <string name="ai_model">Model</string>
@@ -199,9 +204,9 @@
     <string name="ai_summary_generating">Generating summary…</string>
     <string name="ai_summary_generate">Generate</string>
     <string name="ai_summary_regenerate">Regenerate summary</string>
-    <string name="ai_summary_failed">Couldn\'t generate the AI summary. Check your AI settings and try again.</string>
-    <string name="ai_summary_setup_message">Add an endpoint, model and API key in Settings to use AI summaries.</string>
-    <string name="ai_summary_consent_message">AI summaries send this article\'s text to the provider configured in Settings. Avoid using them for private or sensitive content.</string>
+    <string name="ai_summary_failed">Couldn\'t generate the summary. The free service may be rate-limited — wait a minute and retry, or change the service in Settings.</string>
+    <string name="ai_summary_setup_message">Add an endpoint and model in Settings to use AI summaries.</string>
+    <string name="ai_summary_consent_message">AI summaries send this article\'s text to an online service (the built-in free service by default). Avoid using them for private or sensitive content.</string>
     <string name="open_settings">Open settings</string>
     <string name="save_changes">Save</string>
 
