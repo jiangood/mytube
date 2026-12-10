@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.10.0
+
+### Removed
+- The Read mode, which turned a video's captions into an article, has been
+  removed together with saved articles.
+- AI summaries and the related service, endpoint, model and API key settings
+  have been removed.
+- The Audio language setting has been removed. Audio tracks are now ordered by
+  the device language automatically.
+
 ## 2.9.0
 
 ### Player
