@@ -163,6 +163,7 @@ fun ReadScreen(
                     onPlayFrom = onPlayFrom,
                     onToggleSaved = viewModel::toggleSaved,
                     onSelectTrack = viewModel::selectTrack,
+                    onRetryCaptions = viewModel::retryCaptions,
                     onRequestSummary = viewModel::requestSummary,
                     onRetrySummary = viewModel::retrySummary,
                 )
@@ -220,6 +221,7 @@ private fun ArticleContent(
     onPlayFrom: (Long) -> Unit,
     onToggleSaved: () -> Unit,
     onSelectTrack: (com.jiangood.mytube.data.model.SubtitleTrack) -> Unit,
+    onRetryCaptions: () -> Unit,
     onRequestSummary: () -> Unit,
     onRetrySummary: () -> Unit,
 ) {
@@ -282,6 +284,7 @@ private fun ArticleContent(
                             R.string.article_captions_failed
                         },
                     ),
+                    onRetry = if (state.captionsFailed) onRetryCaptions else null,
                 )
             }
         }
@@ -632,7 +635,7 @@ private fun renderSummary(text: String): String = text
     .trim()
 
 @Composable
-private fun NoticeCard(text: String) {
+private fun NoticeCard(text: String, onRetry: (() -> Unit)? = null) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -652,9 +655,16 @@ private fun NoticeCard(text: String) {
             Spacer(modifier = Modifier.width(12.dp))
             Text(
                 text = text,
+                modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
             )
+            if (onRetry != null) {
+                Spacer(modifier = Modifier.width(8.dp))
+                TextButton(onClick = onRetry) {
+                    Text(stringResource(R.string.retry))
+                }
+            }
         }
     }
 }

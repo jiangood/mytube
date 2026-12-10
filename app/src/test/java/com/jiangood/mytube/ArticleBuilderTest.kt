@@ -117,6 +117,54 @@ class ArticleBuilderTest {
     }
 
     @Test
+    fun parsesTtmlClockTimings() {
+        val raw = """
+            <?xml version="1.0" encoding="utf-8" ?>
+            <tt xmlns="http://www.w3.org/ns/ttml"><body>
+              <p begin="00:00:02.500" end="00:00:05.000">你好，世界</p>
+            </body></tt>
+        """.trimIndent()
+
+        val cues = SubtitleParser.parse(raw)
+
+        assertEquals(1, cues.size)
+        assertEquals("你好，世界", cues.single().text)
+        assertEquals(2_500L, cues.single().startMs)
+        assertEquals(5_000L, cues.single().endMs)
+    }
+
+    @Test
+    fun parsesSrvTranscriptXmlWithSecondOffsets() {
+        val raw = """
+            <?xml version="1.0" encoding="utf-8" ?><transcript>
+              <text start="0.5" dur="2.25">Hello &amp; welcome</text>
+              <text start="2.75" dur="1.5">second line</text>
+            </transcript>
+        """.trimIndent()
+
+        val cues = SubtitleParser.parse(raw)
+
+        assertEquals(2, cues.size)
+        assertEquals("Hello & welcome", cues.first().text)
+        assertEquals(500L, cues.first().startMs)
+        assertEquals(2_750L, cues.first().endMs)
+        assertEquals(2_750L, cues[1].startMs)
+        assertEquals(4_250L, cues[1].endMs)
+    }
+
+    @Test
+    fun parsesVttTimingSettingsAndTabs() {
+        val raw = "WEBVTT\n\n00:00:01.000 --> 00:00:03.500\talign:start position:0%\nHello there\n"
+
+        val cues = SubtitleParser.parse(raw)
+
+        assertEquals(1, cues.size)
+        assertEquals("Hello there", cues.single().text)
+        assertEquals(1_000L, cues.single().startMs)
+        assertEquals(3_500L, cues.single().endMs)
+    }
+
+    @Test
     fun mergesCuesIntoParagraphsAndSections() {
         val cues = listOf(
             cue(0, 2, "Welcome to the show."),

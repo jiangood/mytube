@@ -123,6 +123,15 @@ class ReadViewModel(
         viewModelScope.launch { loadCaptions(details, track) }
     }
 
+    /** Retries the current caption track after a transient download/parse failure. */
+    fun retryCaptions() {
+        val state = _state.value
+        if (state.loading) return
+        val details = state.details ?: return
+        val track = state.tracks.firstOrNull { it.url == state.selectedTrackUrl } ?: return
+        viewModelScope.launch { loadCaptions(details, track) }
+    }
+
     fun toggleSaved() {
         val article = _state.value.article ?: return
         viewModelScope.launch { library.toggleSavedArticle(article) }

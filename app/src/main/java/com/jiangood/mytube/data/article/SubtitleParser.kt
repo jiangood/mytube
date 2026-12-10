@@ -30,11 +30,17 @@ object SubtitleParser {
         "<p\\b([^>]*)>(.*?)</p>",
         setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE),
     )
+    private val transcriptText = Regex(
+        "<text\\b([^>]*)>(.*?)</text>",
+        setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE),
+    )
     private val ttmlBreak = Regex("<br\\s*/?>", RegexOption.IGNORE_CASE)
-    private val ttmlStart = Regex("\\bt\\s*=\\s*\"(\\d+)\"", RegexOption.IGNORE_CASE)
-    private val ttmlDuration = Regex("\\bd\\s*=\\s*\"(\\d+)\"", RegexOption.IGNORE_CASE)
+    private val ttmlStart = Regex("\\bt\\s*=\\s*\"(\\d+(?:\\.\\d+)?)\"", RegexOption.IGNORE_CASE)
+    private val ttmlDuration = Regex("\\bd\\s*=\\s*\"(\\d+(?:\\.\\d+)?)\"", RegexOption.IGNORE_CASE)
     private val xmlBegin = Regex("\\bbegin\\s*=\\s*\"([^\"]+)\"", RegexOption.IGNORE_CASE)
     private val xmlEnd = Regex("\\bend\\s*=\\s*\"([^\"]+)\"", RegexOption.IGNORE_CASE)
+    private val xmlStart = Regex("\\bstart\\s*=\\s*\"([^\"]+)\"", RegexOption.IGNORE_CASE)
+    private val xmlDuration = Regex("\\bdur\\s*=\\s*\"([^\"]+)\"", RegexOption.IGNORE_CASE)
 
     private val entities = mapOf(
         "&amp;" to "&",
@@ -54,7 +60,11 @@ object SubtitleParser {
             return mergeRolling(parseJson3(normalized))
         }
         if (normalized.trimStart().startsWith("<")) {
-            return mergeRolling(parseTtml(normalized))
+            // YouTube answers timed-text requests with three different XML shapes:
+            // TTML (<p t="...">), and the older srv1/srv3 transcript format
+            // (<text start="..." dur="...">). Try both instead of assuming TTML.
+            val ttml = parseTtml(normalized)
+            return mergeRolling(ttml.ifEmpty { parseTranscriptXml(normalized) })
         }
 
         val cues = mutableListOf<SubtitleCue>()
@@ -77,7 +87,9 @@ object SubtitleParser {
                 flush()
                 val timing = line.split("-->")
                 startMs = parseTimestamp(timing.getOrNull(0).orEmpty())
-                endMs = parseTimestamp(timing.getOrNull(1).orEmpty().substringBefore(' '))
+                endMs = parseTimestamp(
+                    timing.getOrNull(1).orEmpty().trim().takeWhile { !it.isWhitespace() },
+                )
                 continue
             }
             if (startMs == null) continue
@@ -132,16 +144,37 @@ object SubtitleParser {
         if (!raw.contains("<p", ignoreCase = true)) return emptyList()
         return ttmlParagraph.findAll(raw).mapNotNull { match ->
             val attributes = match.groupValues[1]
-            val start = ttmlStart.find(attributes)?.groupValues?.get(1)?.toLongOrNull()
-                ?: xmlBegin.find(attributes)?.groupValues?.get(1)?.let(::parseTimestamp)
+            val start = ttmlStart.find(attributes)?.groupValues?.get(1)?.toDoubleOrNull()?.toLong()
+                ?: xmlBegin.find(attributes)?.groupValues?.get(1)?.let(::parseOffset)
                 ?: return@mapNotNull null
-            val duration = ttmlDuration.find(attributes)?.groupValues?.get(1)?.toLongOrNull()
-            val end = xmlEnd.find(attributes)?.groupValues?.get(1)?.let(::parseTimestamp)
+            val duration = ttmlDuration.find(attributes)?.groupValues?.get(1)?.toDoubleOrNull()?.toLong()
+            val end = xmlEnd.find(attributes)?.groupValues?.get(1)?.let(::parseOffset)
                 ?: (start + (duration ?: 0L))
             val text = ttmlBreak.replace(match.groupValues[2], " ")
             val cleaned = clean(listOf(text))
             cleaned.takeIf { it.isNotEmpty() }?.let {
                 SubtitleCue(start, end, it)
+            }
+        }.toList()
+    }
+
+    /**
+     * Parses the legacy `srv1`/`srv3` transcript XML
+     * (`<text start="1.25" dur="3.5">…</text>`). Their timestamps are expressed
+     * in seconds, unlike TTML which uses milliseconds, so a plain timed-text
+     * response is still usable when `fmt=vtt` is not honoured.
+     */
+    private fun parseTranscriptXml(raw: String): List<SubtitleCue> {
+        if (!raw.contains("<text", ignoreCase = true)) return emptyList()
+        return transcriptText.findAll(raw).mapNotNull { match ->
+            val attributes = match.groupValues[1]
+            val start = xmlStart.find(attributes)?.groupValues?.get(1)?.let(::parseOffset)
+                ?: return@mapNotNull null
+            val duration = xmlDuration.find(attributes)?.groupValues?.get(1)?.let(::parseOffset) ?: 0L
+            val text = ttmlBreak.replace(match.groupValues[2], " ")
+            val cleaned = clean(listOf(text))
+            cleaned.takeIf { it.isNotEmpty() }?.let {
+                SubtitleCue(start, start + duration, it)
             }
         }.toList()
     }
@@ -206,6 +239,24 @@ object SubtitleParser {
         val minutes = parts[parts.size - 2].toLongOrNull() ?: return null
         val hours = if (parts.size == 3) parts[0].toLongOrNull() ?: return null else 0L
         return ((hours * 3600 + minutes * 60) * 1000 + (seconds * 1000).toLong())
+    }
+
+    /**
+     * Parses both clock values (`00:01:02.500`) and TTML/SRV offset values
+     * (`1.5s`, `1500ms`, or bare seconds). SRV transcript XML uses bare
+     * seconds, which is why this differs from [parseTimestamp].
+     */
+    private fun parseOffset(raw: String): Long? {
+        val value = raw.trim().replace(',', '.')
+        if (value.isEmpty()) return null
+        if (value.contains(':')) return parseTimestamp(value)
+        return when {
+            value.endsWith("ms", ignoreCase = true) ->
+                value.dropLast(2).trim().toDoubleOrNull()?.toLong()
+            value.endsWith("s", ignoreCase = true) ->
+                value.dropLast(1).trim().toDoubleOrNull()?.let { (it * 1000).toLong() }
+            else -> value.toDoubleOrNull()?.let { (it * 1000).toLong() }
+        }
     }
 
     private fun needsSpace(previous: Char, next: Char): Boolean {
