@@ -150,6 +150,40 @@
     <string name="play_all">全部播放</string>
     <string name="speed_value">%1$sx</string>
 
+    <string name="read_video">读视频</string>
+    <string name="articles">文章</string>
+    <string name="no_articles">还没有收藏文章</string>
+    <string name="article_failed">无法为此视频生成文章</string>
+    <string name="article_empty">没有可读内容：此视频没有字幕或简介。</string>
+    <string name="article_no_captions">此视频没有字幕，仅显示视频简介。</string>
+    <string name="article_captions_failed">字幕加载失败，已改为显示视频简介。</string>
+    <string name="article_auto_captions">自动生成字幕</string>
+    <string name="article_auto_short">自动</string>
+    <string name="article_read_time">约 %1$d 分钟</string>
+    <string name="article_copy">复制全文</string>
+    <string name="article_copied">文章已复制</string>
+    <string name="article_caption_language">字幕：%1$s</string>
+    <string name="article_play_from">从此处播放</string>
+    <string name="about_video">视频简介</string>
+
+    <string name="ai_summary">AI 摘要</string>
+    <string name="ai_summary_description">使用兼容 OpenAI 的服务生成简短摘要。生成时文章正文会发送到所配置的服务商。</string>
+    <string name="ai_endpoint">接口地址</string>
+    <string name="ai_endpoint_hint">基础地址，例如 https://api.openai.com/v1</string>
+    <string name="ai_model">模型</string>
+    <string name="ai_model_hint">模型名称，例如 gpt-4o-mini</string>
+    <string name="ai_api_key">API 密钥</string>
+    <string name="ai_api_key_hint">仅保存在本机</string>
+    <string name="ai_api_key_not_set">未设置</string>
+    <string name="ai_summary_generating">正在生成摘要…</string>
+    <string name="ai_summary_generate">生成</string>
+    <string name="ai_summary_regenerate">重新生成摘要</string>
+    <string name="ai_summary_failed">无法生成 AI 摘要，请检查 AI 设置后重试。</string>
+    <string name="ai_summary_setup_message">请先在设置中填写接口地址、模型和 API 密钥。</string>
+    <string name="ai_summary_consent_message">AI 摘要会把当前文章正文发送到你配置的服务商。请勿对包含隐私或敏感内容的文章使用。</string>
+    <string name="open_settings">打开设置</string>
+    <string name="save_changes">保存</string>
+
     <plurals name="view_count">
         <item quantity="other">%1$s 次观看</item>
     </plurals>

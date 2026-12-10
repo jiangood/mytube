@@ -1,6 +1,8 @@
 package com.jiangood.mytube.data.repo
 
 import android.content.Context
+import com.jiangood.mytube.data.article.SubtitleCue
+import com.jiangood.mytube.data.article.SubtitleParser
 import com.jiangood.mytube.data.extractor.Extractor
 import com.jiangood.mytube.data.model.AudioTrack
 import com.jiangood.mytube.data.model.AudioTrackKind
@@ -18,6 +20,9 @@ import com.jiangood.mytube.data.model.VideoQuality
 import com.jiangood.mytube.util.YouTubeUrl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import org.schabi.newpipe.extractor.Image
 import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.Page
@@ -34,10 +39,16 @@ import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.extractor.stream.VideoStream
+import java.util.concurrent.TimeUnit
 
 class ContentRepository(context: Context) {
 
     private val appContext = context.applicationContext
+
+    private val captionClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .build()
 
     init {
         Extractor.ensureInitialized(appContext)
@@ -130,6 +141,41 @@ class ContentRepository(context: Context) {
             uploadedAt = details.uploadedAt,
             isLive = details.isLive,
         )
+    }
+
+    /**
+     * Downloads and parses a caption track so it can be shown as an article.
+     * YouTube's timed-text endpoint only returns WebVTT when `fmt=vtt` is
+     * present, which some extractor versions leave out.
+     */
+    suspend fun captions(track: SubtitleTrack): List<SubtitleCue> = withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+            .url(captionUrl(track.url))
+            .header(
+                "User-Agent",
+                "Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 " +
+                    "(KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36",
+            )
+            .header("Accept", "text/vtt,text/plain,*/*")
+            .header("Accept-Language", track.language?.replace('-', '_') ?: "en")
+            .build()
+        captionClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                error("Caption request failed with HTTP ${response.code}")
+            }
+            SubtitleParser.parse(response.body?.string().orEmpty())
+        }
+    }
+
+    private fun captionUrl(raw: String): String {
+        val url = raw.toHttpUrlOrNull() ?: return raw
+        if (!url.host.contains("youtube", ignoreCase = true)) return raw
+        // NewPipe fetches TTML by default; request WebVTT instead, and keep the
+        // original format otherwise (the parser understands TTML as well).
+        return url.newBuilder()
+            .setQueryParameter("fmt", "vtt")
+            .build()
+            .toString()
     }
 
     suspend fun channel(channelId: String): ChannelPage = withContext(Dispatchers.IO) {

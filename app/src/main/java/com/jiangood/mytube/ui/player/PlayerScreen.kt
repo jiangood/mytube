@@ -50,6 +50,7 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.Headphones
+import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material.icons.outlined.Share
@@ -160,10 +161,12 @@ import kotlin.math.max
 fun PlayerScreen(
     videoId: String,
     localUri: String? = null,
+    startSeconds: Long = 0,
     onBack: () -> Unit,
     onVideoClick: (String) -> Unit,
     onChannelClick: (String) -> Unit,
     onListenClick: (String) -> Unit,
+    onReadClick: (String) -> Unit,
 ) {
     val repository = rememberContentRepository()
     val downloadRepository = rememberDownloadRepository()
@@ -228,12 +231,14 @@ fun PlayerScreen(
             PlayerContent(
                 details = state.details!!,
                 localUri = localUri,
+                startSeconds = startSeconds,
                 playerState = state,
                 viewModel = viewModel,
                 onBack = onBack,
                 onVideoClick = onVideoClick,
                 onChannelClick = onChannelClick,
                 onListenClick = onListenClick,
+                onReadClick = onReadClick,
             )
         }
     }
@@ -313,12 +318,14 @@ private fun videoThumbnailUrl(videoId: String): String =
 private fun PlayerContent(
     details: VideoDetails,
     localUri: String?,
+    startSeconds: Long,
     playerState: PlayerUiState,
     viewModel: PlayerViewModel,
     onBack: () -> Unit,
     onVideoClick: (String) -> Unit,
     onChannelClick: (String) -> Unit,
     onListenClick: (String) -> Unit,
+    onReadClick: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val localPlayback = !localUri.isNullOrBlank()
@@ -405,10 +412,11 @@ private fun PlayerContent(
         }
     }
 
-    LaunchedEffect(details.videoId) {
-        resumeMillis = runCatching {
+    LaunchedEffect(details.videoId, startSeconds) {
+        val saved = runCatching {
             library.data.first().progress[details.videoId]
         }.getOrNull()
+        resumeMillis = if (startSeconds > 0) startSeconds * 1000 else saved
         resumeLoaded = true
     }
 
@@ -617,6 +625,7 @@ private fun PlayerContent(
                 onQuality = { showQualitySheet = true },
                 onSpeed = { showSpeedSheet = true },
                 onListen = { onListenClick(details.videoId) },
+                onRead = { onReadClick(details.videoId) },
                 onDownload = { showDownloadSheet = true },
                 onPip = { (context.findActivity() as? MainActivity)?.enterPipMode() },
                 onRetry = {
@@ -652,6 +661,7 @@ private fun PlayerContent(
                 onQuality = { showQualitySheet = true },
                 onSpeed = { showSpeedSheet = true },
                 onListen = { onListenClick(details.videoId) },
+                onRead = { onReadClick(details.videoId) },
                 onDownload = { showDownloadSheet = true },
                 onPip = { (context.findActivity() as? MainActivity)?.enterPipMode() },
                 onRetry = {
@@ -682,6 +692,7 @@ private fun PlayerContent(
                         onSpeed = { showSpeedSheet = true },
                         onDownload = { showDownloadSheet = true },
                         onListen = { onListenClick(details.videoId) },
+                        onRead = { onReadClick(details.videoId) },
                         onPip = { (context.findActivity() as? MainActivity)?.enterPipMode() },
                         onShare = { shareVideo(context, details.videoId) },
                     )
@@ -812,6 +823,7 @@ private fun PlayerSurface(
     onQuality: () -> Unit,
     onSpeed: () -> Unit,
     onListen: () -> Unit,
+    onRead: () -> Unit,
     onDownload: () -> Unit,
     onPip: () -> Unit,
     onRetry: () -> Unit,
@@ -968,6 +980,13 @@ private fun PlayerSurface(
                                             onClick = {
                                                 showMenu = false
                                                 onListen()
+                                            },
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.read_video)) },
+                                            onClick = {
+                                                showMenu = false
+                                                onRead()
                                             },
                                         )
                                         if (qualitiesAvailable) {
@@ -1160,6 +1179,7 @@ private fun VideoInfoHeader(
     onSpeed: () -> Unit,
     onDownload: () -> Unit,
     onListen: () -> Unit,
+    onRead: () -> Unit,
     onPip: () -> Unit,
     onShare: () -> Unit,
 ) {
@@ -1210,6 +1230,13 @@ private fun VideoInfoHeader(
                         },
                         contentDescription = null,
                     )
+                },
+            )
+            AssistChip(
+                onClick = onRead,
+                label = { Text(stringResource(R.string.read_video)) },
+                leadingIcon = {
+                    Icon(Icons.Outlined.MenuBook, contentDescription = null)
                 },
             )
             if (!localPlayback && details.qualities.isNotEmpty()) {

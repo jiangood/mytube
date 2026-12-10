@@ -55,6 +55,7 @@ import com.jiangood.mytube.ui.player.ListenScreen
 import com.jiangood.mytube.ui.playlist.PlaylistScreen
 import com.jiangood.mytube.ui.components.MiniPlayer
 import com.jiangood.mytube.ui.player.PlayerScreen
+import com.jiangood.mytube.ui.read.ReadScreen
 import com.jiangood.mytube.ui.search.SearchScreen
 import com.jiangood.mytube.ui.settings.LogScreen
 import com.jiangood.mytube.ui.settings.SettingsScreen
@@ -77,14 +78,24 @@ private val rootDestinations = listOf(
     RootDestination("library", R.string.nav_library, Icons.Outlined.VideoLibrary),
 )
 
-private const val PLAYER_ROUTE = "player/{videoId}?localUri={localUri}"
+private const val PLAYER_ROUTE =
+    "player/{videoId}?localUri={localUri}&startSeconds={startSeconds}"
 
-private fun playerRoute(videoId: String, localUri: String? = null): String =
-    if (localUri.isNullOrBlank()) {
+private fun playerRoute(
+    videoId: String,
+    localUri: String? = null,
+    startSeconds: Long = 0,
+): String {
+    val query = buildList {
+        if (!localUri.isNullOrBlank()) add("localUri=${Uri.encode(localUri)}")
+        if (startSeconds > 0) add("startSeconds=$startSeconds")
+    }
+    return if (query.isEmpty()) {
         "player/$videoId"
     } else {
-        "player/$videoId?localUri=${Uri.encode(localUri)}"
+        "player/$videoId?${query.joinToString("&")}"
     }
+}
 
 @Composable
 fun MyTubeRoot() {
@@ -324,6 +335,9 @@ fun MyTubeRoot() {
                     onChannelClick = { channelId ->
                         openChannel(channelId)
                     },
+                    onArticleClick = { videoId ->
+                        navController.navigate("read/$videoId")
+                    },
                     onSettingsClick = { navController.navigate("settings") },
                 )
             }
@@ -359,11 +373,16 @@ fun MyTubeRoot() {
                         nullable = true
                         defaultValue = null
                     },
+                    navArgument("startSeconds") {
+                        type = NavType.LongType
+                        defaultValue = 0L
+                    },
                 ),
             ) { entry ->
                 PlayerScreen(
                     videoId = entry.arguments?.getString("videoId").orEmpty(),
                     localUri = entry.arguments?.getString("localUri"),
+                    startSeconds = entry.arguments?.getLong("startSeconds") ?: 0L,
                     onBack = { navController.popBackStack() },
                     onVideoClick = { videoId ->
                         navController.navigate(playerRoute(videoId)) {
@@ -377,6 +396,20 @@ fun MyTubeRoot() {
                     onListenClick = { videoId ->
                         navController.navigate("listen/$videoId")
                     },
+                    onReadClick = { videoId ->
+                        navController.navigate("read/$videoId")
+                    },
+                )
+            }
+            composable("read/{videoId}") { entry ->
+                val videoId = entry.arguments?.getString("videoId").orEmpty()
+                ReadScreen(
+                    videoId = videoId,
+                    onBack = { navController.popBackStack() },
+                    onPlayFrom = { seconds ->
+                        navController.navigate(playerRoute(videoId, startSeconds = seconds))
+                    },
+                    onOpenSettings = { navController.navigate("settings") },
                 )
             }
             composable("listen/{videoId}") { entry ->

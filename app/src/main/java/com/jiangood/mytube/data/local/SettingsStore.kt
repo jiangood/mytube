@@ -25,6 +25,10 @@ data class AppSettings(
     val audioLanguage: String = "auto",
     val maxConcurrentDownloads: Int = 3,
     val inAppUpdates: Boolean = true,
+    val aiBaseUrl: String = "https://api.openai.com/v1",
+    val aiModel: String = "gpt-4o-mini",
+    val aiApiKey: String = "",
+    val aiSummaryConsent: Boolean = false,
     val firstRun: Boolean = true,
 )
 
@@ -40,6 +44,10 @@ class SettingsRepository(private val context: Context) {
     private val keyAudioLanguage = stringPreferencesKey("audio_language")
     private val keyMaxDownloads = intPreferencesKey("max_downloads")
     private val keyInAppUpdates = booleanPreferencesKey("in_app_updates")
+    private val keyAiBaseUrl = stringPreferencesKey("ai_base_url")
+    private val keyAiModel = stringPreferencesKey("ai_model")
+    private val keyAiApiKey = stringPreferencesKey("ai_api_key")
+    private val keyAiConsent = booleanPreferencesKey("ai_summary_consent")
     private val keyLegacyImport = booleanPreferencesKey("legacy_import_done")
     private val keyFirstRun = booleanPreferencesKey("first_run")
 
@@ -57,6 +65,10 @@ class SettingsRepository(private val context: Context) {
             audioLanguage = preferences[keyAudioLanguage] ?: "auto",
             maxConcurrentDownloads = (preferences[keyMaxDownloads] ?: 3).coerceIn(1, 6),
             inAppUpdates = preferences[keyInAppUpdates] ?: true,
+            aiBaseUrl = preferences[keyAiBaseUrl] ?: "https://api.openai.com/v1",
+            aiModel = preferences[keyAiModel] ?: "gpt-4o-mini",
+            aiApiKey = preferences[keyAiApiKey].orEmpty(),
+            aiSummaryConsent = preferences[keyAiConsent] ?: false,
             firstRun = preferences[keyFirstRun] ?: true,
         )
     }
@@ -99,6 +111,22 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setInAppUpdates(enabled: Boolean) {
         context.settingsDataStore.edit { it[keyInAppUpdates] = enabled }
+    }
+
+    suspend fun setAiBaseUrl(url: String) {
+        context.settingsDataStore.edit { it[keyAiBaseUrl] = url.trim() }
+    }
+
+    suspend fun setAiModel(model: String) {
+        context.settingsDataStore.edit { it[keyAiModel] = model.trim() }
+    }
+
+    suspend fun setAiApiKey(apiKey: String) {
+        context.settingsDataStore.edit { it[keyAiApiKey] = apiKey.trim() }
+    }
+
+    suspend fun setAiSummaryConsent(granted: Boolean) {
+        context.settingsDataStore.edit { it[keyAiConsent] = granted }
     }
 
     suspend fun isLegacyImportDone(): Boolean =

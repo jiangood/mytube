@@ -17,6 +17,11 @@ data.
 + next and picture-in-picture
 + Background playback, picture-in-picture and a global mini player with progress
 + Listen mode with playback speed and a sleep timer (including end of video)
++ Read mode that turns a video's captions into an article with reading time,
++ caption language switching and jump-to-moment links, plus save, copy and
++ share actions
++ Optional AI summaries for articles through any OpenAI-compatible endpoint,
++ with endpoint, model and API key settings
 + Favorites, watch history, subscriptions, watched-progress indicators and resume
 + Download queue with foreground notifications, video + audio muxing and
 + MediaStore saving to `Movies/MyTube`
