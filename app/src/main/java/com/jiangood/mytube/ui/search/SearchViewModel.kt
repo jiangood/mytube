@@ -2,6 +2,9 @@ package com.jiangood.mytube.ui.search
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.jiangood.mytube.data.local.LibraryData
+import com.jiangood.mytube.data.local.LibraryRepository
+import com.jiangood.mytube.data.local.filterBlocked
 import com.jiangood.mytube.data.model.VideoItem
 import com.jiangood.mytube.data.repo.ContentRepository
 import com.jiangood.mytube.util.YouTubeUrl
@@ -27,13 +30,32 @@ data class SearchUiState(
     val openPlaylistId: String? = null,
 )
 
-class SearchViewModel(private val repository: ContentRepository) : ViewModel() {
+class SearchViewModel(
+    private val repository: ContentRepository,
+    libraryRepository: LibraryRepository,
+) : ViewModel() {
 
     private val _state = MutableStateFlow(SearchUiState())
     val state: StateFlow<SearchUiState> = _state.asStateFlow()
 
     private var suggestJob: Job? = null
     private var searchJob: Job? = null
+    private var rawResults: List<VideoItem> = emptyList()
+    private var blocklist = LibraryData()
+
+    init {
+        viewModelScope.launch {
+            libraryRepository.data.collect { data ->
+                blocklist = data
+                _state.update { it.copy(results = data.filterBlocked(rawResults)) }
+            }
+        }
+    }
+
+    private fun updateResults(items: List<VideoItem>) {
+        rawResults = items
+        _state.update { it.copy(results = blocklist.filterBlocked(items)) }
+    }
 
     fun onQueryChange(query: String) {
         _state.update { it.copy(query = query) }
@@ -63,6 +85,7 @@ class SearchViewModel(private val repository: ContentRepository) : ViewModel() {
         if (trimmed.isEmpty()) return
         suggestJob?.cancel()
         searchJob?.cancel()
+        rawResults = emptyList()
         _state.update {
             it.copy(
                 query = trimmed,
@@ -80,15 +103,16 @@ class SearchViewModel(private val repository: ContentRepository) : ViewModel() {
                 if (videoId != null) {
                     runCatching { repository.videoItem(videoId) }
                         .onSuccess { item ->
+                            updateResults(listOf(item))
                             _state.update {
                                 it.copy(
-                                    results = listOf(item),
                                     loading = false,
                                     nextPage = null,
                                 )
                             }
                         }
                         .onFailure {
+                            rawResults = emptyList()
                             _state.update {
                                 it.copy(
                                     loading = false,
@@ -101,6 +125,7 @@ class SearchViewModel(private val repository: ContentRepository) : ViewModel() {
                 }
                 val playlistId = YouTubeUrl.playlistId(trimmed)
                 if (playlistId != null) {
+                    rawResults = emptyList()
                     _state.update {
                         it.copy(
                             loading = false,
@@ -115,15 +140,16 @@ class SearchViewModel(private val repository: ContentRepository) : ViewModel() {
             }
             runCatching { repository.search(trimmed, _state.value.filter) }
                 .onSuccess { page ->
+                    updateResults(page.items.distinctBy { item -> item.videoId })
                     _state.update {
                         it.copy(
-                            results = page.items.distinctBy { item -> item.videoId },
                             loading = false,
                             nextPage = page.nextPage,
                         )
                     }
                 }
                 .onFailure {
+                    rawResults = emptyList()
                     _state.update {
                         it.copy(
                             loading = false,
@@ -143,9 +169,11 @@ class SearchViewModel(private val repository: ContentRepository) : ViewModel() {
             runCatching {
                 repository.search(current.query, current.filter, current.nextPage)
             }.onSuccess { page ->
+                updateResults(
+                    (rawResults + page.items).distinctBy { item -> item.videoId },
+                )
                 _state.update {
                     it.copy(
-                        results = (it.results + page.items).distinctBy { item -> item.videoId },
                         loadingMore = false,
                         nextPage = page.nextPage,
                     )
@@ -175,6 +203,7 @@ class SearchViewModel(private val repository: ContentRepository) : ViewModel() {
     fun clearQuery() {
         suggestJob?.cancel()
         searchJob?.cancel()
+        rawResults = emptyList()
         _state.value = SearchUiState()
     }
 

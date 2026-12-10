@@ -132,6 +132,7 @@ import com.jiangood.mytube.MainActivity
 import com.jiangood.mytube.R
 import com.jiangood.mytube.data.local.AppSettings
 import com.jiangood.mytube.data.local.LibraryData
+import com.jiangood.mytube.data.local.filterBlocked
 import com.jiangood.mytube.data.model.AudioTrack
 import com.jiangood.mytube.data.model.AudioTrackKind
 import com.jiangood.mytube.data.model.ChannelDetails
@@ -337,6 +338,9 @@ private fun PlayerContent(
     val inPip by PlaybackStateHolder.isInPip.collectAsStateWithLifecycle()
     val library = rememberLibraryRepository()
     val libraryData by library.data.collectAsStateWithLifecycle(initialValue = LibraryData())
+    val relatedVideos = remember(details.related, libraryData) {
+        libraryData.filterBlocked(details.related)
+    }
     val downloadRepository = rememberDownloadRepository()
     val settingsRepository = rememberSettingsRepository()
     val settings by settingsRepository.settings.collectAsStateWithLifecycle(
@@ -433,7 +437,7 @@ private fun PlayerContent(
         )
     }
 
-    DisposableEffect(controller, details.videoId, settings.autoPlayNext) {
+    DisposableEffect(controller, details.videoId, settings.autoPlayNext, relatedVideos) {
         val player = controller
         if (player == null) {
             onDispose { }
@@ -444,7 +448,7 @@ private fun PlayerContent(
                     if (playbackState == Player.STATE_ENDED) {
                         scope.launch { library.clearProgress(details.videoId) }
                         if (settings.autoPlayNext && !SleepTimer.untilEnd.value) {
-                            details.related
+                            relatedVideos
                                 .firstOrNull { it.videoId != details.videoId }
                                 ?.let { next -> onVideoClick(next.videoId) }
                         }
@@ -732,7 +736,7 @@ private fun PlayerContent(
                         )
                     }
                 }
-                if (details.related.isNotEmpty()) {
+                if (relatedVideos.isNotEmpty()) {
                     item {
                         HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                         Text(
@@ -743,7 +747,7 @@ private fun PlayerContent(
                         )
                     }
                     items(
-                        details.related.distinctBy { it.videoId },
+                        relatedVideos.distinctBy { it.videoId },
                         key = { it.videoId },
                     ) { item ->
                         VideoCard(

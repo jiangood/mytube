@@ -210,6 +210,7 @@ private fun VideoMenu(
     val scope = rememberCoroutineScope()
     val shareTitle = stringResource(R.string.share)
     val downloadStarted = stringResource(R.string.download_started)
+    val blocked = stringResource(R.string.blocked)
     var expanded by remember { mutableStateOf(false) }
     var downloadVideoId by remember { mutableStateOf<String?>(null) }
 
@@ -260,6 +261,29 @@ private fun VideoMenu(
                     onClick = {
                         expanded = false
                         onChannelClick(channelId)
+                    },
+                )
+            }
+            // Blocking is rare, so it stays at the bottom of the overflow menu.
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.block_video)) },
+                onClick = {
+                    expanded = false
+                    scope.launch {
+                        library.blockVideo(item)
+                        Toast.makeText(context, blocked, Toast.LENGTH_SHORT).show()
+                    }
+                },
+            )
+            if (!channelId.isNullOrBlank()) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.block_channel)) },
+                    onClick = {
+                        expanded = false
+                        scope.launch {
+                            library.blockChannel(item)
+                            Toast.makeText(context, blocked, Toast.LENGTH_SHORT).show()
+                        }
                     },
                 )
             }

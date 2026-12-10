@@ -52,6 +52,7 @@ import com.jiangood.mytube.ui.components.ErrorView
 import com.jiangood.mytube.ui.components.LoadingView
 import com.jiangood.mytube.ui.components.VideoCard
 import com.jiangood.mytube.ui.rememberContentRepository
+import com.jiangood.mytube.ui.rememberLibraryRepository
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -63,8 +64,11 @@ fun SearchScreen(
     onPlaylistClick: (String) -> Unit,
 ) {
     val repository = rememberContentRepository()
+    val libraryRepository = rememberLibraryRepository()
     val viewModel: SearchViewModel = viewModel(
-        factory = viewModelFactory { initializer { SearchViewModel(repository) } },
+        factory = viewModelFactory {
+            initializer { SearchViewModel(repository, libraryRepository) }
+        },
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
     val focusRequester = remember { FocusRequester() }

@@ -52,6 +52,8 @@ import com.jiangood.mytube.R
 import com.jiangood.mytube.data.local.AppSettings
 import com.jiangood.mytube.data.local.AppThemeMode
 import com.jiangood.mytube.data.local.BackupPayload
+import com.jiangood.mytube.data.local.LibraryData
+import com.jiangood.mytube.data.local.blocklistSize
 import com.jiangood.mytube.ui.rememberDownloadRepository
 import com.jiangood.mytube.ui.rememberLibraryRepository
 import com.jiangood.mytube.ui.rememberSettingsRepository
@@ -65,13 +67,20 @@ import kotlinx.serialization.json.Json
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onLogsClick: () -> Unit) {
+fun SettingsScreen(
+    onBack: () -> Unit,
+    onLogsClick: () -> Unit,
+    onBlacklistClick: () -> Unit,
+) {
     val context = LocalContext.current
     val settingsRepository = rememberSettingsRepository()
     val libraryRepository = rememberLibraryRepository()
     val downloadRepository = rememberDownloadRepository()
     val settings by settingsRepository.settings.collectAsStateWithLifecycle(
         initialValue = AppSettings(),
+    )
+    val libraryData by libraryRepository.data.collectAsStateWithLifecycle(
+        initialValue = LibraryData(),
     )
     val scope = rememberCoroutineScope()
     val json = remember {
@@ -238,6 +247,19 @@ fun SettingsScreen(onBack: () -> Unit, onLogsClick: () -> Unit) {
                     onCheckedChange = {
                         scope.launch { settingsRepository.setWatchHistory(it) }
                     },
+                )
+            }
+            item {
+                SettingsClick(
+                    title = stringResource(R.string.blacklist),
+                    value = libraryData.blocklistSize().let { count ->
+                        if (count == 0) {
+                            stringResource(R.string.blacklist_summary_empty)
+                        } else {
+                            stringResource(R.string.blacklist_count, count)
+                        }
+                    },
+                    onClick = onBlacklistClick,
                 )
             }
 

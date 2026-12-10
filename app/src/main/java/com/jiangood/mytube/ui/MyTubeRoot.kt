@@ -57,6 +57,7 @@ import com.jiangood.mytube.ui.components.MiniPlayer
 import com.jiangood.mytube.ui.player.PlayerScreen
 import com.jiangood.mytube.ui.read.ReadScreen
 import com.jiangood.mytube.ui.search.SearchScreen
+import com.jiangood.mytube.ui.settings.BlacklistScreen
 import com.jiangood.mytube.ui.settings.LogScreen
 import com.jiangood.mytube.ui.settings.SettingsScreen
 import com.jiangood.mytube.ui.rememberSettingsRepository
@@ -345,7 +346,11 @@ fun MyTubeRoot() {
                 SettingsScreen(
                     onBack = { navController.popBackStack() },
                     onLogsClick = { navController.navigate("logs") },
+                    onBlacklistClick = { navController.navigate("blacklist") },
                 )
+            }
+            composable("blacklist") {
+                BlacklistScreen(onBack = { navController.popBackStack() })
             }
             composable("logs") {
                 LogScreen(onBack = { navController.popBackStack() })

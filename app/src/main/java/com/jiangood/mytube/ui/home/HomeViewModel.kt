@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.jiangood.mytube.data.local.LibraryData
 import com.jiangood.mytube.data.local.LibraryRepository
 import com.jiangood.mytube.data.local.StoredChannel
+import com.jiangood.mytube.data.local.filterBlocked
 import com.jiangood.mytube.data.model.VideoItem
 import com.jiangood.mytube.data.repo.ContentRepository
 import com.jiangood.mytube.util.AppLog
@@ -14,8 +15,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -45,16 +44,22 @@ class HomeViewModel(
     )
 
     private var feedJob: Job? = null
+    private var rawFeed: List<VideoItem> = emptyList()
 
     init {
         viewModelScope.launch {
-            libraryData
-                .map { it.subscriptions }
-                .distinctUntilChanged()
-                .collect { subscriptions ->
-                    _state.update { it.copy(subscriptions = subscriptions) }
-                    loadFeed(subscriptions)
+            var previousSubscriptions: List<StoredChannel>? = null
+            libraryData.collect { data ->
+                val subscriptionsChanged = data.subscriptions != previousSubscriptions
+                previousSubscriptions = data.subscriptions
+                _state.update {
+                    it.copy(
+                        subscriptions = data.subscriptions,
+                        feed = data.filterBlocked(rawFeed),
+                    )
                 }
+                if (subscriptionsChanged) loadFeed(data.subscriptions)
+            }
         }
     }
 
@@ -65,6 +70,7 @@ class HomeViewModel(
     private fun loadFeed(subscriptions: List<StoredChannel>) {
         feedJob?.cancel()
         if (subscriptions.isEmpty()) {
+            rawFeed = emptyList()
             _state.update {
                 it.copy(feed = emptyList(), loading = false, error = false)
             }
@@ -104,9 +110,10 @@ class HomeViewModel(
                 "HomeFeed",
                 "Loaded ${videos.size} videos (${requested.size - failed} channels ok, $failed failed)",
             )
+            rawFeed = videos
             _state.update {
                 it.copy(
-                    feed = videos,
+                    feed = libraryData.value.filterBlocked(videos),
                     loading = false,
                     error = !anySuccess,
                 )
