@@ -57,6 +57,7 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -1360,11 +1361,21 @@ private fun ChannelRow(
                 )
             }
         }
-        Button(onClick = onToggleSubscription) {
+        Button(
+            onClick = onToggleSubscription,
+            modifier = Modifier.height(32.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp),
+            colors = if (isSubscribed) {
+                ButtonDefaults.filledTonalButtonColors()
+            } else {
+                ButtonDefaults.buttonColors()
+            },
+        ) {
             Text(
-                stringResource(
+                text = stringResource(
                     if (isSubscribed) R.string.subscribed else R.string.subscribe,
                 ),
+                style = MaterialTheme.typography.labelLarge,
             )
         }
     }
