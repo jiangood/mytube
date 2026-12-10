@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Player
+- Comments are shown again below the channel row on the portrait playback page,
+  with loading, disabled, retry and "show more" states.
+
 ## 2.8.1
 
 ### Blacklist

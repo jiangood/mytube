@@ -74,6 +74,7 @@ import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
@@ -138,6 +139,7 @@ import com.jiangood.mytube.data.local.LibraryData
 import com.jiangood.mytube.data.local.filterBlocked
 import com.jiangood.mytube.data.model.AudioTrack
 import com.jiangood.mytube.data.model.ChannelDetails
+import com.jiangood.mytube.data.model.CommentItem
 import com.jiangood.mytube.data.model.VideoDetails
 import com.jiangood.mytube.playback.NowPlaying
 import com.jiangood.mytube.playback.PlaybackCommands
@@ -449,6 +451,10 @@ private fun PlayerContent(
         }.getOrNull()
         resumeMillis = if (startSeconds > 0) startSeconds * 1000 else saved
         resumeLoaded = true
+    }
+
+    LaunchedEffect(details.videoId) {
+        viewModel.loadComments()
     }
 
     LaunchedEffect(controller, details.videoId) {
@@ -781,6 +787,68 @@ private fun PlayerContent(
                                 }
                             },
                         )
+                    }
+                }
+                item {
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                    Text(
+                        text = stringResource(R.string.comments),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                if (playerState.commentsLoading && playerState.comments.isEmpty()) {
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CircularProgressIndicator()
+                        }
+                    }
+                } else if (playerState.commentsDisabled) {
+                    item {
+                        Text(
+                            text = stringResource(R.string.comments_disabled),
+                            modifier = Modifier.padding(16.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else if (playerState.commentsError && playerState.comments.isEmpty()) {
+                    item {
+                        TextButton(
+                            onClick = viewModel::retryComments,
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        ) {
+                            Text(stringResource(R.string.comments_failed))
+                        }
+                    }
+                } else if (playerState.comments.isEmpty()) {
+                    item {
+                        Text(
+                            text = stringResource(R.string.no_comments),
+                            modifier = Modifier.padding(16.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    items(playerState.comments, key = { it.commentId }) { comment ->
+                        CommentRow(comment)
+                    }
+                    if (playerState.commentsNextPage != null) {
+                        item {
+                            TextButton(
+                                onClick = viewModel::loadMoreComments,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(8.dp),
+                            ) {
+                                Text(stringResource(R.string.show_more))
+                            }
+                        }
                     }
                 }
                 if (relatedVideos.isNotEmpty()) {
@@ -1448,6 +1516,54 @@ private fun ChannelRow(
             )
         }
     }
+}
+
+@Composable
+private fun CommentRow(comment: CommentItem) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        AsyncImage(
+            model = comment.authorAvatarUrl,
+            contentDescription = null,
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentScale = ContentScale.Crop,
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = comment.author,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+            comment.publishedTime?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(
+                text = comment.text,
+                modifier = Modifier.padding(top = 4.dp),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            if (comment.likeCount > 0) {
+                Text(
+                    text = Formats.compactCount(comment.likeCount.toLong()),
+                    modifier = Modifier.padding(top = 4.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+    HorizontalDivider()
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

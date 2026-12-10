@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jiangood.mytube.data.download.DownloadRepository
 import com.jiangood.mytube.data.download.DownloadTask
+import com.jiangood.mytube.data.model.CommentItem
 import com.jiangood.mytube.data.model.VideoDetails
 import com.jiangood.mytube.data.repo.ContentRepository
 import com.jiangood.mytube.util.AppLog
@@ -22,6 +23,12 @@ data class PlayerUiState(
     val error: Boolean = false,
     val errorReason: PlayerFailureReason = PlayerFailureReason.Unknown,
     val errorDetail: String? = null,
+    val comments: List<CommentItem> = emptyList(),
+    val commentsLoading: Boolean = false,
+    val commentsError: Boolean = false,
+    val commentsRequested: Boolean = false,
+    val commentsNextPage: Any? = null,
+    val commentsDisabled: Boolean = false,
 )
 
 class PlayerViewModel(
@@ -71,6 +78,82 @@ class PlayerViewModel(
                         )
                     }
                 }
+        }
+    }
+
+    fun loadComments() {
+        val current = _state.value
+        if (current.commentsLoading || current.commentsRequested) return
+        if (current.videoId.isBlank()) return
+        val videoId = current.videoId
+        viewModelScope.launch {
+            _state.update {
+                if (it.videoId != videoId) return@update it
+                it.copy(commentsLoading = true, commentsError = false, commentsRequested = true)
+            }
+            runCatching { repository.comments(videoId) }
+                .onSuccess { page ->
+                    _state.update {
+                        if (it.videoId != videoId) return@update it
+                        it.copy(
+                            comments = page.items.distinctBy { comment -> comment.commentId },
+                            commentsNextPage = page.nextPage,
+                            commentsDisabled = page.commentsDisabled,
+                            commentsLoading = false,
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    AppLog.w(
+                        "Player",
+                        "Could not load comments for $videoId: ${error.failureDetail()}",
+                        error,
+                    )
+                    _state.update {
+                        if (it.videoId != videoId) return@update it
+                        it.copy(commentsLoading = false, commentsError = true)
+                    }
+                }
+        }
+    }
+
+    fun retryComments() {
+        _state.update { it.copy(commentsRequested = false) }
+        loadComments()
+    }
+
+    fun loadMoreComments() {
+        val current = _state.value
+        if (current.commentsLoading || current.commentsNextPage == null) return
+        val videoId = current.videoId
+        viewModelScope.launch {
+            _state.update {
+                if (it.videoId != videoId) return@update it
+                it.copy(commentsLoading = true)
+            }
+            runCatching {
+                repository.comments(videoId, current.commentsNextPage)
+            }.onSuccess { page ->
+                _state.update {
+                    if (it.videoId != videoId) return@update it
+                    it.copy(
+                        comments = (it.comments + page.items)
+                            .distinctBy { comment -> comment.commentId },
+                        commentsNextPage = page.nextPage,
+                        commentsLoading = false,
+                    )
+                }
+            }.onFailure { error ->
+                AppLog.w(
+                    "Player",
+                    "Could not load more comments for $videoId: ${error.failureDetail()}",
+                    error,
+                )
+                _state.update {
+                    if (it.videoId != videoId) return@update it
+                    it.copy(commentsLoading = false)
+                }
+            }
         }
     }
 
