@@ -107,6 +107,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
@@ -152,6 +154,7 @@ import com.jiangood.mytube.ui.rememberLibraryRepository
 import com.jiangood.mytube.ui.rememberSettingsRepository
 import com.jiangood.mytube.ui.subscriberLabel
 import com.jiangood.mytube.ui.viewCountLabel
+import com.jiangood.mytube.util.AppLog
 import com.jiangood.mytube.util.Formats
 import com.jiangood.mytube.util.YouTubeUrl
 import kotlinx.coroutines.NonCancellable
@@ -223,7 +226,26 @@ fun PlayerScreen(
                         text = stringResource(R.string.player_error),
                         color = Color.White,
                         style = MaterialTheme.typography.bodyLarge,
+                        textAlign = TextAlign.Center,
                     )
+                    Text(
+                        text = stringResource(state.errorReason.messageRes),
+                        color = Color.White.copy(alpha = 0.8f),
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                    state.errorDetail?.let { detail ->
+                        Text(
+                            text = detail,
+                            color = Color.White.copy(alpha = 0.55f),
+                            style = MaterialTheme.typography.labelSmall,
+                            textAlign = TextAlign.Center,
+                            maxLines = 4,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
                     Button(
                         onClick = { viewModel.load(videoId, localUri) },
                         modifier = Modifier.padding(top = 16.dp),
@@ -405,7 +427,7 @@ private fun PlayerContent(
     var showQualitySheet by remember { mutableStateOf(false) }
     var showDownloadSheet by remember { mutableStateOf(false) }
     var showSpeedSheet by remember { mutableStateOf(false) }
-    var playbackError by remember { mutableStateOf(false) }
+    var playbackFailure by remember { mutableStateOf<PlaybackFailure?>(null) }
     val downloadStarted = stringResource(R.string.download_started)
 
     BackHandler {
@@ -457,7 +479,15 @@ private fun PlayerContent(
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
-                    playbackError = true
+                    AppLog.w(
+                        "Player",
+                        "Playback error for ${details.videoId}: ${error.failureDetail()}",
+                        error,
+                    )
+                    playbackFailure = PlaybackFailure(
+                        reason = error.toPlayerFailureReason(),
+                        detail = error.failureDetail(),
+                    )
                 }
 
                 override fun onIsPlayingChanged(playing: Boolean) {
@@ -495,7 +525,14 @@ private fun PlayerContent(
             quality?.videoUrl ?: details.hlsUrl ?: details.dashUrl
         }
         if (videoUrl.isNullOrBlank()) {
-            playbackError = true
+            AppLog.w(
+                "Player",
+                "No playable stream for ${details.videoId} (quality=${quality?.label})",
+            )
+            playbackFailure = PlaybackFailure(
+                reason = PlayerFailureReason.NoStream,
+                detail = quality?.label,
+            )
             return@LaunchedEffect
         }
         val audioUrl = if (localPlayback) {
@@ -528,7 +565,7 @@ private fun PlayerContent(
             putBoolean(PlaybackCommands.KEY_PLAY_WHEN_READY, shouldPlay)
         }
         resumePosition = 0
-        playbackError = false
+        playbackFailure = null
         player.sendCustomCommand(
             SessionCommand(PlaybackCommands.SET_SOURCE, Bundle.EMPTY),
             args,
@@ -621,7 +658,12 @@ private fun PlayerContent(
             PlayerSurface(
                 controller = controller,
                 isBuffering = isBuffering,
-                playbackError = playbackError || controllerError,
+                playbackErrorReason = if (controllerError) {
+                    PlayerFailureReason.Service
+                } else {
+                    playbackFailure?.reason
+                },
+                playbackErrorDetail = if (controllerError) null else playbackFailure?.detail,
                 inPip = inPip,
                 fullscreen = true,
                 controlsVisible = controlsVisible,
@@ -639,7 +681,7 @@ private fun PlayerContent(
                 onDownload = { showDownloadSheet = true },
                 onPip = { (context.findActivity() as? MainActivity)?.enterPipMode() },
                 onRetry = {
-                    playbackError = false
+                    playbackFailure = null
                     controllerError = false
                     resumePosition = controller?.currentPosition ?: 0L
                     sourceReload++
@@ -657,7 +699,12 @@ private fun PlayerContent(
             PlayerSurface(
                 controller = controller,
                 isBuffering = isBuffering,
-                playbackError = playbackError || controllerError,
+                playbackErrorReason = if (controllerError) {
+                    PlayerFailureReason.Service
+                } else {
+                    playbackFailure?.reason
+                },
+                playbackErrorDetail = if (controllerError) null else playbackFailure?.detail,
                 inPip = inPip,
                 fullscreen = false,
                 controlsVisible = controlsVisible,
@@ -675,7 +722,7 @@ private fun PlayerContent(
                 onDownload = { showDownloadSheet = true },
                 onPip = { (context.findActivity() as? MainActivity)?.enterPipMode() },
                 onRetry = {
-                    playbackError = false
+                    playbackFailure = null
                     controllerError = false
                     resumePosition = controller?.currentPosition ?: 0L
                     sourceReload++
@@ -819,7 +866,8 @@ private fun PlayerContent(
 private fun PlayerSurface(
     controller: MediaController?,
     isBuffering: Boolean,
-    playbackError: Boolean,
+    playbackErrorReason: PlayerFailureReason?,
+    playbackErrorDetail: String?,
     inPip: Boolean,
     fullscreen: Boolean,
     controlsVisible: Boolean,
@@ -1048,9 +1096,11 @@ private fun PlayerSurface(
                 }
             },
             errorOverlay = {
-                if (playbackError && !inPip) {
+                val reason = playbackErrorReason
+                if (reason != null && !inPip) {
                     Column(
                         modifier = Modifier
+                            .widthIn(max = 360.dp)
                             .background(Color.Black.copy(alpha = 0.82f), RoundedCornerShape(12.dp))
                             .padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1059,7 +1109,26 @@ private fun PlayerSurface(
                             text = stringResource(R.string.playback_failed),
                             color = Color.White,
                             style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.Center,
                         )
+                        Text(
+                            text = stringResource(reason.messageRes),
+                            color = Color.White.copy(alpha = 0.8f),
+                            style = MaterialTheme.typography.bodySmall,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                        playbackErrorDetail?.let { detail ->
+                            Text(
+                                text = detail,
+                                color = Color.White.copy(alpha = 0.55f),
+                                style = MaterialTheme.typography.labelSmall,
+                                textAlign = TextAlign.Center,
+                                maxLines = 4,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 6.dp),
+                            )
+                        }
                         Button(
                             onClick = onRetry,
                             modifier = Modifier.padding(top = 12.dp),
@@ -1092,7 +1161,7 @@ private fun PlayerSurface(
             }
         }
 
-        if (isBuffering && !playbackError && !inPip) {
+        if (isBuffering && playbackErrorReason == null && !inPip) {
             CircularProgressIndicator(
                 modifier = Modifier
                     .align(Alignment.Center)

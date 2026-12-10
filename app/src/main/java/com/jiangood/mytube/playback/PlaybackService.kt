@@ -23,6 +23,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.jiangood.mytube.MainActivity
 import com.jiangood.mytube.data.extractor.MyTubeDownloader
+import com.jiangood.mytube.util.AppLog
 import kotlinx.coroutines.launch
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
@@ -118,6 +119,8 @@ class PlaybackService : MediaSessionService() {
                         if (args.getBoolean(PlaybackCommands.KEY_PLAY_WHEN_READY, true)) {
                             exoPlayer.play()
                         }
+                    }.onFailure {
+                        AppLog.e("Player", "Could not set playback source", it)
                     }
                     Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
                 }

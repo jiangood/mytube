@@ -59,6 +59,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
@@ -72,6 +73,7 @@ import com.jiangood.mytube.playback.PlaybackService
 import com.jiangood.mytube.playback.PlaybackStateHolder
 import com.jiangood.mytube.playback.SleepTimer
 import com.jiangood.mytube.ui.rememberContentRepository
+import com.jiangood.mytube.util.AppLog
 import com.jiangood.mytube.util.Formats
 import kotlinx.coroutines.delay
 import kotlin.math.max
@@ -109,8 +111,29 @@ fun ListenScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text(stringResource(R.string.player_error))
-                Button(onClick = { viewModel.load(videoId) }) {
+                Text(
+                    text = stringResource(R.string.player_error),
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = stringResource(state.errorReason.messageRes),
+                    modifier = Modifier.padding(top = 8.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+                state.errorDetail?.let { detail ->
+                    Text(
+                        text = detail,
+                        modifier = Modifier.padding(top = 8.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        textAlign = TextAlign.Center,
+                        maxLines = 4,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Button(onClick = { viewModel.load(videoId) }, modifier = Modifier.padding(top = 8.dp)) {
                     Text(stringResource(R.string.retry))
                 }
                 Button(onClick = onBack, modifier = Modifier.padding(top = 8.dp)) {
@@ -143,6 +166,7 @@ private fun ListenContent(
     var isPlaying by remember { mutableStateOf(false) }
     var speed by remember { mutableStateOf(1f) }
     var sliderPosition by remember { mutableStateOf<Float?>(null) }
+    var playbackFailure by remember { mutableStateOf<PlaybackFailure?>(null) }
     val remaining by SleepTimer.remainingMs.collectAsStateWithLifecycle()
     val activeMinutes by SleepTimer.activeMinutes.collectAsStateWithLifecycle()
 
@@ -169,6 +193,7 @@ private fun ListenContent(
                 ?: details.qualities.firstOrNull()
             val videoUrl = quality?.videoUrl ?: details.hlsUrl ?: details.dashUrl
             if (videoUrl != null) {
+                playbackFailure = null
                 val args = Bundle().apply {
                     putString(PlaybackCommands.KEY_VIDEO_URL, videoUrl)
                     putString(PlaybackCommands.KEY_AUDIO_URL, quality?.audioUrl)
@@ -205,6 +230,18 @@ private fun ListenContent(
             val listener = object : Player.Listener {
                 override fun onIsPlayingChanged(playing: Boolean) {
                     isPlaying = playing
+                }
+
+                override fun onPlayerError(error: PlaybackException) {
+                    AppLog.w(
+                        "Player",
+                        "Listen playback error for ${details.videoId}: ${error.failureDetail()}",
+                        error,
+                    )
+                    playbackFailure = PlaybackFailure(
+                        reason = error.toPlayerFailureReason(),
+                        detail = error.failureDetail(),
+                    )
                 }
             }
             player.addListener(listener)
@@ -323,6 +360,34 @@ private fun ListenContent(
                     ),
                     modifier = Modifier.size(36.dp),
                 )
+            }
+
+            playbackFailure?.let { failure ->
+                Text(
+                    text = stringResource(R.string.playback_failed),
+                    modifier = Modifier.padding(top = 16.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = stringResource(failure.reason.messageRes),
+                    modifier = Modifier.padding(top = 4.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+                failure.detail?.let { detail ->
+                    Text(
+                        text = detail,
+                        modifier = Modifier.padding(top = 4.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        textAlign = TextAlign.Center,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
 
             Text(

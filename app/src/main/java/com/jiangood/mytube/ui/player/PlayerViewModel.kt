@@ -6,6 +6,7 @@ import com.jiangood.mytube.data.download.DownloadRepository
 import com.jiangood.mytube.data.download.DownloadTask
 import com.jiangood.mytube.data.model.VideoDetails
 import com.jiangood.mytube.data.repo.ContentRepository
+import com.jiangood.mytube.util.AppLog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,6 +20,8 @@ data class PlayerUiState(
     val details: VideoDetails? = null,
     val loading: Boolean = false,
     val error: Boolean = false,
+    val errorReason: PlayerFailureReason = PlayerFailureReason.Unknown,
+    val errorDetail: String? = null,
 )
 
 class PlayerViewModel(
@@ -42,14 +45,29 @@ class PlayerViewModel(
             _state.value = PlayerUiState(videoId = videoId, details = fallback, loading = true)
             runCatching { repository.video(videoId) }
                 .onSuccess { details ->
-                    _state.update { it.copy(details = details, loading = false, error = false) }
+                    _state.update {
+                        it.copy(
+                            details = details,
+                            loading = false,
+                            error = false,
+                            errorReason = PlayerFailureReason.Unknown,
+                            errorDetail = null,
+                        )
+                    }
                 }
-                .onFailure {
+                .onFailure { error ->
+                    AppLog.w(
+                        "Player",
+                        "Could not load video $videoId: ${error.failureDetail()}",
+                        error,
+                    )
                     _state.update {
                         it.copy(
                             details = fallback,
                             loading = false,
                             error = fallback == null,
+                            errorReason = error.toPlayerFailureReason(),
+                            errorDetail = error.failureDetail(),
                         )
                     }
                 }
