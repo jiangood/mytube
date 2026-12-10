@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.6.1
+
+### Downloads
+- Picking a download from a video menu now opens the full download options
+  sheet with quality and audio-track selection, instead of always downloading
+  the default quality. A loading dialog is shown while the options load.
+- Redownloading a task asks for the quality and audio track again and replaces
+  the old file, so a different version can be downloaded.
+- The downloads list shows a progress bar with speed, percentage and downloaded
+  size on one compact row. Open, resume and cancel stay inline, while
+  redownload and delete moved into an overflow menu.
+- Deleting a download now asks for confirmation before removing the file.
+
+### Player
+- The player's download sheet uses the same quality and audio-track selection
+  as the rest of the app, starting on the currently playing audio track.
+
 ## 2.6.0
 
 ### Read video
