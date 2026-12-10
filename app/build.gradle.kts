@@ -22,8 +22,8 @@ android {
         applicationId = "com.jiangood.mytube"
         minSdk = 36
         targetSdk = 36
-        versionCode = 32
-        versionName = "2.8.1"
+        versionCode = 33
+        versionName = "2.9.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true

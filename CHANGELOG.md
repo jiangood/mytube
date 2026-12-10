@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.9.0
 
 ### Player
 - Comments are shown again below the channel row on the portrait playback page,
