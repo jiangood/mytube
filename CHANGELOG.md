@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.6.0
+
+### Read video
+- Videos can now be opened as articles. Captions are turned into readable
+  paragraphs with timestamps, reading time and caption-language switching.
+- The reader has quick actions for saving the article to the library, copying
+  its text, sharing it and changing the text size. Saved articles have their
+  own tab in the library.
+- Selecting a timestamp in the article opens the player at that moment.
+
+### AI summary
+- Articles can be summarized with any OpenAI-compatible chat-completions
+  service. Endpoint, model and API key are configured in Settings.
+- The first summary asks for consent because the article text is sent to the
+  configured provider.
+- Long transcripts are summarized in chunks first and then combined, and the
+  summary is kept when the article is saved.
+
 ## 2.5.5
 
 ### Downloads
