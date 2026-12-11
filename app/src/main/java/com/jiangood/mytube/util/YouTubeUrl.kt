@@ -7,6 +7,19 @@ object YouTubeUrl {
 
     private val idPattern = Regex("[A-Za-z0-9_-]{11}")
     private val urlPattern = Regex("https?://\\S+", RegexOption.IGNORE_CASE)
+    private val expirePattern = Regex("[?&]expire=(\\d+)")
+
+    /**
+     * Expiry of a signed media URL (googlevideo) in epoch milliseconds, taken
+     * from its `expire` query parameter. Returns `null` for URLs without one.
+     */
+    fun mediaUrlExpiry(url: String?): Long? {
+        val seconds = url
+            ?.let { expirePattern.find(it)?.groupValues?.getOrNull(1)?.toLongOrNull() }
+            ?: return null
+        if (seconds <= 0L) return null
+        return seconds * 1_000L
+    }
 
     fun videoId(text: String?): String? {
         val raw = text?.trim().orEmpty()

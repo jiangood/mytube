@@ -146,11 +146,14 @@ private fun DownloadOptionsContent(
                 ?: 0,
         )
     }
-    val audioIndices = remember(details.audioTracks) {
-        MediaSelection.visibleAudioIndices(details.audioTracks, "auto")
+    val selectedQuality = details.qualities.getOrNull(qualityIndex)
+    val container = selectedQuality?.let { MediaSelection.containerFor(it.videoUrl) }
+    val audioIndices = remember(details.audioTracks, container) {
+        MediaSelection.visibleAudioIndices(details.audioTracks, "auto", container)
     }
     var audioIndex by remember(
         details.videoId,
+        qualityIndex,
         initialAudioIndex,
         audioIndices,
     ) {
@@ -158,11 +161,15 @@ private fun DownloadOptionsContent(
             if (initialAudioIndex in audioIndices) {
                 initialAudioIndex
             } else {
-                MediaSelection.defaultAudioIndex(details.audioTracks, "auto")
+                MediaSelection.defaultAudioIndex(
+                    tracks = details.audioTracks,
+                    preference = "auto",
+                    indices = audioIndices,
+                    preferredUrl = selectedQuality?.audioUrl,
+                )
             },
         )
     }
-    val selectedQuality = details.qualities.getOrNull(qualityIndex)
     val showAudioTracks = audioIndices.size > 1 && selectedQuality?.isVideoOnly == true
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -195,7 +202,7 @@ private fun DownloadOptionsContent(
             Button(
                 onClick = {
                     val quality = selectedQuality ?: return@Button
-                    val audioUrl = if (quality.isVideoOnly) {
+                    val audioUrl = if (quality.isVideoOnly && audioIndex in audioIndices) {
                         details.audioTracks.getOrNull(audioIndex)?.url ?: quality.audioUrl
                     } else {
                         quality.audioUrl

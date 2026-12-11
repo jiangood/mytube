@@ -60,16 +60,34 @@ object MediaSelection {
         ) ?: -1
     }
 
+    /** The container a video stream will be saved in. */
+    fun containerFor(videoUrl: String): String =
+        if (videoUrl.contains("webm", ignoreCase = true)) "webm" else "mp4"
+
     /**
      * Audio track indices to show, ordered by language. Only the best stream
      * per language and track kind is kept, so duplicate bitrates or codecs of
      * the same track do not clutter the list.
      *
+     * When [container] is set, streams that cannot be muxed into that container
+     * are hidden (for example Opus audio for an MP4 video). If no stream is
+     * compatible, the complete list is returned so the user can still try.
+     *
      * The returned values are indices into [tracks], not sorted copies, so
      * callers can keep using them against the original list.
      */
-    fun visibleAudioIndices(tracks: List<AudioTrack>, preference: String): List<Int> {
-        val best = bestAudioIndices(tracks)
+    fun visibleAudioIndices(
+        tracks: List<AudioTrack>,
+        preference: String,
+        container: String? = null,
+    ): List<Int> {
+        val compatible = if (container == null) {
+            tracks.indices.toList()
+        } else {
+            tracks.indices.filter { isCompatibleAudio(tracks[it], container) }
+        }
+        val candidates = compatible.ifEmpty { tracks.indices.toList() }
+        val best = bestAudioIndices(tracks, candidates)
         val language = preferredLanguage(
             preference,
             best.map { tracks[it] },
@@ -85,13 +103,23 @@ object MediaSelection {
     }
 
     /**
-     * The audio track to select by default: the preferred language, then the
-     * original track, then the first track in display order. Tracks without a
-     * language are only used when nothing better is available.
+     * The audio track to select by default: [preferredUrl] when it points at
+     * one of [indices], then the preferred language, the original track and
+     * finally the first track in display order. Tracks without a language are
+     * only used when nothing better is available.
      */
-    fun defaultAudioIndex(tracks: List<AudioTrack>, preference: String): Int {
+    fun defaultAudioIndex(
+        tracks: List<AudioTrack>,
+        preference: String,
+        indices: List<Int> = visibleAudioIndices(tracks, preference),
+        preferredUrl: String? = null,
+    ): Int {
         if (tracks.isEmpty()) return 0
-        val visible = visibleAudioIndices(tracks, preference)
+        val visible = indices.filter { it in tracks.indices }
+        if (visible.isEmpty()) return 0
+        if (preferredUrl != null) {
+            visible.firstOrNull { tracks[it].url == preferredUrl }?.let { return it }
+        }
         if (preference.equals("original", ignoreCase = true)) {
             visible.firstOrNull { isOriginal(tracks[it].kind) }?.let { return it }
         }
@@ -111,9 +139,13 @@ object MediaSelection {
      * what removes the multiple audio formats YouTube exposes for the same
      * track. Descriptive tracks stay separate from the original audio.
      */
-    private fun bestAudioIndices(tracks: List<AudioTrack>): List<Int> {
+    private fun bestAudioIndices(
+        tracks: List<AudioTrack>,
+        indices: List<Int> = tracks.indices.toList(),
+    ): List<Int> {
         val best = LinkedHashMap<String, Int>()
-        tracks.forEachIndexed { index, track ->
+        indices.forEach { index ->
+            val track = tracks[index]
             val key = buildString {
                 append(track.language.orEmpty().lowercase(Locale.ROOT))
                 append('|')
@@ -125,6 +157,22 @@ object MediaSelection {
             }
         }
         return best.values.toList()
+    }
+
+    private fun isCompatibleAudio(track: AudioTrack, container: String): Boolean {
+        val codec = track.codec.orEmpty().lowercase(Locale.ROOT)
+        val url = track.url.lowercase(Locale.ROOT)
+        return if (container == "webm") {
+            codec.contains("opus") ||
+                codec.contains("vorbis") ||
+                url.contains("mime=audio%2fwebm") ||
+                url.contains("mime=audio/webm")
+        } else {
+            codec.contains("mp4a") ||
+                codec.contains("aac") ||
+                url.contains("mime=audio%2fmp4") ||
+                url.contains("mime=audio/mp4")
+        }
     }
 
     private fun isBetterAudio(candidate: AudioTrack, current: AudioTrack): Boolean {

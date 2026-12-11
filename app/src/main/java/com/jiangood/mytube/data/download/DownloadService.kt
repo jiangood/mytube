@@ -63,6 +63,17 @@ class DownloadService : Service() {
         return START_STICKY
     }
 
+    /**
+     * Android 15 limits `dataSync` foreground services to six hours per day.
+     * Pause the workers and stop before the system kills the process; the
+     * partial files stay on disk for a later resume.
+     */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        repository.pauseForTimeout()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf(startId)
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {

@@ -146,17 +146,18 @@ object UpdateChecker {
                 target = partial,
                 cancellation = DownloadCancellation(),
                 isOnline = monitor::isOnline,
-            ) { downloaded, total ->
-                val now = System.currentTimeMillis()
-                val elapsed = now - lastTime
-                if (elapsed >= 300) {
-                    val instant = (downloaded - lastBytes) * 1000.0 / elapsed
-                    rate = if (rate <= 0.0) instant else rate * 0.7 + instant * 0.3
-                    lastBytes = downloaded
-                    lastTime = now
-                }
-                onProgress(downloaded, if (total > 0) total else -1L, rate.toLong())
-            }
+                onProgress = { downloaded, total ->
+                    val now = System.currentTimeMillis()
+                    val elapsed = now - lastTime
+                    if (elapsed >= 300) {
+                        val instant = (downloaded - lastBytes) * 1000.0 / elapsed
+                        rate = if (rate <= 0.0) instant else rate * 0.7 + instant * 0.3
+                        lastBytes = downloaded
+                        lastTime = now
+                    }
+                    onProgress(downloaded, if (total > 0) total else -1L, rate.toLong())
+                },
+            )
             downloader.clear(partial)
 
             if (!partial.renameTo(target)) {

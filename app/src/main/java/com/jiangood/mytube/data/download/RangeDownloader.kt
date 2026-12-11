@@ -2,6 +2,7 @@ package com.jiangood.mytube.data.download
 
 import com.jiangood.mytube.data.extractor.MyTubeDownloader
 import com.jiangood.mytube.util.parseContentRange
+import com.jiangood.mytube.util.parseRetryAfterMillis
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
@@ -58,8 +59,15 @@ private class RestartDownloadException(message: String) : IOException(message)
 /** A transport error, used to pause a download until connectivity returns. */
 internal class NetworkUnavailableException(message: String) : IOException(message)
 
+/** The system asked the foreground service to stop, so the transfer pauses. */
+internal class DownloadPausedException : Exception("Download paused by the system")
+
 /** A non-successful HTTP response, with enough detail to decide on a retry. */
-internal class DownloadHttpException(val code: Int, message: String) : IOException(message) {
+internal class DownloadHttpException(
+    val code: Int,
+    message: String,
+    val retryAfterMs: Long? = null,
+) : IOException(message) {
     val retryable: Boolean
         get() = code == 408 || code == 429 || code in 500..599
 }
@@ -99,6 +107,7 @@ private class ProgressReporter(
  */
 internal class DownloadCancellation {
     private val canceled = AtomicBoolean(false)
+    private val paused = AtomicBoolean(false)
     private val calls = ConcurrentHashMap.newKeySet<Call>()
 
     val isCanceled: Boolean
@@ -106,11 +115,12 @@ internal class DownloadCancellation {
 
     fun check() {
         if (canceled.get()) throw CancellationException("Download canceled")
+        if (paused.get()) throw DownloadPausedException()
     }
 
     fun register(call: Call) {
         calls.add(call)
-        if (canceled.get()) call.cancel()
+        if (canceled.get() || paused.get()) call.cancel()
     }
 
     fun unregister(call: Call) {
@@ -119,6 +129,12 @@ internal class DownloadCancellation {
 
     fun cancel() {
         canceled.set(true)
+        abortCalls()
+    }
+
+    /** Stops the transfer but keeps the partial data for a later resume. */
+    fun pause() {
+        paused.set(true)
         abortCalls()
     }
 
@@ -187,19 +203,20 @@ internal class RangeDownloader(
         cancellation: DownloadCancellation,
         isOnline: () -> Boolean,
         onProgress: (downloaded: Long, total: Long) -> Unit,
+        onTotalKnown: ((total: Long) -> Unit)? = null,
     ): Long = withContext(Dispatchers.IO) {
         target.parentFile?.mkdirs()
         try {
-            run(url, target, cancellation, isOnline, onProgress)
+            run(url, target, cancellation, isOnline, onProgress, onTotalKnown)
         } catch (restart: RestartDownloadException) {
             // The bytes on disk belong to a different version of the file.
             clear(target)
             runCatching { target.delete() }
-            run(url, target, cancellation, isOnline, onProgress)
+            run(url, target, cancellation, isOnline, onProgress, onTotalKnown)
         } catch (unsupported: RangeUnsupportedException) {
             clear(target)
             runCatching { target.delete() }
-            singleStream(url, target, cancellation, isOnline, onProgress)
+            singleStream(url, target, cancellation, isOnline, onProgress, onTotalKnown)
         }
     }
 
@@ -209,6 +226,7 @@ internal class RangeDownloader(
         cancellation: DownloadCancellation,
         isOnline: () -> Boolean,
         onProgress: (downloaded: Long, total: Long) -> Unit,
+        onTotalKnown: ((total: Long) -> Unit)?,
     ): Long {
         var meta = readMeta(target)
 
@@ -229,13 +247,23 @@ internal class RangeDownloader(
             return meta.total
         }
 
+        meta?.let { onTotalKnown?.invoke(it.total) }
+
         if (meta == null || meta.parts.isEmpty()) {
             val legacyLength = if (target.isFile) target.length() else 0L
             val probe = probeWithRetry(url, cancellation, isOnline)
+            if (probe.total > 0) onTotalKnown?.invoke(probe.total)
             if (!probe.supportsRanges || probe.total <= 0) {
                 clear(target)
                 runCatching { target.delete() }
-                return singleStream(url, target, cancellation, isOnline, onProgress)
+                return singleStream(
+                    url,
+                    target,
+                    cancellation,
+                    isOnline,
+                    onProgress,
+                    onTotalKnown,
+                )
             }
 
             var resumeFrom = legacyLength
@@ -379,10 +407,11 @@ internal class RangeDownloader(
             } catch (restart: RestartDownloadException) {
                 throw restart
             } catch (error: IOException) {
+                cancellation.check()
                 if (!isOnline()) throw NetworkUnavailableException("Waiting for network")
                 if (error is DownloadHttpException && !error.retryable) throw error
                 if (attempt >= MAX_ATTEMPTS) throw error
-                delay(backoff(attempt))
+                delay(retryDelay(error, attempt))
                 continue
             }
             if (file.length() >= part.length) return
@@ -437,7 +466,11 @@ internal class RangeDownloader(
                     throw RestartDownloadException("Range request rejected")
                 }
                 if (!response.isSuccessful) {
-                    throw DownloadHttpException(response.code, "HTTP ${response.code}")
+                    throw DownloadHttpException(
+                        response.code,
+                        "HTTP ${response.code}",
+                        parseRetryAfterMillis(response.header("Retry-After")),
+                    )
                 }
                 val body = response.body ?: throw DownloadHttpException(200, "Empty response")
                 if (response.code == 206) {
@@ -501,6 +534,7 @@ internal class RangeDownloader(
         cancellation: DownloadCancellation,
         isOnline: () -> Boolean,
         onProgress: (downloaded: Long, total: Long) -> Unit,
+        onTotalKnown: ((total: Long) -> Unit)?,
     ): Long {
         var attempt = 0
         while (true) {
@@ -531,7 +565,11 @@ internal class RangeDownloader(
                         continue
                     }
                     if (!response.isSuccessful) {
-                        throw DownloadHttpException(response.code, "HTTP ${response.code}")
+                        throw DownloadHttpException(
+                            response.code,
+                            "HTTP ${response.code}",
+                            parseRetryAfterMillis(response.header("Retry-After")),
+                        )
                     }
                     val body = response.body ?: throw DownloadHttpException(200, "Empty response")
                     val resuming = response.code == 206 && existing > 0
@@ -551,6 +589,7 @@ internal class RangeDownloader(
                     val total = parseContentRange(response.header("Content-Range"))?.total
                         ?: length.takeIf { it > 0 }?.plus(offset)
                         ?: 0L
+                    if (total > 0) onTotalKnown?.invoke(total)
                     var downloaded = offset
                     var lastReport = 0L
                     var nextNetworkCheck = System.currentTimeMillis() + 1_000
@@ -591,11 +630,12 @@ internal class RangeDownloader(
             } catch (network: NetworkUnavailableException) {
                 throw network
             } catch (error: IOException) {
+                cancellation.check()
                 if (!isOnline()) throw NetworkUnavailableException("Waiting for network")
                 attempt++
                 if (error is DownloadHttpException && !error.retryable) throw error
                 if (attempt >= MAX_ATTEMPTS) throw error
-                delay(backoff(attempt))
+                delay(retryDelay(error, attempt))
             } finally {
                 cancellation.unregister(call)
             }
@@ -623,11 +663,12 @@ internal class RangeDownloader(
             } catch (canceled: CancellationException) {
                 throw canceled
             } catch (error: IOException) {
+                cancellation.check()
                 if (!isOnline()) throw NetworkUnavailableException("Waiting for network")
                 attempt++
                 if (error is DownloadHttpException && !error.retryable) throw error
                 if (attempt >= MAX_ATTEMPTS) throw error
-                delay(backoff(attempt))
+                delay(retryDelay(error, attempt))
             }
         }
     }
@@ -673,6 +714,7 @@ internal class RangeDownloader(
                     else -> throw DownloadHttpException(
                         response.code,
                         "HTTP ${response.code}",
+                        parseRetryAfterMillis(response.header("Retry-After")),
                     )
                 }
             }
@@ -765,6 +807,11 @@ internal class RangeDownloader(
     private fun backoff(attempt: Int): Long =
         (500L shl (attempt - 1).coerceIn(0, 4)).coerceAtMost(8_000L)
 
+    private fun retryDelay(error: IOException, attempt: Int): Long {
+        val retryAfter = (error as? DownloadHttpException)?.retryAfterMs
+        return retryAfter?.coerceIn(500L, MAX_RETRY_AFTER_MS) ?: backoff(attempt)
+    }
+
     companion object {
         const val DEFAULT_CONNECTIONS = 4
         const val MAX_CONNECTIONS = 8
@@ -772,6 +819,7 @@ internal class RangeDownloader(
         private const val BUFFER_SIZE = 128 * 1024
         private const val MERGE_BUFFER = 256 * 1024
         private const val MAX_ATTEMPTS = 5
+        private const val MAX_RETRY_AFTER_MS = 60_000L
         const val MIN_MULTI_CONNECTION_BYTES = 4L * 1024 * 1024
     }
 }

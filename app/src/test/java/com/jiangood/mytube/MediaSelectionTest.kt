@@ -74,6 +74,32 @@ class MediaSelectionTest {
     }
 
     @Test
+    fun limitsAudioToTheVideoContainer() {
+        val tracks = listOf(
+            track("Opus original", "en", AudioTrackKind.ORIGINAL, 160, "opus", "https://x/a?mime=audio%2Fwebm"),
+            track("AAC original", "en", AudioTrackKind.ORIGINAL, 128, "mp4a", "https://x/a?mime=audio%2Fmp4"),
+            track("Opus dub", "zh", AudioTrackKind.DUBBED, 160, "opus", "https://x/a?mime=audio%2Fwebm"),
+            track("AAC dub", "zh", AudioTrackKind.DUBBED, 128, "mp4a", "https://x/a?mime=audio%2Fmp4"),
+        )
+
+        val mp4 = MediaSelection.visibleAudioIndices(tracks, "en", "mp4")
+        val webm = MediaSelection.visibleAudioIndices(tracks, "en", "webm")
+        assertEquals(listOf(1, 3), mp4)
+        assertEquals(listOf(0, 2), webm)
+
+        // The stream belonging to the selected quality wins over the
+        // highest-bitrate track of a different codec.
+        assertEquals(
+            1,
+            MediaSelection.defaultAudioIndex(tracks, "en", mp4, tracks[1].url),
+        )
+        assertEquals(
+            0,
+            MediaSelection.defaultAudioIndex(tracks, "en", webm, tracks[0].url),
+        )
+    }
+
+    @Test
     fun selectsTheOriginalTrackWhenNoLanguageMatches() {
         val tracks = listOf(
             track("Chinese dub", "zh", AudioTrackKind.DUBBED, 128),
@@ -106,11 +132,13 @@ class MediaSelectionTest {
         language: String?,
         kind: AudioTrackKind,
         bitrate: Int,
+        codec: String = "mp4a",
+        url: String = "https://example.com/audio-$label",
     ) = AudioTrack(
         label = label,
-        url = "https://example.com/audio-$label",
+        url = url,
         bitrate = bitrate,
-        codec = "mp4a",
+        codec = codec,
         language = language,
         trackId = null,
         kind = kind,

@@ -83,6 +83,14 @@ fun DownloadsScreen(
     val activeTasks = tasks.filter { it.status != DownloadStatus.COMPLETED }
     val completedTasks = tasks.filter { it.status == DownloadStatus.COMPLETED }
     val visibleTasks = if (tab == 0) activeTasks else completedTasks
+    val stoppableTasks = activeTasks.filter {
+        it.status == DownloadStatus.QUEUED ||
+            it.status == DownloadStatus.DOWNLOADING ||
+            (it.status == DownloadStatus.ERROR && it.waitingForNetwork)
+    }
+    val resumableTasks = activeTasks.filter {
+        it.status == DownloadStatus.CANCELED || it.status == DownloadStatus.ERROR
+    }
     val activeLabel = stringResource(R.string.downloads_tab_active)
     val completedLabel = stringResource(R.string.downloads_tab_completed)
 
@@ -91,6 +99,24 @@ fun DownloadsScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.nav_downloads)) },
                 actions = {
+                    if (tab == 0) {
+                        if (stoppableTasks.isNotEmpty()) {
+                            IconButton(onClick = { repository.pauseAll() }) {
+                                Icon(
+                                    Icons.Filled.Pause,
+                                    contentDescription = stringResource(R.string.downloads_pause_all),
+                                )
+                            }
+                        }
+                        if (resumableTasks.isNotEmpty()) {
+                            IconButton(onClick = { repository.resumeAll() }) {
+                                Icon(
+                                    Icons.Filled.PlayArrow,
+                                    contentDescription = stringResource(R.string.downloads_resume_all),
+                                )
+                            }
+                        }
+                    }
                     if (tab == 1 && completedTasks.isNotEmpty()) {
                         IconButton(onClick = { showClearFinished = true }) {
                             Icon(

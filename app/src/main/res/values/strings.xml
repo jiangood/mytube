@@ -51,10 +51,14 @@
     <string name="download_completed">Completed</string>
     <string name="download_canceled">Paused</string>
     <string name="download_error">Download failed</string>
+    <string name="download_not_enough_space">Not enough storage: about %1$s free is needed</string>
+    <string name="download_system_paused">Android paused the download. Tap resume to continue.</string>
     <string name="cancel">Cancel</string>
     <string name="open">Open</string>
     <string name="delete">Delete</string>
     <string name="download_resume">Resume</string>
+    <string name="downloads_resume_all">Resume all</string>
+    <string name="downloads_pause_all">Pause all</string>
     <string name="download_redownload">Redownload</string>
     <string name="download_options_failed">Couldn\'t load download options</string>
     <string name="download_delete_title">Delete download?</string>

@@ -8,17 +8,23 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.net.Uri
-import androidx.core.net.toUri
 import android.os.Environment
+import android.os.StatFs
 import android.provider.MediaStore
+import android.text.format.Formatter
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import androidx.media3.muxer.MediaMuxerCompat
+import com.jiangood.mytube.R
 import com.jiangood.mytube.data.local.SettingsRepository
 import com.jiangood.mytube.data.model.VideoDetails
 import com.jiangood.mytube.data.model.VideoQuality
 import com.jiangood.mytube.data.repo.ContentRepository
+import com.jiangood.mytube.util.MediaSelection
+import com.jiangood.mytube.util.YouTubeUrl
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +45,7 @@ import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import java.io.File
 import java.io.IOException
+import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.zip.CRC32
@@ -87,6 +94,46 @@ data class DownloadTask(
 private class DownloadTransportException(message: String?, cause: Throwable) :
     IOException(message, cause)
 
+/** Not a transport problem, so it must not trigger the network retry policy. */
+private class InsufficientStorageException(message: String) : Exception(message)
+
+/** Minimal common surface of the framework muxer and Media3's MP4 muxer. */
+private interface TrackMuxer {
+    fun addTrack(format: MediaFormat): Int
+    fun start()
+    fun writeSampleData(track: Int, buffer: ByteBuffer, info: MediaCodec.BufferInfo)
+    fun stop()
+    fun release()
+}
+
+private class FrameworkTrackMuxer(path: String, outputFormat: Int) : TrackMuxer {
+    private val muxer = MediaMuxer(path, outputFormat)
+
+    override fun addTrack(format: MediaFormat): Int = muxer.addTrack(format)
+    override fun start() = muxer.start()
+    override fun writeSampleData(track: Int, buffer: ByteBuffer, info: MediaCodec.BufferInfo) =
+        muxer.writeSampleData(track, buffer, info)
+
+    override fun stop() = muxer.stop()
+    override fun release() = muxer.release()
+}
+
+/**
+ * Media3's muxer supports more codecs in MP4 than the framework muxer on some
+ * devices (for example Opus audio or AV1 video) and is actively maintained.
+ */
+private class Media3Mp4Muxer(path: String) : TrackMuxer {
+    private val muxer = MediaMuxerCompat(path, MediaMuxerCompat.OUTPUT_FORMAT_MP4)
+
+    override fun addTrack(format: MediaFormat): Int = muxer.addTrack(format)
+    override fun start() = muxer.start()
+    override fun writeSampleData(track: Int, buffer: ByteBuffer, info: MediaCodec.BufferInfo) =
+        muxer.writeSampleData(track, buffer, info)
+
+    override fun stop() = muxer.stop()
+    override fun release() = muxer.release()
+}
+
 private val Context.downloadDataStore by preferencesDataStore(name = "mytube_downloads")
 
 class DownloadStore(private val context: Context) {
@@ -123,7 +170,11 @@ class DownloadRepository(
         .build()
     private val downloader = RangeDownloader(client)
     private val networkMonitor = NetworkMonitor(context)
-    private val tempDir = File(context.cacheDir, "downloads")
+
+    // Partial downloads can be several gigabytes. The cache directory may be
+    // cleared by the system or by "Clear cache", so use app-private storage
+    // that is never evicted and not included in backups.
+    private val tempDir = File(context.noBackupFilesDir, "downloads").apply { mkdirs() }
     private val persistMutex = Mutex()
 
     private val _tasks = MutableStateFlow<List<DownloadTask>>(emptyList())
@@ -140,6 +191,14 @@ class DownloadRepository(
     @Volatile
     private var maxConcurrent: Int = 3
 
+    /**
+     * Set when Android stops the dataSync foreground service after its
+     * time limit. New work stays queued until the user resumes from the app,
+     * because restarting the service immediately would only time out again.
+     */
+    @Volatile
+    private var timeoutPaused = false
+
     /** Ids of tasks whose worker coroutine is currently running. */
     private val runningTasks = ConcurrentHashMap.newKeySet<String>()
 
@@ -147,6 +206,9 @@ class DownloadRepository(
     private val cancellations = ConcurrentHashMap<String, DownloadCancellation>()
 
     init {
+        // Older versions kept partial downloads in the cache directory. Those
+        // files cannot be resumed from the new location, so reclaim the space.
+        runCatching { File(context.cacheDir, "downloads").deleteRecursively() }
         settingsRepository?.let { settings ->
             scope.launch {
                 settings.settings.collect { appSettings ->
@@ -173,7 +235,7 @@ class DownloadRepository(
             qualityLabel = quality.label,
             videoUrl = quality.videoUrl,
             audioUrl = quality.audioUrl,
-            container = if (quality.videoUrl.contains("webm", true)) "webm" else "mp4",
+            container = MediaSelection.containerFor(quality.videoUrl),
             itag = quality.itag,
             audioTrackLabel = details.audioTracks
                 .firstOrNull { it.url == quality.audioUrl }
@@ -181,21 +243,84 @@ class DownloadRepository(
             urlsRefreshedAt = System.currentTimeMillis(),
             waitingForNetwork = !networkMonitor.isOnline(),
         )
+        var skipped = false
         _tasks.update { current ->
-            if (current.any { it.videoId == task.videoId && it.qualityLabel == task.qualityLabel && it.status == DownloadStatus.COMPLETED }) {
-                current
-            } else {
-                listOf(task) + current.filterNot { it.id == task.id }
+            val alreadyCompleted = current.any {
+                it.videoId == task.videoId &&
+                    it.qualityLabel == task.qualityLabel &&
+                    it.status == DownloadStatus.COMPLETED
             }
+            // Replacing a task whose worker is still writing its part files
+            // would make two workers download into the same files.
+            val busy = current.firstOrNull { it.id == task.id }
+                ?.let { it.status in WORKING || it.isWaitingForNetwork() }
+                ?: false
+            skipped = alreadyCompleted || busy
+            if (skipped) current else listOf(task) + current.filterNot { it.id == task.id }
         }
+        if (skipped) return
+        timeoutPaused = false
         persist()
         start()
     }
 
     fun resume() {
+        timeoutPaused = false
         if (_tasks.value.any { it.status == DownloadStatus.QUEUED }) {
             start()
         }
+    }
+
+    /**
+     * Stops every queued or running transfer in one go. Partial streams are
+     * kept for a later resume. Tasks that are already merging or saving are
+     * allowed to finish, so their merged file is not thrown away.
+     */
+    fun pauseAll() {
+        val pausable = _tasks.value.filter {
+            it.status == DownloadStatus.QUEUED ||
+                it.status == DownloadStatus.DOWNLOADING ||
+                (it.status == DownloadStatus.ERROR && it.waitingForNetwork)
+        }.mapTo(HashSet()) { it.id }
+        pausable.forEach { id -> cancellations[id]?.cancel() }
+        _tasks.update { tasks ->
+            tasks.map {
+                if (it.id in pausable) {
+                    it.copy(
+                        status = DownloadStatus.CANCELED,
+                        bytesPerSecond = 0L,
+                        waitingForNetwork = false,
+                        error = null,
+                    )
+                } else {
+                    it
+                }
+            }
+        }
+        persist()
+    }
+
+    /** Queues every paused or failed task and starts the queue again. */
+    fun resumeAll() {
+        timeoutPaused = false
+        var changed = false
+        _tasks.update { tasks ->
+            tasks.map {
+                if (it.status == DownloadStatus.CANCELED || it.status == DownloadStatus.ERROR) {
+                    changed = true
+                    it.copy(
+                        status = DownloadStatus.QUEUED,
+                        bytesPerSecond = 0L,
+                        error = null,
+                        waitingForNetwork = !networkMonitor.isOnline(),
+                    )
+                } else {
+                    it
+                }
+            }
+        }
+        if (changed) persist()
+        start()
     }
 
     fun cancel(id: String) {
@@ -222,6 +347,7 @@ class DownloadRepository(
      * download continues from the bytes that are already on disk.
      */
     fun continueDownload(id: String) {
+        timeoutPaused = false
         _tasks.update { tasks ->
             tasks.map {
                 if (it.id == id && it.status in setOf(DownloadStatus.CANCELED, DownloadStatus.ERROR)) {
@@ -247,7 +373,8 @@ class DownloadRepository(
      */
     fun redownload(id: String, details: VideoDetails, quality: VideoQuality) {
         if (_tasks.value.none { it.id == id }) return
-        val container = if (quality.videoUrl.contains("webm", true)) "webm" else "mp4"
+        timeoutPaused = false
+        val container = MediaSelection.containerFor(quality.videoUrl)
         _tasks.update { tasks ->
             tasks.map {
                 if (it.id == id) {
@@ -280,6 +407,7 @@ class DownloadRepository(
      */
     fun redownload(id: String) {
         val task = _tasks.value.firstOrNull { it.id == id } ?: return
+        timeoutPaused = false
         if (task.status == DownloadStatus.CANCELED || task.status == DownloadStatus.ERROR) {
             prepareRedownload(id)
             return
@@ -360,6 +488,7 @@ class DownloadRepository(
     }
 
     fun start() {
+        if (timeoutPaused) return
         if (_tasks.value.none { it.status in WORKING || it.isWaitingForNetwork() }) return
         runCatching {
             ContextCompat.startForegroundService(
@@ -370,9 +499,15 @@ class DownloadRepository(
         processQueue()
     }
 
-    fun replaceAll(tasks: List<DownloadTask>) {
-        _tasks.value = tasks.map(::restoreTask)
-        persist()
+    suspend fun replaceAll(tasks: List<DownloadTask>) {
+        timeoutPaused = false
+        val restored = tasks.map(::restoreTask)
+        // Do not swap the state while an old worker can still write into the
+        // restored task ids. Cancelling and waiting keeps the queue consistent.
+        cancellations.values.forEach { it.cancel() }
+        while (runningTasks.isNotEmpty()) delay(50)
+        _tasks.value = restored
+        persistNow()
         resume()
     }
 
@@ -381,7 +516,18 @@ class DownloadRepository(
         processQueue()
     }
 
+    /**
+     * Called from [DownloadService.onTimeout]. The platform only allows
+     * `dataSync` services to run for a limited time, so pause instead of
+     * letting the system kill the process.
+     */
+    fun pauseForTimeout() {
+        timeoutPaused = true
+        cancellations.values.forEach { it.pause() }
+    }
+
     fun processQueue() {
+        if (timeoutPaused) return
         if (processing) return
         if (_tasks.value.none { it.status == DownloadStatus.QUEUED }) return
         if (!networkMonitor.isOnline()) {
@@ -392,6 +538,7 @@ class DownloadRepository(
         scope.launch {
             try {
                 while (true) {
+                    if (timeoutPaused) break
                     val online = networkMonitor.isOnline()
                     if (online) {
                         val active = _tasks.value.count { it.status in ACTIVE }
@@ -512,7 +659,10 @@ class DownloadRepository(
         } else {
             0f
         }
-        val progress = if (task.audioUrl != null) {
+        val progress = if (video.total > 0 && (task.audioUrl == null || audio.total > 0)) {
+            (((video.downloaded + audio.downloaded).toFloat() / total.toFloat()) * 0.9f)
+                .coerceIn(0f, 0.9f)
+        } else if (task.audioUrl != null) {
             (videoFraction * 0.45f + audioFraction * 0.45f).coerceIn(0f, 0.9f)
         } else {
             (videoFraction * 0.9f).coerceIn(0f, 0.9f)
@@ -585,6 +735,15 @@ class DownloadRepository(
                 )
             }
             scheduleNetworkRecheck()
+        } catch (paused: DownloadPausedException) {
+            update(task.id) {
+                it.copy(
+                    status = DownloadStatus.ERROR,
+                    bytesPerSecond = 0L,
+                    error = context.getString(R.string.download_system_paused),
+                    waitingForNetwork = false,
+                )
+            }
         } catch (error: Exception) {
             // Transport failures often mean the connection changed under us.
             // Keep such tasks eligible for an automatic retry when the next
@@ -660,7 +819,10 @@ class DownloadRepository(
             } else {
                 0f
             }
-            val progress = if (task.audioUrl != null) {
+            val progress = if (videoTotal > 0 && (task.audioUrl == null || audioTotal > 0)) {
+                // Both sizes are known: weigh the streams by their real bytes.
+                ((videoDownloaded + audioDownloaded).toFloat() / total.toFloat()) * 0.9f
+            } else if (task.audioUrl != null) {
                 0.45f * videoFraction + 0.45f * audioFraction
             } else {
                 0.9f * videoFraction
@@ -721,6 +883,11 @@ class DownloadRepository(
                 )
             }
             mux(videoFile, audioFile, outputFile, task.container)
+            // The streams are no longer needed once the merged file exists.
+            // Deleting them now keeps the peak disk use at about two copies
+            // (merged file plus the MediaStore copy) instead of three.
+            runCatching { videoFile.delete() }
+            runCatching { audioFile.delete() }
             outputFile
         } else {
             videoFile
@@ -761,6 +928,7 @@ class DownloadRepository(
                 cancellation = cancellation,
                 isOnline = networkMonitor::isOnline,
                 onProgress = onProgress,
+                onTotalKnown = { total -> ensureStorage(target, total) },
             )
         } catch (http: DownloadHttpException) {
             throw http
@@ -773,22 +941,45 @@ class DownloadRepository(
         }
     }
 
+    /**
+     * The pipeline needs room for the finished stream, the merged file and the
+     * MediaStore copy, so require roughly twice the remaining bytes plus a
+     * small reserve. Existing part files already count towards the total.
+     */
+    private fun ensureStorage(target: File, total: Long) {
+        if (total <= 0L) return
+        val existing = downloader.inspect(target).downloaded
+        val needed = (total * 2L - existing).coerceAtLeast(0L)
+        val stat = runCatching { StatFs(tempDir.absolutePath) }.getOrNull() ?: return
+        val required = needed + STORAGE_RESERVE_BYTES
+        if (stat.availableBytes < required) {
+            throw InsufficientStorageException(
+                context.getString(
+                    R.string.download_not_enough_space,
+                    Formatter.formatShortFileSize(context, required),
+                ),
+            )
+        }
+    }
+
     private fun mux(video: File, audio: File, output: File, container: String) {
         val videoExtractor = MediaExtractor().apply { setDataSource(video.absolutePath) }
         val audioExtractor = MediaExtractor().apply { setDataSource(audio.absolutePath) }
-        var muxer: MediaMuxer? = null
+        var muxer: TrackMuxer? = null
         try {
             val videoTrack = findTrack(videoExtractor, "video/")
                 ?: error("No video track in downloaded file")
             val audioTrack = findTrack(audioExtractor, "audio/")
                 ?: error("No audio track in downloaded file")
 
-            val format = if (container == "webm") {
-                MediaMuxer.OutputFormat.MUXER_OUTPUT_WEBM
+            muxer = if (container == "webm") {
+                FrameworkTrackMuxer(
+                    output.absolutePath,
+                    MediaMuxer.OutputFormat.MUXER_OUTPUT_WEBM,
+                )
             } else {
-                MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4
+                Media3Mp4Muxer(output.absolutePath)
             }
-            muxer = MediaMuxer(output.absolutePath, format)
             val videoOut = muxer.addTrack(videoExtractor.getTrackFormat(videoTrack))
             val audioOut = muxer.addTrack(audioExtractor.getTrackFormat(audioTrack))
             muxer.start()
@@ -813,16 +1004,30 @@ class DownloadRepository(
     private fun copyTrack(
         extractor: MediaExtractor,
         track: Int,
-        muxer: MediaMuxer,
+        muxer: TrackMuxer,
         outputTrack: Int,
     ) {
         extractor.selectTrack(track)
-        val buffer = java.nio.ByteBuffer.allocateDirect(1 shl 20)
+        var buffer = ByteBuffer.allocateDirect(SAMPLE_BUFFER_BYTES)
         val info = MediaCodec.BufferInfo()
         while (true) {
+            val sampleSize = extractor.sampleSize
+            if (sampleSize < 0) break
+            val needed = sampleSize.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            if (needed > buffer.capacity()) {
+                // 4K key frames can exceed 1 MiB; a truncated sample would
+                // corrupt the merged file.
+                buffer = ByteBuffer.allocateDirect(needed)
+            }
             buffer.clear()
             val size = extractor.readSampleData(buffer, 0)
             if (size < 0) break
+            if (size == 0) {
+                if (!extractor.advance()) break
+                continue
+            }
+            buffer.position(0)
+            buffer.limit(size)
             info.offset = 0
             info.size = size
             info.presentationTimeUs = extractor.sampleTime
@@ -866,7 +1071,7 @@ class DownloadRepository(
     }
 
     private suspend fun handleNetworkAvailable() {
-        if (!networkMonitor.isOnline()) return
+        if (timeoutPaused || !networkMonitor.isOnline()) return
         // Wake tasks that were waiting for the network, and give downloads that
         // failed with a transport error another chance on the new connection.
         var changed = false
@@ -948,6 +1153,11 @@ class DownloadRepository(
 
     private fun shouldRefreshUrls(task: DownloadTask): Boolean {
         if (contentRepository == null) return false
+        val expiry = YouTubeUrl.mediaUrlExpiry(task.videoUrl)
+            ?: YouTubeUrl.mediaUrlExpiry(task.audioUrl)
+        if (expiry != null) {
+            return System.currentTimeMillis() >= expiry - URL_REFRESH_MARGIN_MS
+        }
         val fetchedAt = task.urlsRefreshedAt ?: task.createdAt
         return System.currentTimeMillis() - fetchedAt > URL_REFRESH_INTERVAL_MS
     }
@@ -1072,5 +1282,8 @@ class DownloadRepository(
         private val WORKING = ACTIVE + DownloadStatus.QUEUED
         private val INTERRUPTED = ACTIVE
         private const val URL_REFRESH_INTERVAL_MS = 30 * 60 * 1000L
+        private const val URL_REFRESH_MARGIN_MS = 10 * 60 * 1000L
+        private const val SAMPLE_BUFFER_BYTES = 1 shl 20
+        private const val STORAGE_RESERVE_BYTES = 256L * 1024 * 1024
     }
 }
