@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.14.0
+
+### Player
+- The subtitle sheet now doubles as a transcript: it groups cues into readable
+  paragraphs with timestamps, lets text be selected, switches between subtitle
+  tracks, and copies the full transcript to the clipboard.
+
+### Interface
+- Comments use a tighter layout with smaller text and no avatars, so more of the
+  discussion fits on screen.
+
 ## 2.13.0
 
 ### Casting
