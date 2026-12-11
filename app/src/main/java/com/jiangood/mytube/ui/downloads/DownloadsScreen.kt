@@ -205,24 +205,28 @@ private fun DownloadRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                LinearProgressIndicator(
-                    progress = {
-                        if (task.status == DownloadStatus.COMPLETED) 1f else task.progress
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(4.dp)
-                        .clip(CircleShape),
-                    color = if (task.status == DownloadStatus.ERROR) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.primary
-                    },
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                )
+                // A finished download has nothing left to track, so the bar is
+                // only shown while a task is still in flight.
+                if (task.status != DownloadStatus.COMPLETED) {
+                    LinearProgressIndicator(
+                        progress = { task.progress },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .clip(CircleShape),
+                        color = if (task.status == DownloadStatus.ERROR) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        },
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    )
+                }
                 Text(
                     text = progressText(task, context),
-                    modifier = Modifier.padding(top = 4.dp),
+                    modifier = Modifier.padding(
+                        top = if (task.status == DownloadStatus.COMPLETED) 0.dp else 4.dp,
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     color = if (task.status == DownloadStatus.ERROR) {
                         MaterialTheme.colorScheme.error
