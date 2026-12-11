@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.11.0
 
 ### Player
 - Player controls now use 48dp touch targets, and the progress slider is easier
