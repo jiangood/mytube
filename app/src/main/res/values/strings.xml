@@ -209,6 +209,14 @@
     <string name="playlist_by">By %1$s</string>
     <string name="play_all">Play all</string>
     <string name="speed_value">%1$sx</string>
+    <string name="subtitles">Subtitles</string>
+    <string name="subtitles_auto">Auto-generated</string>
+    <string name="subtitles_auto_short">Auto</string>
+    <string name="subtitles_loading">Loading subtitles…</string>
+    <string name="subtitles_failed">Couldn\'t load subtitles</string>
+    <string name="subtitles_empty">No subtitles available for this video.</string>
+    <string name="subtitles_copy">Copy subtitles</string>
+    <string name="subtitles_copied">Subtitles copied</string>
 
     <plurals name="view_count">
         <item quantity="one">%1$s view</item>

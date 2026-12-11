@@ -208,6 +208,14 @@
     <string name="playlist_by">作者：%1$s</string>
     <string name="play_all">全部播放</string>
     <string name="speed_value">%1$sx</string>
+    <string name="subtitles">字幕</string>
+    <string name="subtitles_auto">自动生成</string>
+    <string name="subtitles_auto_short">自动</string>
+    <string name="subtitles_loading">正在加载字幕…</string>
+    <string name="subtitles_failed">无法加载字幕</string>
+    <string name="subtitles_empty">此视频没有可用字幕。</string>
+    <string name="subtitles_copy">复制字幕</string>
+    <string name="subtitles_copied">已复制字幕</string>
 
     <plurals name="view_count">
         <item quantity="other">%1$s 次观看</item>

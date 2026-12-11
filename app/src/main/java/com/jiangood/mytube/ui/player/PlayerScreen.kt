@@ -1,6 +1,8 @@
 package com.jiangood.mytube.ui.player
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.ContextWrapper
@@ -27,6 +29,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,15 +42,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.Cast
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FastForward
 import androidx.compose.material.icons.outlined.FastRewind
@@ -59,6 +65,7 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -78,6 +85,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -149,7 +157,10 @@ import com.jiangood.mytube.data.local.filterBlocked
 import com.jiangood.mytube.data.model.AudioTrack
 import com.jiangood.mytube.data.model.ChannelDetails
 import com.jiangood.mytube.data.model.CommentItem
+import com.jiangood.mytube.data.model.SubtitleTrack
 import com.jiangood.mytube.data.model.VideoDetails
+import com.jiangood.mytube.data.subtitle.SubtitleParagraph
+import com.jiangood.mytube.data.subtitle.TranscriptBuilder
 import com.jiangood.mytube.playback.NowPlaying
 import com.jiangood.mytube.playback.PlaybackCommands
 import com.jiangood.mytube.playback.PlaybackQueue
@@ -179,6 +190,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -433,6 +445,7 @@ private fun PlayerContent(
     var showDownloadSheet by remember { mutableStateOf(false) }
     var showSpeedSheet by remember { mutableStateOf(false) }
     var showCastSheet by remember { mutableStateOf(false) }
+    var showSubtitlesSheet by remember { mutableStateOf(false) }
     var playbackFailure by remember { mutableStateOf<PlaybackFailure?>(null) }
     val downloadStarted = stringResource(R.string.download_started)
 
@@ -465,6 +478,10 @@ private fun PlayerContent(
 
     LaunchedEffect(details.videoId) {
         viewModel.loadComments()
+    }
+
+    LaunchedEffect(details.videoId) {
+        showSubtitlesSheet = false
     }
 
     LaunchedEffect(controller, details.videoId) {
@@ -711,6 +728,11 @@ private fun PlayerContent(
                 onSpeed = { showSpeedSheet = true },
                 onListen = { onListenClick(details.videoId) },
                 onDownload = { showDownloadSheet = true },
+                onSubtitles = {
+                    viewModel.loadSubtitles()
+                    showSubtitlesSheet = true
+                },
+                subtitlesAvailable = details.subtitles.isNotEmpty(),
                 onPip = { (context.findActivity() as? MainActivity)?.enterPipMode() },
                 onRetry = {
                     playbackFailure = null
@@ -752,6 +774,11 @@ private fun PlayerContent(
                 onSpeed = { showSpeedSheet = true },
                 onListen = { onListenClick(details.videoId) },
                 onDownload = { showDownloadSheet = true },
+                onSubtitles = {
+                    viewModel.loadSubtitles()
+                    showSubtitlesSheet = true
+                },
+                subtitlesAvailable = details.subtitles.isNotEmpty(),
                 onPip = { (context.findActivity() as? MainActivity)?.enterPipMode() },
                 onRetry = {
                     playbackFailure = null
@@ -781,6 +808,10 @@ private fun PlayerContent(
                         onSpeed = { showSpeedSheet = true },
                         onDownload = { showDownloadSheet = true },
                         onListen = { onListenClick(details.videoId) },
+                        onSubtitles = {
+                            viewModel.loadSubtitles()
+                            showSubtitlesSheet = true
+                        },
                         onPip = { (context.findActivity() as? MainActivity)?.enterPipMode() },
                         onShare = { shareVideo(context, details.videoId) },
                         onCast = if (localPlayback) {
@@ -967,6 +998,17 @@ private fun PlayerContent(
         )
     }
 
+    if (showSubtitlesSheet) {
+        SubtitlesSheet(
+            title = details.title,
+            tracks = details.subtitles,
+            state = playerState,
+            onSelectTrack = { viewModel.loadSubtitles(it) },
+            onRetry = viewModel::retrySubtitles,
+            onDismiss = { showSubtitlesSheet = false },
+        )
+    }
+
 }
 
 @androidx.annotation.OptIn(UnstableApi::class, ExperimentalApi::class)
@@ -991,6 +1033,8 @@ private fun PlayerSurface(
     onSpeed: () -> Unit,
     onListen: () -> Unit,
     onDownload: () -> Unit,
+    onSubtitles: () -> Unit,
+    subtitlesAvailable: Boolean,
     onPip: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1215,6 +1259,15 @@ private fun PlayerSurface(
                                                 onClick = {
                                                     showMenu = false
                                                     onDownload()
+                                                },
+                                            )
+                                        }
+                                        if (subtitlesAvailable) {
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.subtitles)) },
+                                                onClick = {
+                                                    showMenu = false
+                                                    onSubtitles()
                                                 },
                                             )
                                         }
@@ -1480,6 +1533,7 @@ private fun VideoInfoHeader(
     onSpeed: () -> Unit,
     onDownload: () -> Unit,
     onListen: () -> Unit,
+    onSubtitles: () -> Unit,
     onPip: () -> Unit,
     onShare: () -> Unit,
     onCast: (() -> Unit)? = null,
@@ -1562,6 +1616,14 @@ private fun VideoInfoHeader(
                 contentDescription = stringResource(R.string.listen_mode),
                 onClick = onListen,
             )
+            if (details.subtitles.isNotEmpty()) {
+                InfoActionButton(
+                    icon = Icons.Outlined.Subtitles,
+                    label = stringResource(R.string.subtitles),
+                    contentDescription = stringResource(R.string.subtitles),
+                    onClick = onSubtitles,
+                )
+            }
             if (pipSupported) {
                 InfoActionButton(
                     icon = Icons.Outlined.PictureInPictureAlt,
@@ -1728,6 +1790,215 @@ private fun CommentRow(comment: CommentItem) {
         }
     }
     HorizontalDivider()
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SubtitlesSheet(
+    title: String,
+    tracks: List<SubtitleTrack>,
+    state: PlayerUiState,
+    onSelectTrack: (SubtitleTrack) -> Unit,
+    onRetry: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sortedTracks = remember(tracks) {
+        tracks.sortedWith(
+            compareBy<SubtitleTrack> { it.autoGenerated }
+                .thenBy { it.label.lowercase(Locale.ROOT) },
+        )
+    }
+    val selectedTrack = sortedTracks.firstOrNull { it.url == state.subtitlesTrackUrl }
+    val paragraphs = state.subtitleParagraphs
+
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.92f)
+                .navigationBarsPadding(),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.subtitles),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    selectedTrack?.let { track ->
+                        Text(
+                            text = track.label + if (track.autoGenerated) {
+                                " · " + stringResource(R.string.subtitles_auto)
+                            } else {
+                                ""
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (paragraphs.isNotEmpty()) {
+                    IconButton(
+                        onClick = { copyTranscript(context, title, paragraphs) },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.ContentCopy,
+                            contentDescription = stringResource(R.string.subtitles_copy),
+                        )
+                    }
+                }
+            }
+            if (sortedTracks.size > 1) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    sortedTracks.forEach { track ->
+                        FilterChip(
+                            selected = track.url == state.subtitlesTrackUrl,
+                            onClick = { onSelectTrack(track) },
+                            label = {
+                                Text(
+                                    track.label + if (track.autoGenerated) {
+                                        " · " + stringResource(R.string.subtitles_auto_short)
+                                    } else {
+                                        ""
+                                    },
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+            when {
+                state.subtitlesLoading -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        CircularProgressIndicator()
+                        Text(
+                            text = stringResource(R.string.subtitles_loading),
+                            modifier = Modifier.padding(top = 12.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                state.subtitlesError -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .padding(32.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.subtitles_failed),
+                            style = MaterialTheme.typography.bodyLarge,
+                            textAlign = TextAlign.Center,
+                        )
+                        TextButton(
+                            onClick = onRetry,
+                            modifier = Modifier.padding(top = 8.dp),
+                        ) {
+                            Text(stringResource(R.string.retry))
+                        }
+                    }
+                }
+
+                paragraphs.isEmpty() -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .padding(32.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.subtitles_empty),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+
+                else -> {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
+                    ) {
+                        itemsIndexed(paragraphs) { index, paragraph ->
+                            TranscriptParagraphRow(paragraph)
+                            if (index != paragraphs.lastIndex) {
+                                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TranscriptParagraphRow(paragraph: SubtitleParagraph) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    ) {
+        val timestamp = Formats.duration(paragraph.startSeconds)
+        if (timestamp.isNotEmpty()) {
+            Text(
+                text = timestamp,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        SelectionContainer {
+            Text(
+                text = paragraph.text,
+                modifier = Modifier.padding(top = 2.dp),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
+    }
+}
+
+private fun copyTranscript(
+    context: Context,
+    title: String,
+    paragraphs: List<SubtitleParagraph>,
+) {
+    val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
+    clipboard.setPrimaryClip(
+        ClipData.newPlainText(
+            title,
+            TranscriptBuilder.plainText(title, paragraphs),
+        ),
+    )
+    Toast.makeText(context, R.string.subtitles_copied, Toast.LENGTH_SHORT).show()
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
