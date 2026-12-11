@@ -1746,47 +1746,35 @@ private fun ChannelRow(
 
 @Composable
 private fun CommentRow(comment: CommentItem) {
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp),
     ) {
-        AsyncImage(
-            model = comment.authorAvatarUrl,
-            contentDescription = null,
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentScale = ContentScale.Crop,
+        Text(
+            text = comment.author,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
         )
-        Column(modifier = Modifier.weight(1f)) {
+        comment.publishedTime?.let {
             Text(
-                text = comment.author,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
+                text = it,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            comment.publishedTime?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            HtmlText(
-                html = comment.text,
-                modifier = Modifier.padding(top = 4.dp),
-                style = MaterialTheme.typography.bodyMedium,
+        }
+        HtmlText(
+            html = comment.text,
+            modifier = Modifier.padding(top = 2.dp),
+            style = MaterialTheme.typography.bodySmall,
+        )
+        if (comment.likeCount > 0) {
+            Text(
+                text = Formats.compactCount(comment.likeCount.toLong()),
+                modifier = Modifier.padding(top = 2.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (comment.likeCount > 0) {
-                Text(
-                    text = Formats.compactCount(comment.likeCount.toLong()),
-                    modifier = Modifier.padding(top = 4.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
         }
     }
     HorizontalDivider()
