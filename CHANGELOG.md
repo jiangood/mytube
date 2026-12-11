@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.12.0
+
+### Downloads
+- Partial downloads now live in app-private storage instead of the cache
+  directory, so clearing the cache or low-storage cleanup no longer destroys
+  resumable data.
+- Enqueuing a download that is already queued or running no longer starts a
+  second worker that could corrupt the same part files.
+- Audio track choices are limited to codecs compatible with the selected video
+  container, and the quality's own audio stream is the default.
+- MP4 files are muxed with Media3, which handles more codecs and containers than
+  the framework muxer. Large 4K key frames no longer risk a truncated sample.
+- Downloads check free storage before transferring and after probing the remote
+  size; the source streams are deleted as soon as muxing succeeds.
+- HTTP `Retry-After` is honoured, signed URLs are refreshed shortly before their
+  `expire` timestamp, and progress uses the real byte ratio of the streams.
+- Android 15's six-hour dataSync foreground-service limit is handled gracefully:
+  running transfers pause with their partial files intact instead of killing
+  the process.
+- The downloads page has bulk pause and resume actions for queued, active and
+  failed transfers.
+
 ## 2.11.0
 
 ### Player
