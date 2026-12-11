@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.13.0
+
+### Casting
+- Downloaded videos can now be cast to DLNA televisions and media receivers on
+  the same Wi-Fi network. The app serves the file from the device with byte-range
+  seeking and keeps a foreground notification while casting.
+- Completed downloads show a cast action next to play, and the local player
+  exposes cast for the downloaded video that is currently open.
+
 ## 2.12.0
 
 ### Downloads
