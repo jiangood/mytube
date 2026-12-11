@@ -150,6 +150,22 @@
     <string name="recaptcha_message">YouTube asked for a verification. Complete it in the browser window, then retry.</string>
     <string name="open_verification">Open verification</string>
     <string name="done">Done</string>
+    <string name="cast">Cast</string>
+    <string name="cast_to">Cast to</string>
+    <string name="cast_scanning">Looking for devices…</string>
+    <string name="cast_no_devices">No devices found. Make sure your phone and the TV are on the same Wi-Fi network.</string>
+    <string name="cast_refresh">Search again</string>
+    <string name="cast_choose_device">Devices on your network</string>
+    <string name="cast_casting_to">Casting to %1$s</string>
+    <string name="cast_stop">Stop casting</string>
+    <string name="cast_seek_back">Back 30 seconds</string>
+    <string name="cast_seek_forward">Forward 30 seconds</string>
+    <string name="cast_connect_failed">Couldn\'t connect to this device. Check that it is turned on and supports DLNA.</string>
+    <string name="cast_connection_lost">The connection to the device was lost.</string>
+    <string name="cast_control_failed">Couldn\'t control playback on this device.</string>
+    <string name="cast_channel_name">Casting</string>
+    <string name="cast_channel_description">Shows the device that is playing a downloaded video</string>
+    <string name="cast_notification_title">Casting to %1$s</string>
 
     <string name="refresh">Refresh</string>
     <string name="close">Close</string>

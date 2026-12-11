@@ -2,6 +2,7 @@ package com.jiangood.mytube
 
 import android.app.Application
 import android.content.Context
+import com.jiangood.mytube.cast.CastRepository
 import com.jiangood.mytube.data.download.DownloadRepository
 import com.jiangood.mytube.data.extractor.Extractor
 import com.jiangood.mytube.link.LinkServer
@@ -56,6 +57,9 @@ class AppContainer(private val application: Application) {
     }
     val downloadRepository: DownloadRepository by lazy {
         DownloadRepository(appContext, settingsRepository, contentRepository)
+    }
+    val castRepository: CastRepository by lazy {
+        CastRepository(appContext)
     }
     val settingsRepository: SettingsRepository by lazy {
         SettingsRepository(appContext)

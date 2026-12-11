@@ -46,6 +46,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.Cast
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FastForward
@@ -118,6 +119,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -140,6 +142,7 @@ import androidx.media3.ui.compose.indicators.ProgressIndicator
 import coil.compose.AsyncImage
 import com.jiangood.mytube.MainActivity
 import com.jiangood.mytube.R
+import com.jiangood.mytube.cast.CastMedia
 import com.jiangood.mytube.data.local.AppSettings
 import com.jiangood.mytube.data.local.LibraryData
 import com.jiangood.mytube.data.local.filterBlocked
@@ -153,10 +156,12 @@ import com.jiangood.mytube.playback.PlaybackQueue
 import com.jiangood.mytube.playback.PlaybackService
 import com.jiangood.mytube.playback.PlaybackStateHolder
 import com.jiangood.mytube.playback.SleepTimer
+import com.jiangood.mytube.ui.cast.CastSheet
 import com.jiangood.mytube.ui.components.DownloadOptionsSheet
 import com.jiangood.mytube.ui.components.HtmlText
 import com.jiangood.mytube.ui.components.audioTrackDescription
 import com.jiangood.mytube.ui.components.VideoCard
+import com.jiangood.mytube.ui.rememberCastRepository
 import com.jiangood.mytube.ui.rememberContentRepository
 import com.jiangood.mytube.ui.rememberDownloadRepository
 import com.jiangood.mytube.ui.rememberLibraryRepository
@@ -363,6 +368,8 @@ private fun PlayerContent(
         libraryData.favorites.mapTo(mutableSetOf()) { it.videoId }
     }
     val downloadRepository = rememberDownloadRepository()
+    val castRepository = rememberCastRepository()
+    val castState by castRepository.state.collectAsStateWithLifecycle()
     val settingsRepository = rememberSettingsRepository()
     val settings by settingsRepository.settings.collectAsStateWithLifecycle(
         initialValue = AppSettings(),
@@ -425,6 +432,7 @@ private fun PlayerContent(
     var showQualitySheet by remember { mutableStateOf(false) }
     var showDownloadSheet by remember { mutableStateOf(false) }
     var showSpeedSheet by remember { mutableStateOf(false) }
+    var showCastSheet by remember { mutableStateOf(false) }
     var playbackFailure by remember { mutableStateOf<PlaybackFailure?>(null) }
     val downloadStarted = stringResource(R.string.download_started)
 
@@ -465,6 +473,14 @@ private fun PlayerContent(
             SessionCommand(PlaybackCommands.SET_VIDEO_DISABLED, Bundle.EMPTY),
             Bundle().apply { putBoolean(PlaybackCommands.KEY_VIDEO_DISABLED, false) },
         )
+    }
+
+    // The television takes over playback, so silence the local copy.
+    LaunchedEffect(castState.session?.mediaUri, controller) {
+        val session = castState.session ?: return@LaunchedEffect
+        if (!localUri.isNullOrBlank() && session.mediaUri == localUri) {
+            controller?.pause()
+        }
     }
 
     DisposableEffect(controller, details.videoId, settings.autoPlayNext, relatedVideos) {
@@ -767,6 +783,11 @@ private fun PlayerContent(
                         onListen = { onListenClick(details.videoId) },
                         onPip = { (context.findActivity() as? MainActivity)?.enterPipMode() },
                         onShare = { shareVideo(context, details.videoId) },
+                        onCast = if (localPlayback) {
+                            { showCastSheet = true }
+                        } else {
+                            null
+                        },
                     )
                 }
                 if (!details.uploaderId.isNullOrBlank()) {
@@ -933,6 +954,16 @@ private fun PlayerContent(
                 showSpeedSheet = false
             },
             onDismiss = { showSpeedSheet = false },
+        )
+    }
+
+    if (showCastSheet && !localUri.isNullOrBlank()) {
+        CastSheet(
+            media = CastMedia(
+                title = details.title,
+                contentUri = localUri.toUri(),
+            ),
+            onDismiss = { showCastSheet = false },
         )
     }
 
@@ -1451,6 +1482,7 @@ private fun VideoInfoHeader(
     onListen: () -> Unit,
     onPip: () -> Unit,
     onShare: () -> Unit,
+    onCast: (() -> Unit)? = null,
 ) {
     val views = if (details.viewCount > 0) viewCountLabel(details.viewCount) else null
     val uploadDate = Formats.uploadDate(
@@ -1536,6 +1568,14 @@ private fun VideoInfoHeader(
                     label = stringResource(R.string.action_pip),
                     contentDescription = stringResource(R.string.picture_in_picture),
                     onClick = onPip,
+                )
+            }
+            if (onCast != null) {
+                InfoActionButton(
+                    icon = Icons.Outlined.Cast,
+                    label = stringResource(R.string.cast),
+                    contentDescription = stringResource(R.string.cast),
+                    onClick = onCast,
                 )
             }
             InfoActionButton(

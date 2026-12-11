@@ -22,6 +22,8 @@ data.
 + are hidden from search results and recommendations
 + Download queue with foreground notifications, video + audio muxing and
 + MediaStore saving to `Movies/MyTube`
++ Cast downloaded videos to DLNA televisions and media receivers on the same
++ network, including play/pause, seeking and a foreground casting notification
 + Full red/neutral Material 3 palette, splash screen, light/dark themes and
 + optional Material You colors
 + English and Simplified Chinese, with in-app language switching
@@ -76,6 +78,8 @@ builds the debug APK on pushes and pull requests.
   repositories, DataStore and download pipeline
 + `app/src/main/java/com/jiangood/mytube/playback` — Media3 session service,
   playback state, listen mode and sleep timer
++ `app/src/main/java/com/jiangood/mytube/cast` — DLNA discovery, local media
+  server and cast controls
 + `app/src/main/java/com/jiangood/mytube/ui` — Compose screens and components
 + `app/src/main/java/com/jiangood/mytube/link` — MyTube Link server, intents and
   reCAPTCHA WebView

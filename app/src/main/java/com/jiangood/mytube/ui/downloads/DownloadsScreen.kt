@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.Cast
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Refresh
@@ -54,11 +55,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.jiangood.mytube.R
+import com.jiangood.mytube.cast.CastMedia
 import com.jiangood.mytube.data.download.DownloadStatus
 import com.jiangood.mytube.data.download.DownloadTask
+import com.jiangood.mytube.ui.cast.CastSheet
 import com.jiangood.mytube.ui.components.DownloadOptionsSheet
 import com.jiangood.mytube.ui.components.EmptyView
 import com.jiangood.mytube.ui.rememberDownloadRepository
@@ -76,6 +80,7 @@ fun DownloadsScreen(
     var tab by rememberSaveable { mutableIntStateOf(0) }
 
     var redownloadTask by remember { mutableStateOf<DownloadTask?>(null) }
+    var castTask by remember { mutableStateOf<DownloadTask?>(null) }
     var showClearFinished by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { repository.resume() }
@@ -171,12 +176,25 @@ fun DownloadsScreen(
                             onCancel = { repository.cancel(task.id) },
                             onContinue = { repository.continueDownload(task.id) },
                             onRedownload = { redownloadTask = task },
+                            onCast = { castTask = task },
                             onRemove = { repository.remove(task.id) },
                         )
                     }
                 }
             }
         }
+    }
+
+    val castSource = castTask
+    val castUri = castSource?.outputUri
+    if (castSource != null && castUri != null) {
+        CastSheet(
+            media = CastMedia(
+                title = castSource.title,
+                contentUri = castUri.toUri(),
+            ),
+            onDismiss = { castTask = null },
+        )
     }
 
     val target = redownloadTask
@@ -226,6 +244,7 @@ private fun DownloadRow(
     onCancel: () -> Unit,
     onContinue: () -> Unit,
     onRedownload: () -> Unit,
+    onCast: () -> Unit,
     onRemove: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -327,6 +346,12 @@ private fun DownloadRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 when (task.status) {
                     DownloadStatus.COMPLETED -> if (canOpen) {
+                        IconButton(onClick = onCast) {
+                            Icon(
+                                Icons.Outlined.Cast,
+                                contentDescription = stringResource(R.string.cast),
+                            )
+                        }
                         IconButton(onClick = onOpen) {
                             Icon(
                                 Icons.Filled.PlayArrow,

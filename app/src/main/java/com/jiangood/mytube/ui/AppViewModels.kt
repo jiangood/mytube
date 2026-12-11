@@ -3,6 +3,7 @@ package com.jiangood.mytube.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import com.jiangood.mytube.cast.CastRepository
 import com.jiangood.mytube.data.download.DownloadRepository
 import com.jiangood.mytube.data.local.LibraryRepository
 import com.jiangood.mytube.data.local.SettingsRepository
@@ -25,6 +26,12 @@ fun rememberLibraryRepository(): LibraryRepository {
 fun rememberDownloadRepository(): DownloadRepository {
     val context = LocalContext.current
     return remember(context) { context.myTubeApp.container.downloadRepository }
+}
+
+@Composable
+fun rememberCastRepository(): CastRepository {
+    val context = LocalContext.current
+    return remember(context) { context.myTubeApp.container.castRepository }
 }
 
 @Composable
