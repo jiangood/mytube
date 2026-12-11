@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Download
@@ -19,11 +20,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -44,6 +50,7 @@ import com.jiangood.mytube.link.LinkRequest
 import com.jiangood.mytube.link.LinkServer
 import com.jiangood.mytube.link.RecaptchaActivity
 import com.jiangood.mytube.link.RecaptchaStore
+import com.jiangood.mytube.playback.PlaybackQueue
 import com.jiangood.mytube.util.AppLog
 import com.jiangood.mytube.util.YouTubeUrl
 import com.jiangood.mytube.ui.channel.ChannelScreen
@@ -114,6 +121,25 @@ fun MyTubeRoot() {
     )
     val challenge by RecaptchaStore.challenge.collectAsStateWithLifecycle()
 
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(Unit) {
+        Feedback.events.collect { event ->
+            val result = snackbarHostState.showSnackbar(
+                message = event.message,
+                actionLabel = event.actionLabel,
+                withDismissAction = event.actionLabel == null,
+                duration = if (event.actionLabel != null) {
+                    SnackbarDuration.Long
+                } else {
+                    SnackbarDuration.Short
+                },
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                event.onAction?.invoke()
+            }
+        }
+    }
+
     val settings = settingsState
     if (settings == null) {
         Box(
@@ -148,6 +174,7 @@ fun MyTubeRoot() {
         }
         if (videoId == null) return
         if (download) {
+            requestNotificationPermission(context)
             runCatching { contentRepository.video(videoId) }.onSuccess { details ->
                 details.qualities.firstOrNull()?.let { quality ->
                     downloadRepository.enqueue(details, quality)
@@ -159,6 +186,7 @@ fun MyTubeRoot() {
                 }
             }
         } else {
+            PlaybackQueue.clear()
             navController.navigate("player/$videoId")
         }
     }
@@ -238,16 +266,21 @@ fun MyTubeRoot() {
     LaunchedEffect(nowPlaying?.videoId, currentRoute) {
         val video = nowPlaying ?: return@LaunchedEffect
         if (currentRoute?.startsWith("player") == true) return@LaunchedEffect
+        var lastSavedPosition = -1L
         while (true) {
             val position = com.jiangood.mytube.playback.PlaybackStateHolder.positionMs.value
             val duration = com.jiangood.mytube.playback.PlaybackStateHolder.durationMs.value
-            if (position > 0) {
+            val playing = com.jiangood.mytube.playback.PlaybackStateHolder.isPlaying.value
+            // Paused playback should save once (so a seek is remembered) but not
+            // rewrite the same position to DataStore every ten seconds.
+            if (position > 0 && (playing || position != lastSavedPosition)) {
                 val threshold = max(3_000L, (duration * 0.05).toLong())
                 if (duration > 0 && position >= duration - threshold) {
                     libraryRepository.clearProgress(video.videoId)
                 } else {
                     libraryRepository.saveProgress(video.videoId, position)
                 }
+                lastSavedPosition = position
             }
             delay(10_000)
         }
@@ -255,6 +288,18 @@ fun MyTubeRoot() {
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                // The bottom bar already clears the navigation bar when it is
+                // present; otherwise the snackbar needs to do it itself.
+                modifier = if (showBottomBar || showMiniPlayer) {
+                    Modifier
+                } else {
+                    Modifier.navigationBarsPadding()
+                },
+            )
+        },
         bottomBar = {
             Column {
                 if (showMiniPlayer) {
@@ -310,6 +355,7 @@ fun MyTubeRoot() {
             composable("home") {
                 HomeScreen(
                     onVideoClick = { videoId ->
+                        PlaybackQueue.clear()
                         navController.navigate("player/$videoId")
                     },
                     onChannelClick = { channelId ->
@@ -322,20 +368,24 @@ fun MyTubeRoot() {
                 DownloadsScreen(
                     onOpen = { task ->
                         task.outputUri?.let { uri ->
+                            PlaybackQueue.clear()
                             navController.navigate(playerRoute(task.videoId, uri))
                         }
                     },
+                    onSearchClick = { navController.navigate("search") },
                 )
             }
             composable("library") {
                 LibraryScreen(
                     onVideoClick = { videoId ->
+                        PlaybackQueue.clear()
                         navController.navigate("player/$videoId")
                     },
                     onChannelClick = { channelId ->
                         openChannel(channelId)
                     },
                     onSettingsClick = { navController.navigate("settings") },
+                    onSearchClick = { navController.navigate("search") },
                 )
             }
             composable("settings") {
@@ -355,6 +405,7 @@ fun MyTubeRoot() {
                 SearchScreen(
                     onBack = { navController.popBackStack() },
                     onVideoClick = { videoId ->
+                        PlaybackQueue.clear()
                         navController.navigate("player/$videoId")
                     },
                     onChannelClick = { channelId ->
@@ -422,6 +473,7 @@ fun MyTubeRoot() {
                     channelId = entry.arguments?.getString("channelId").orEmpty(),
                     onBack = { navController.popBackStack() },
                     onVideoClick = { videoId ->
+                        PlaybackQueue.clear()
                         navController.navigate("player/$videoId")
                     },
                     onChannelClick = { channelId ->

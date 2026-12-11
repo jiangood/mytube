@@ -19,8 +19,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -58,17 +62,21 @@ import com.jiangood.mytube.data.download.DownloadTask
 import com.jiangood.mytube.ui.components.DownloadOptionsSheet
 import com.jiangood.mytube.ui.components.EmptyView
 import com.jiangood.mytube.ui.rememberDownloadRepository
+import com.jiangood.mytube.ui.requestNotificationPermission
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DownloadsScreen(
     onOpen: (DownloadTask) -> Unit = {},
+    onSearchClick: () -> Unit = {},
 ) {
     val repository = rememberDownloadRepository()
     val tasks by repository.tasks.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     var tab by rememberSaveable { mutableIntStateOf(0) }
 
     var redownloadTask by remember { mutableStateOf<DownloadTask?>(null) }
+    var showClearFinished by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { repository.resume() }
 
@@ -82,6 +90,22 @@ fun DownloadsScreen(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.nav_downloads)) },
+                actions = {
+                    if (tab == 1 && completedTasks.isNotEmpty()) {
+                        IconButton(onClick = { showClearFinished = true }) {
+                            Icon(
+                                Icons.Outlined.DeleteSweep,
+                                contentDescription = stringResource(R.string.clear_completed),
+                            )
+                        }
+                    }
+                    IconButton(onClick = onSearchClick) {
+                        Icon(
+                            Icons.Outlined.Search,
+                            contentDescription = stringResource(R.string.search),
+                        )
+                    }
+                },
             )
         },
     ) { padding ->
@@ -134,10 +158,37 @@ fun DownloadsScreen(
         DownloadOptionsSheet(
             videoId = target.videoId,
             onDownload = { details, quality ->
+                requestNotificationPermission(context)
                 repository.redownload(target.id, details, quality)
                 redownloadTask = null
             },
             onDismiss = { redownloadTask = null },
+        )
+    }
+
+    if (showClearFinished) {
+        AlertDialog(
+            onDismissRequest = { showClearFinished = false },
+            title = { Text(stringResource(R.string.clear_finished_title)) },
+            text = { Text(stringResource(R.string.clear_finished_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showClearFinished = false
+                        repository.clearFinished()
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                ) {
+                    Text(stringResource(R.string.clear_completed))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearFinished = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
         )
     }
 }
@@ -208,19 +259,29 @@ private fun DownloadRow(
                 // A finished download has nothing left to track, so the bar is
                 // only shown while a task is still in flight.
                 if (task.status != DownloadStatus.COMPLETED) {
-                    LinearProgressIndicator(
-                        progress = { task.progress },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(4.dp)
-                            .clip(CircleShape),
-                        color = if (task.status == DownloadStatus.ERROR) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        },
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                    )
+                    val barModifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(CircleShape)
+                    val barColor = if (task.status == DownloadStatus.ERROR) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    }
+                    if (task.totalBytes > 0) {
+                        LinearProgressIndicator(
+                            progress = { task.progress },
+                            modifier = barModifier,
+                            color = barColor,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        )
+                    } else {
+                        LinearProgressIndicator(
+                            modifier = barModifier,
+                            color = barColor,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        )
+                    }
                 }
                 Text(
                     text = progressText(task, context),
@@ -239,12 +300,19 @@ private fun DownloadRow(
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 when (task.status) {
-                    DownloadStatus.COMPLETED -> Unit
+                    DownloadStatus.COMPLETED -> if (canOpen) {
+                        IconButton(onClick = onOpen) {
+                            Icon(
+                                Icons.Filled.PlayArrow,
+                                contentDescription = stringResource(R.string.open),
+                            )
+                        }
+                    }
 
                     DownloadStatus.ERROR, DownloadStatus.CANCELED -> {
                         IconButton(onClick = onContinue) {
                             Icon(
-                                Icons.Filled.PlayArrow,
+                                Icons.Outlined.Refresh,
                                 contentDescription = stringResource(R.string.download_resume),
                             )
                         }
@@ -301,6 +369,9 @@ private fun DownloadRow(
                         confirmDelete = false
                         onRemove()
                     },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
                 ) {
                     Text(stringResource(R.string.delete))
                 }

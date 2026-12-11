@@ -17,6 +17,7 @@ data class PlaylistUiState(
     val items: List<VideoItem> = emptyList(),
     val loading: Boolean = false,
     val loadingMore: Boolean = false,
+    val loadMoreError: Boolean = false,
     val error: Boolean = false,
     val nextPage: Any? = null,
 )
@@ -30,7 +31,12 @@ class PlaylistViewModel(private val repository: ContentRepository) : ViewModel()
         if (playlistId.isBlank()) return
         viewModelScope.launch {
             _state.update {
-                it.copy(playlistId = playlistId, loading = true, error = false)
+                it.copy(
+                    playlistId = playlistId,
+                    loading = true,
+                    error = false,
+                    loadMoreError = false,
+                )
             }
             runCatching { repository.playlist(playlistId) }
                 .onSuccess { page ->
@@ -52,7 +58,7 @@ class PlaylistViewModel(private val repository: ContentRepository) : ViewModel()
     fun loadMore() {
         val current = _state.value
         if (current.loading || current.loadingMore || current.nextPage == null) return
-        _state.update { it.copy(loadingMore = true) }
+        _state.update { it.copy(loadingMore = true, loadMoreError = false) }
         viewModelScope.launch {
             runCatching { repository.playlist(current.playlistId, current.nextPage) }
                 .onSuccess { page ->
@@ -61,11 +67,12 @@ class PlaylistViewModel(private val repository: ContentRepository) : ViewModel()
                             items = (it.items + page.items).distinctBy { video -> video.videoId },
                             nextPage = page.nextPage,
                             loadingMore = false,
+                            loadMoreError = false,
                         )
                     }
                 }
                 .onFailure {
-                    _state.update { it.copy(loadingMore = false) }
+                    _state.update { it.copy(loadingMore = false, loadMoreError = true) }
                 }
         }
     }

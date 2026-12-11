@@ -1,6 +1,8 @@
 package com.jiangood.mytube.ui.search
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +29,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
@@ -47,6 +51,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.jiangood.mytube.R
+import com.jiangood.mytube.data.local.LibraryData
 import com.jiangood.mytube.ui.components.EmptyView
 import com.jiangood.mytube.ui.components.ErrorView
 import com.jiangood.mytube.ui.components.LoadingView
@@ -65,6 +70,12 @@ fun SearchScreen(
 ) {
     val repository = rememberContentRepository()
     val libraryRepository = rememberLibraryRepository()
+    val libraryData by libraryRepository.data.collectAsStateWithLifecycle(
+        initialValue = LibraryData(),
+    )
+    val favoriteIds = remember(libraryData.favorites) {
+        libraryData.favorites.mapTo(mutableSetOf()) { it.videoId }
+    }
     val viewModel: SearchViewModel = viewModel(
         factory = viewModelFactory {
             initializer { SearchViewModel(repository, libraryRepository) }
@@ -75,6 +86,11 @@ fun SearchScreen(
     val focusManager = LocalFocusManager.current
     val listState = rememberLazyListState()
     var showSuggestions by remember { mutableStateOf(true) }
+    val suggestionsVisible = showSuggestions &&
+        state.query.isNotBlank() &&
+        state.suggestions.isNotEmpty()
+
+    BackHandler(enabled = suggestionsVisible) { showSuggestions = false }
 
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
@@ -195,6 +211,7 @@ fun SearchScreen(
                                 item = item,
                                 onClick = { onVideoClick(item.videoId) },
                                 onChannelClick = onChannelClick,
+                                isFavorite = item.videoId in favoriteIds,
                             )
                         }
                         if (state.loadingMore) {
@@ -203,22 +220,41 @@ fun SearchScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(24.dp),
+                                    contentAlignment = Alignment.Center,
                                 ) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.padding(start = 16.dp),
+                                    CircularProgressIndicator()
+                                }
+                            }
+                        } else if (state.loadMoreError) {
+                            item {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.load_more_failed),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
+                                    TextButton(onClick = viewModel::loadNextPage) {
+                                        Text(stringResource(R.string.retry))
+                                    }
                                 }
                             }
                         }
                     }
                 }
 
-                if (showSuggestions &&
-                    state.query.isNotBlank() &&
-                    state.suggestions.isNotEmpty()
-                ) {
+                if (suggestionsVisible) {
                     Surface(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                            ) { showSuggestions = false },
                         color = MaterialTheme.colorScheme.surface,
                     ) {
                         LazyColumn(

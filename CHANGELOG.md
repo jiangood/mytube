@@ -1,5 +1,41 @@
 # Changelog
 
+## Unreleased
+
+### Player
+- Player controls now use 48dp touch targets, and the progress slider is easier
+  to grab.
+- Double-tap the left or right side to seek 10 seconds; the action is also
+  exposed to screen readers.
+- Entering fullscreen rotates to landscape, and vertical videos use their real
+  aspect ratio instead of being squeezed into 16:9.
+- Playing a playlist keeps its order for auto-play, and the Subscribe button on
+  the player now unsubscribes instead of opening the channel.
+- Player actions show labels, and the overflow is reachable by horizontal
+  scroll. Controls stay visible while paused, while the menu is open, while
+  dragging, and when playback ends.
+
+### Interface
+- Added snackbar feedback with Undo for blocking channels, removing favorites,
+  and unblocking channels.
+- Added an explicit "Clear finished" action to the downloads page.
+- Search is reachable from Downloads and Library; search suggestions can be
+  dismissed by tapping outside or pressing back, and paginated lists show a
+  retry action when loading more videos fails.
+- Download options can be cancelled while loading, downloads with an unknown
+  size show an indeterminate bar, and completed downloads have an explicit
+  play button.
+- Notification permission is requested when downloads or background playback
+  are used instead of at launch.
+- The home feed uses a skeleton placeholder while loading and no longer flashes
+  the welcome screen before subscriptions are read.
+- Channel tabs stay pinned while scrolling, and Settings radio choices now have
+  proper accessibility semantics.
+- Intro, Listen and player controls scroll gracefully with large fonts; the
+  sleep timer gains an "End of video" option.
+- Library, Downloads and Settings gained search/destructive-action polish, and
+  favorite state is reflected in the video menu.
+
 ## 2.10.0
 
 ### Removed

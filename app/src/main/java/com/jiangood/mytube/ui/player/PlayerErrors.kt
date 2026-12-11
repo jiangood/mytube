@@ -97,6 +97,7 @@ fun Throwable.toPlayerFailureReason(): PlayerFailureReason {
 }
 
 /** Classifies a Media3 playback error. */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 fun PlaybackException.toPlayerFailureReason(): PlayerFailureReason = when (errorCode) {
     PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
     PlaybackException.ERROR_CODE_TIMEOUT -> PlayerFailureReason.Timeout

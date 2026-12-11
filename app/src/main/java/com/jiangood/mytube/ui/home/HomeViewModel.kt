@@ -27,11 +27,12 @@ data class HomeUiState(
     val feed: List<VideoItem> = emptyList(),
     val loading: Boolean = false,
     val error: Boolean = false,
+    val loaded: Boolean = false,
 )
 
 class HomeViewModel(
     private val contentRepository: ContentRepository,
-    libraryRepository: LibraryRepository,
+    private val libraryRepository: LibraryRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(HomeUiState())
@@ -49,13 +50,14 @@ class HomeViewModel(
     init {
         viewModelScope.launch {
             var previousSubscriptions: List<StoredChannel>? = null
-            libraryData.collect { data ->
+            libraryRepository.data.collect { data ->
                 val subscriptionsChanged = data.subscriptions != previousSubscriptions
                 previousSubscriptions = data.subscriptions
                 _state.update {
                     it.copy(
                         subscriptions = data.subscriptions,
                         feed = data.filterBlocked(rawFeed),
+                        loaded = true,
                     )
                 }
                 if (subscriptionsChanged) loadFeed(data.subscriptions)

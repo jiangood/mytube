@@ -8,6 +8,7 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import android.net.Uri
+import androidx.core.net.toUri
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.ContextCompat
@@ -1036,7 +1037,7 @@ class DownloadRepository(
 
     private fun deleteOutput(task: DownloadTask) {
         val uri = task.outputUri ?: return
-        runCatching { context.contentResolver.delete(Uri.parse(uri), null, null) }
+        runCatching { context.contentResolver.delete(uri.toUri(), null, null) }
     }
 
     private fun videoFile(task: DownloadTask): File =

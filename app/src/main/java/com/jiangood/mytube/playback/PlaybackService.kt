@@ -19,6 +19,7 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
+import androidx.core.net.toUri
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.jiangood.mytube.MainActivity
@@ -165,7 +166,7 @@ class PlaybackService : MediaSessionService() {
         val metadata = MediaMetadata.Builder()
             .setTitle(title)
             .setArtist(artist)
-            .setArtworkUri(artworkUrl?.let(android.net.Uri::parse))
+            .setArtworkUri(artworkUrl?.toUri())
             .setIsBrowsable(false)
             .setIsPlayable(true)
             .build()
@@ -177,7 +178,7 @@ class PlaybackService : MediaSessionService() {
         if (!subtitleUrl.isNullOrBlank()) {
             videoItemBuilder.setSubtitleConfigurations(
                 listOf(
-                    MediaItem.SubtitleConfiguration.Builder(android.net.Uri.parse(subtitleUrl))
+                    MediaItem.SubtitleConfiguration.Builder(subtitleUrl.toUri())
                         .setMimeType(subtitleMime ?: "text/vtt")
                         .setLanguage(subtitleLanguage)
                         .setLabel(subtitleLabel)

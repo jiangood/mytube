@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Bundle
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -46,6 +48,8 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.FastForward
+import androidx.compose.material.icons.outlined.FastRewind
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
@@ -69,14 +73,10 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -105,7 +105,14 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -142,16 +149,19 @@ import com.jiangood.mytube.data.model.CommentItem
 import com.jiangood.mytube.data.model.VideoDetails
 import com.jiangood.mytube.playback.NowPlaying
 import com.jiangood.mytube.playback.PlaybackCommands
+import com.jiangood.mytube.playback.PlaybackQueue
 import com.jiangood.mytube.playback.PlaybackService
 import com.jiangood.mytube.playback.PlaybackStateHolder
 import com.jiangood.mytube.playback.SleepTimer
 import com.jiangood.mytube.ui.components.DownloadOptionsSheet
+import com.jiangood.mytube.ui.components.HtmlText
 import com.jiangood.mytube.ui.components.audioTrackDescription
 import com.jiangood.mytube.ui.components.VideoCard
 import com.jiangood.mytube.ui.rememberContentRepository
 import com.jiangood.mytube.ui.rememberDownloadRepository
 import com.jiangood.mytube.ui.rememberLibraryRepository
 import com.jiangood.mytube.ui.rememberSettingsRepository
+import com.jiangood.mytube.ui.requestNotificationPermission
 import com.jiangood.mytube.ui.subscriberLabel
 import com.jiangood.mytube.ui.viewCountLabel
 import com.jiangood.mytube.util.AppLog
@@ -166,6 +176,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.max
+
+private const val SEEK_STEP_MS = 10_000L
 
 @Composable
 fun PlayerScreen(
@@ -200,21 +212,13 @@ fun PlayerScreen(
                     .background(Color.Black),
             ) {
                 PlayerBackdrop(videoId = videoId)
-                IconButton(
-                    onClick = onBack,
+                PlayerBackButton(
+                    onBack = onBack,
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .statusBarsPadding()
-                        .padding(4.dp)
-                        .size(40.dp),
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = stringResource(R.string.back),
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
+                        .padding(4.dp),
+                )
                 Column(
                     modifier = Modifier
                         .align(Alignment.Center)
@@ -289,21 +293,13 @@ private fun PlayerLoadingPlaceholder(
             color = Color.White,
             strokeWidth = 3.dp,
         )
-        IconButton(
-            onClick = onBack,
+        PlayerBackButton(
+            onBack = onBack,
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .statusBarsPadding()
-                .padding(4.dp)
-                .size(40.dp),
-        ) {
-            Icon(
-                Icons.AutoMirrored.Outlined.ArrowBack,
-                contentDescription = stringResource(R.string.back),
-                tint = Color.White,
-                modifier = Modifier.size(20.dp),
-            )
-        }
+                .padding(4.dp),
+        )
     }
 }
 
@@ -354,12 +350,17 @@ private fun PlayerContent(
     onListenClick: (String) -> Unit,
 ) {
     val context = LocalContext.current
+    val activity = context.findActivity()
     val localPlayback = !localUri.isNullOrBlank()
     val inPip by PlaybackStateHolder.isInPip.collectAsStateWithLifecycle()
+    val videoAspect by PlaybackStateHolder.aspectRatio.collectAsStateWithLifecycle()
     val library = rememberLibraryRepository()
     val libraryData by library.data.collectAsStateWithLifecycle(initialValue = LibraryData())
     val relatedVideos = remember(details.related, libraryData) {
         libraryData.filterBlocked(details.related)
+    }
+    val favoriteIds = remember(libraryData.favorites) {
+        libraryData.favorites.mapTo(mutableSetOf()) { it.videoId }
     }
     val downloadRepository = rememberDownloadRepository()
     val settingsRepository = rememberSettingsRepository()
@@ -402,7 +403,7 @@ private fun PlayerContent(
     }
 
     var selectedQualityIndex by remember(details.videoId) {
-        mutableStateOf(
+        mutableIntStateOf(
             details.qualities.indexOfFirst { it.height in 720..1080 }
                 .takeIf { it >= 0 } ?: 0,
         )
@@ -419,7 +420,7 @@ private fun PlayerContent(
     var isPlaying by remember { mutableStateOf(false) }
     var isBuffering by remember { mutableStateOf(true) }
     var playWhenReadyState by remember { mutableStateOf(true) }
-    var speed by remember { mutableStateOf(1f) }
+    var speed by remember { mutableFloatStateOf(1f) }
     var controlsVisible by remember { mutableStateOf(true) }
     var showQualitySheet by remember { mutableStateOf(false) }
     var showDownloadSheet by remember { mutableStateOf(false) }
@@ -428,7 +429,12 @@ private fun PlayerContent(
     val downloadStarted = stringResource(R.string.download_started)
 
     BackHandler {
-        if (isFullscreen) isFullscreen = false else onBack()
+        if (isFullscreen) {
+            isFullscreen = false
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        } else {
+            onBack()
+        }
     }
 
     LaunchedEffect(details, localUri) {
@@ -470,11 +476,14 @@ private fun PlayerContent(
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     isBuffering = playbackState == Player.STATE_BUFFERING
                     if (playbackState == Player.STATE_ENDED) {
+                        controlsVisible = true
                         scope.launch { library.clearProgress(details.videoId) }
                         if (settings.autoPlayNext && !SleepTimer.untilEnd.value) {
-                            relatedVideos
-                                .firstOrNull { it.videoId != details.videoId }
-                                ?.let { next -> onVideoClick(next.videoId) }
+                            val nextId = PlaybackQueue.next(details.videoId)
+                                ?: relatedVideos
+                                    .firstOrNull { it.videoId != details.videoId }
+                                    ?.videoId
+                            if (nextId != null) onVideoClick(nextId)
                         }
                     }
                 }
@@ -610,13 +619,6 @@ private fun PlayerContent(
         }
     }
 
-    LaunchedEffect(controlsVisible, isPlaying, inPip, fullscreen) {
-        if (controlsVisible && isPlaying && !inPip) {
-            delay(4_000)
-            controlsVisible = false
-        }
-    }
-
     DisposableEffect(fullscreen) {
         val activity = context.findActivity()
         val window = activity?.window
@@ -634,24 +636,37 @@ private fun PlayerContent(
     }
 
     DisposableEffect(Unit) {
-        val window = context.findActivity()?.window
+        val window = activity?.window
         window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         onDispose {
             window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
     }
 
     fun toggleFullscreen() {
-        isFullscreen = !isFullscreen
+        val entering = !isFullscreen
+        isFullscreen = entering
+        activity?.requestedOrientation = if (entering) {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
     }
 
     val posterUrl = details.thumbnailUrl ?: videoThumbnailUrl(details.videoId)
+    val windowInfo = LocalWindowInfo.current
+    val density = LocalDensity.current
+    val maxPlayerHeight = with(density) {
+        (windowInfo.containerSize.height * 0.62f).toDp()
+    }
     val playerSurfaceModifier = if (fullscreen || inPip) {
         Modifier.fillMaxSize()
     } else {
         Modifier
             .fillMaxWidth()
-            .aspectRatio(16f / 9f)
+            .heightIn(max = maxPlayerHeight)
+            .aspectRatio(videoAspect.coerceIn(1f, 16f / 9f))
     }
 
     if (fullscreen || inPip) {
@@ -668,6 +683,7 @@ private fun PlayerContent(
                 inPip = inPip,
                 fullscreen = true,
                 controlsVisible = controlsVisible,
+                isPlaying = isPlaying,
                 posterUrl = posterUrl,
                 speed = speed,
                 qualitiesAvailable = !localPlayback && details.qualities.isNotEmpty(),
@@ -708,6 +724,7 @@ private fun PlayerContent(
                 inPip = inPip,
                 fullscreen = false,
                 controlsVisible = controlsVisible,
+                isPlaying = isPlaying,
                 posterUrl = posterUrl,
                 speed = speed,
                 qualitiesAvailable = !localPlayback && details.qualities.isNotEmpty(),
@@ -761,22 +778,17 @@ private fun PlayerContent(
                                 onChannelClick(details.uploaderId)
                             },
                             onToggleSubscription = {
-                                if (isSubscribed) {
-                                    // Unsubscribing is only available on the channel page.
-                                    onChannelClick(details.uploaderId)
-                                } else {
-                                    scope.launch {
-                                        library.toggleSubscription(
-                                            ChannelDetails(
-                                                channelId = details.uploaderId,
-                                                name = details.uploader.orEmpty(),
-                                                avatarUrl = details.uploaderAvatarUrl,
-                                                bannerUrl = null,
-                                                subscriberCount = details.uploaderSubscriberCount,
-                                                description = details.description,
-                                            ),
-                                        )
-                                    }
+                                scope.launch {
+                                    library.toggleSubscription(
+                                        ChannelDetails(
+                                            channelId = details.uploaderId,
+                                            name = details.uploader.orEmpty(),
+                                            avatarUrl = details.uploaderAvatarUrl,
+                                            bannerUrl = null,
+                                            subscriberCount = details.uploaderSubscriberCount,
+                                            description = details.description,
+                                        ),
+                                    )
                                 }
                             },
                         )
@@ -860,8 +872,12 @@ private fun PlayerContent(
                     ) { item ->
                         VideoCard(
                             item = item,
-                            onClick = { onVideoClick(item.videoId) },
+                            onClick = {
+                                PlaybackQueue.clear()
+                                onVideoClick(item.videoId)
+                            },
                             onChannelClick = onChannelClick,
+                            isFavorite = item.videoId in favoriteIds,
                         )
                     }
                 }
@@ -895,6 +911,7 @@ private fun PlayerContent(
             details = details,
             initialAudioIndex = selectedAudioIndex,
             onDownload = { _, quality ->
+                requestNotificationPermission(context)
                 downloadRepository.enqueue(details, quality)
                 Toast.makeText(
                     context,
@@ -931,6 +948,7 @@ private fun PlayerSurface(
     inPip: Boolean,
     fullscreen: Boolean,
     controlsVisible: Boolean,
+    isPlaying: Boolean,
     posterUrl: String?,
     speed: Float,
     qualitiesAvailable: Boolean,
@@ -947,18 +965,77 @@ private fun PlayerSurface(
     modifier: Modifier = Modifier,
 ) {
     var showMenu by remember { mutableStateOf(false) }
+    var isScrubbing by remember { mutableStateOf(false) }
+    var seekHint by remember { mutableIntStateOf(0) } // -1 rewind, 1 forward, 0 hidden
+    var seekHintToken by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
+    val rewindLabel = stringResource(R.string.seek_back_10_desc)
+    val forwardLabel = stringResource(R.string.seek_forward_10_desc)
     val showControls = controlsVisible && !inPip
+
+    fun flashSeekHint(direction: Int) {
+        seekHint = direction
+        val token = ++seekHintToken
+        scope.launch {
+            delay(700)
+            if (token == seekHintToken) seekHint = 0
+        }
+    }
+
+    fun seekBy(deltaMs: Long) {
+        val player = controller ?: return
+        val duration = player.duration
+        val position = player.currentPosition + deltaMs
+        player.seekTo(
+            if (duration > 0) position.coerceIn(0L, duration) else position.coerceAtLeast(0L),
+        )
+        flashSeekHint(if (deltaMs < 0) -1 else 1)
+    }
 
     LaunchedEffect(showControls) {
         if (!showControls) showMenu = false
     }
 
+    // Keep the controls on screen while paused, while the overflow menu is
+    // open, or while the user is dragging the progress slider.
+    LaunchedEffect(showControls, isPlaying, showMenu, isScrubbing) {
+        if (showControls && isPlaying && !showMenu && !isScrubbing) {
+            delay(4_000)
+            onToggleControls()
+        }
+    }
+
     Box(
         modifier = modifier
             .background(Color.Black)
-            .pointerInput(inPip) {
+            .semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction(rewindLabel) {
+                        seekBy(-SEEK_STEP_MS)
+                        true
+                    },
+                    CustomAccessibilityAction(forwardLabel) {
+                        seekBy(SEEK_STEP_MS)
+                        true
+                    },
+                )
+            }
+            .pointerInput(inPip, controller) {
                 if (!inPip) {
-                    detectTapGestures(onTap = { onToggleControls() })
+                    detectTapGestures(
+                        onTap = { onToggleControls() },
+                        // Double-tap left/right to seek, double-tap the middle to
+                        // toggle playback. Single tap still only toggles controls.
+                        onDoubleTap = { offset ->
+                            when {
+                                offset.x < size.width * 0.35f -> seekBy(-SEEK_STEP_MS)
+                                offset.x > size.width * 0.65f -> seekBy(SEEK_STEP_MS)
+                                else -> controller?.let {
+                                    if (it.isPlaying) it.pause() else it.play()
+                                }
+                            }
+                        },
+                    )
                 }
             },
     ) {
@@ -1028,8 +1105,8 @@ private fun PlayerSurface(
                         ) {
                             PlayPauseButton(
                                 player = controller,
-                                modifier = Modifier.size(32.dp),
-                                iconSize = 18.dp,
+                                modifier = Modifier.size(48.dp),
+                                iconSize = 20.dp,
                                 tint = Color.White,
                             )
                             PositionText(
@@ -1044,6 +1121,8 @@ private fun PlayerSurface(
                                 modifier = Modifier
                                     .weight(1f)
                                     .padding(horizontal = 4.dp),
+                                onScrubStart = { isScrubbing = true },
+                                onScrubEnd = { isScrubbing = false },
                             )
                             DurationText(
                                 player = controller,
@@ -1056,13 +1135,13 @@ private fun PlayerSurface(
                                 Box {
                                     IconButton(
                                         onClick = { showMenu = true },
-                                        modifier = Modifier.size(36.dp),
+                                        modifier = Modifier.size(48.dp),
                                     ) {
                                         Icon(
                                             Icons.Outlined.MoreVert,
                                             contentDescription = stringResource(R.string.more),
                                             tint = Color.White,
-                                            modifier = Modifier.size(20.dp),
+                                            modifier = Modifier.size(22.dp),
                                         )
                                     }
                                     DropdownMenu(
@@ -1124,7 +1203,7 @@ private fun PlayerSurface(
                             }
                             IconButton(
                                 onClick = onFullscreen,
-                                modifier = Modifier.size(36.dp),
+                                modifier = Modifier.size(48.dp),
                             ) {
                                 Icon(
                                     imageVector = if (fullscreen) {
@@ -1193,23 +1272,45 @@ private fun PlayerSurface(
         )
 
         if (showControls && !fullscreen && !inPip) {
-            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(8.dp)
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.38f)),
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = stringResource(R.string.back),
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp),
+            PlayerBackButton(
+                onBack = onBack,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(4.dp),
+                withScrim = true,
+            )
+        }
+
+        if (seekHint != 0) {
+            Row(
+                modifier = Modifier
+                    .align(
+                        if (seekHint < 0) Alignment.CenterStart else Alignment.CenterEnd,
                     )
-                }
+                    .padding(horizontal = 20.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color.Black.copy(alpha = 0.66f))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = if (seekHint < 0) {
+                        Icons.Outlined.FastRewind
+                    } else {
+                        Icons.Outlined.FastForward
+                    },
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = stringResource(
+                        if (seekHint < 0) R.string.seek_back_10 else R.string.seek_forward_10,
+                    ),
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(start = 4.dp),
+                )
             }
         }
 
@@ -1225,6 +1326,40 @@ private fun PlayerSurface(
     }
 }
 
+@Composable
+private fun PlayerBackButton(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    withScrim: Boolean = false,
+) {
+    IconButton(
+        onClick = onBack,
+        modifier = modifier.size(48.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(if (withScrim) 36.dp else 40.dp)
+                .then(
+                    if (withScrim) {
+                        Modifier
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.38f))
+                    } else {
+                        Modifier
+                    },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.AutoMirrored.Outlined.ArrowBack,
+                contentDescription = stringResource(R.string.back),
+                tint = Color.White,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+    }
+}
+
 @androidx.annotation.OptIn(UnstableApi::class)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1234,6 +1369,8 @@ private fun CompactProgressSlider(
     thumbColor: Color = Color.White,
     activeTrackColor: Color = MaterialTheme.colorScheme.primary,
     inactiveTrackColor: Color = Color.White.copy(alpha = 0.35f),
+    onScrubStart: () -> Unit = {},
+    onScrubEnd: () -> Unit = {},
 ) {
     var trackWidthPx by remember { mutableIntStateOf(0) }
     ProgressIndicator(
@@ -1247,15 +1384,17 @@ private fun CompactProgressSlider(
             Slider(
                 value = if (isDragging) seekPosition else currentPositionProgress,
                 onValueChange = {
+                    if (!isDragging) onScrubStart()
                     isDragging = true
                     seekPosition = it
                 },
                 onValueChangeFinished = {
                     updateCurrentPositionProgress(seekPosition)
                     isDragging = false
+                    onScrubEnd()
                 },
                 modifier = modifier
-                    .height(20.dp)
+                    .height(48.dp)
                     .onSizeChanged { (width, _) -> trackWidthPx = width },
                 enabled = enabled,
                 colors = SliderDefaults.colors(
@@ -1266,7 +1405,7 @@ private fun CompactProgressSlider(
                 thumb = {
                     Box(
                         modifier = Modifier
-                            .size(12.dp)
+                            .size(14.dp)
                             .background(thumbColor, CircleShape),
                     )
                 },
@@ -1324,7 +1463,7 @@ private fun VideoInfoHeader(
     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
         Text(
             text = details.title,
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
         )
         if (meta.isNotEmpty()) {
@@ -1338,7 +1477,9 @@ private fun VideoInfoHeader(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 8.dp),
+                .padding(top = 8.dp)
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             InfoActionButton(
@@ -1347,6 +1488,7 @@ private fun VideoInfoHeader(
                 } else {
                     Icons.Outlined.FavoriteBorder
                 },
+                label = stringResource(if (isFavorite) R.string.saved else R.string.save),
                 contentDescription = stringResource(
                     if (isFavorite) R.string.saved else R.string.save,
                 ),
@@ -1356,84 +1498,89 @@ private fun VideoInfoHeader(
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
-                modifier = Modifier.weight(1f),
             )
             if (!localPlayback && details.qualities.isNotEmpty()) {
                 InfoActionButton(
                     icon = Icons.Outlined.Tune,
+                    label = stringResource(R.string.action_quality),
                     contentDescription = stringResource(R.string.quality_audio),
                     onClick = onQuality,
-                    modifier = Modifier.weight(1f),
                 )
             }
             InfoActionButton(
                 icon = Icons.Outlined.Speed,
+                label = stringResource(R.string.speed_value, formatSpeed(speed)),
                 contentDescription = stringResource(
                     R.string.playback_speed_with_value,
                     formatSpeed(speed),
                 ),
                 onClick = onSpeed,
-                modifier = Modifier.weight(1f),
             )
             if (!localPlayback && details.qualities.isNotEmpty()) {
                 InfoActionButton(
                     icon = Icons.Outlined.Download,
+                    label = stringResource(R.string.download),
                     contentDescription = stringResource(R.string.download),
                     onClick = onDownload,
-                    modifier = Modifier.weight(1f),
                 )
             }
             InfoActionButton(
                 icon = Icons.Outlined.Headphones,
+                label = stringResource(R.string.listen_mode),
                 contentDescription = stringResource(R.string.listen_mode),
                 onClick = onListen,
-                modifier = Modifier.weight(1f),
             )
             if (pipSupported) {
                 InfoActionButton(
                     icon = Icons.Outlined.PictureInPictureAlt,
+                    label = stringResource(R.string.action_pip),
                     contentDescription = stringResource(R.string.picture_in_picture),
                     onClick = onPip,
-                    modifier = Modifier.weight(1f),
                 )
             }
             InfoActionButton(
                 icon = Icons.Outlined.Share,
+                label = stringResource(R.string.share),
                 contentDescription = stringResource(R.string.share),
                 onClick = onShare,
-                modifier = Modifier.weight(1f),
             )
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun InfoActionButton(
     icon: ImageVector,
+    label: String,
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
-    TooltipBox(
-        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-        tooltip = {
-            PlainTooltip {
-                Text(contentDescription)
-            }
-        },
-        state = rememberTooltipState(),
-        modifier = modifier,
+    Column(
+        modifier = modifier
+            .width(64.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        IconButton(onClick = onClick) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = tint,
-                modifier = Modifier.size(22.dp),
-            )
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size(24.dp),
+        )
+        Text(
+            text = label,
+            modifier = Modifier
+                .padding(top = 4.dp)
+                .clearAndSetSemantics { },
+            style = MaterialTheme.typography.labelSmall,
+            color = tint,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -1525,8 +1672,8 @@ private fun CommentRow(comment: CommentItem) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Text(
-                text = comment.text,
+            HtmlText(
+                html = comment.text,
                 modifier = Modifier.padding(top = 4.dp),
                 style = MaterialTheme.typography.bodyMedium,
             )

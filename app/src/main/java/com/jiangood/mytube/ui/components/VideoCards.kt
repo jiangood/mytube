@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.DropdownMenu
@@ -34,7 +35,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,11 +49,13 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.jiangood.mytube.R
 import com.jiangood.mytube.data.model.VideoItem
+import com.jiangood.mytube.ui.Feedback
 import com.jiangood.mytube.ui.rememberDownloadRepository
 import com.jiangood.mytube.ui.rememberLibraryRepository
+import com.jiangood.mytube.ui.requestNotificationPermission
+import com.jiangood.mytube.ui.theme.MyTubeLive
 import com.jiangood.mytube.ui.viewCountLabel
 import com.jiangood.mytube.util.YouTubeUrl
-import kotlinx.coroutines.launch
 
 @Composable
 fun VideoCard(
@@ -62,11 +64,15 @@ fun VideoCard(
     modifier: Modifier = Modifier,
     onChannelClick: ((String) -> Unit)? = null,
     watchedFraction: Float? = null,
+    isFavorite: Boolean = false,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(
+                onClickLabel = stringResource(R.string.play),
+                onClick = onClick,
+            )
             .padding(horizontal = 12.dp, vertical = 6.dp),
     ) {
         Thumbnail(
@@ -96,7 +102,11 @@ fun VideoCard(
                 Box(modifier = Modifier.weight(1f)) {
                     VideoMeta(item)
                 }
-                VideoMenu(item = item, onChannelClick = onChannelClick)
+                VideoMenu(
+                    item = item,
+                    onChannelClick = onChannelClick,
+                    isFavorite = isFavorite,
+                )
             }
         }
     }
@@ -109,11 +119,15 @@ fun VideoGridCard(
     modifier: Modifier = Modifier,
     onChannelClick: ((String) -> Unit)? = null,
     watchedFraction: Float? = null,
+    isFavorite: Boolean = false,
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable(
+                onClickLabel = stringResource(R.string.play),
+                onClick = onClick,
+            )
             .padding(6.dp),
     ) {
         Thumbnail(
@@ -136,7 +150,11 @@ fun VideoGridCard(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            VideoMenu(item = item, onChannelClick = onChannelClick)
+            VideoMenu(
+                item = item,
+                onChannelClick = onChannelClick,
+                isFavorite = isFavorite,
+            )
         }
         UploaderRow(item)
         VideoMeta(item)
@@ -150,6 +168,7 @@ fun VideoGridFeed(
     modifier: Modifier = Modifier,
     onChannelClick: ((String) -> Unit)? = null,
     progress: Map<String, Long> = emptyMap(),
+    favorites: Set<String> = emptySet(),
     contentPadding: PaddingValues = PaddingValues(6.dp),
 ) {
     LazyVerticalGrid(
@@ -167,6 +186,7 @@ fun VideoGridFeed(
                 onClick = { onVideoClick(item.videoId) },
                 onChannelClick = onChannelClick,
                 watchedFraction = watched,
+                isFavorite = item.videoId in favorites,
             )
         }
     }
@@ -203,14 +223,17 @@ private fun UploaderRow(item: VideoItem) {
 private fun VideoMenu(
     item: VideoItem,
     onChannelClick: ((String) -> Unit)?,
+    isFavorite: Boolean,
 ) {
     val context = LocalContext.current
     val library = rememberLibraryRepository()
     val downloadRepository = rememberDownloadRepository()
-    val scope = rememberCoroutineScope()
     val shareTitle = stringResource(R.string.share)
     val downloadStarted = stringResource(R.string.download_started)
     val blocked = stringResource(R.string.blocked)
+    val undoLabel = stringResource(R.string.undo)
+    val savedToFavorites = stringResource(R.string.saved_to_favorites)
+    val removedFromFavorites = stringResource(R.string.removed_from_favorites)
     var expanded by remember { mutableStateOf(false) }
     var downloadVideoId by remember { mutableStateOf<String?>(null) }
 
@@ -248,10 +271,36 @@ private fun VideoMenu(
                 )
             }
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.save)) },
+                text = {
+                    Text(
+                        stringResource(
+                            if (isFavorite) R.string.remove_from_favorites else R.string.save,
+                        ),
+                    )
+                },
+                leadingIcon = if (isFavorite) {
+                    {
+                        Icon(
+                            imageVector = Icons.Outlined.Check,
+                            contentDescription = null,
+                        )
+                    }
+                } else {
+                    null
+                },
                 onClick = {
                     expanded = false
-                    scope.launch { library.toggleFavorite(item) }
+                    val willBeFavorite = !isFavorite
+                    Feedback.run {
+                        library.toggleFavorite(item)
+                        if (willBeFavorite) {
+                            Feedback.show(savedToFavorites)
+                        } else {
+                            Feedback.show(removedFromFavorites, undoLabel) {
+                                library.toggleFavorite(item)
+                            }
+                        }
+                    }
                 },
             )
             val channelId = item.uploaderId
@@ -270,9 +319,12 @@ private fun VideoMenu(
                     text = { Text(stringResource(R.string.block_channel)) },
                     onClick = {
                         expanded = false
-                        scope.launch {
+                        val id = channelId
+                        Feedback.run {
                             library.blockChannel(item)
-                            Toast.makeText(context, blocked, Toast.LENGTH_SHORT).show()
+                            Feedback.show(blocked, undoLabel) {
+                                library.unblockChannel(id)
+                            }
                         }
                     },
                 )
@@ -285,6 +337,7 @@ private fun VideoMenu(
         DownloadOptionsSheet(
             videoId = downloadId,
             onDownload = { details, quality ->
+                requestNotificationPermission(context)
                 downloadRepository.enqueue(details, quality)
                 Toast.makeText(context, downloadStarted, Toast.LENGTH_SHORT).show()
                 downloadVideoId = null
@@ -345,7 +398,7 @@ fun Thumbnail(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(6.dp)
-                    .background(Color(0xFFE50C49), RoundedCornerShape(4.dp))
+                    .background(MyTubeLive, RoundedCornerShape(4.dp))
                     .padding(horizontal = 5.dp, vertical = 1.dp),
                 color = Color.White,
                 style = MaterialTheme.typography.labelSmall,

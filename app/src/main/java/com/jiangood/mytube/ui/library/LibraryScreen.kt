@@ -15,8 +15,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -53,6 +55,7 @@ import com.jiangood.mytube.data.local.StoredVideo
 import com.jiangood.mytube.data.local.toVideoItem
 import com.jiangood.mytube.ui.components.EmptyView
 import com.jiangood.mytube.ui.components.VideoCard
+import com.jiangood.mytube.ui.Feedback
 import com.jiangood.mytube.ui.rememberLibraryRepository
 import com.jiangood.mytube.ui.subscriberLabel
 
@@ -62,12 +65,16 @@ fun LibraryScreen(
     onVideoClick: (String) -> Unit,
     onChannelClick: (String) -> Unit,
     onSettingsClick: () -> Unit,
+    onSearchClick: () -> Unit = {},
 ) {
     val repository = rememberLibraryRepository()
     val viewModel: LibraryViewModel = viewModel(
         factory = viewModelFactory { initializer { LibraryViewModel(repository) } },
     )
     val data by viewModel.data.collectAsStateWithLifecycle()
+    val favoriteIds = data.favorites.mapTo(mutableSetOf()) { it.videoId }
+    val removedFromFavorites = stringResource(R.string.removed_from_favorites)
+    val undoLabel = stringResource(R.string.undo)
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var showClearHistory by remember { mutableStateOf(false) }
 
@@ -76,6 +83,12 @@ fun LibraryScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.nav_library)) },
                 actions = {
+                    IconButton(onClick = onSearchClick) {
+                        Icon(
+                            Icons.Outlined.Search,
+                            contentDescription = stringResource(R.string.search),
+                        )
+                    }
                     if (tab == 0 && data.history.isNotEmpty()) {
                         IconButton(onClick = { showClearHistory = true }) {
                             Icon(
@@ -121,6 +134,7 @@ fun LibraryScreen(
                     videos = data.history,
                     emptyText = stringResource(R.string.no_history),
                     progress = data.progress,
+                    favoriteIds = favoriteIds,
                     onVideoClick = onVideoClick,
                     onChannelClick = onChannelClick,
                 )
@@ -128,9 +142,15 @@ fun LibraryScreen(
                     videos = data.favorites,
                     emptyText = stringResource(R.string.no_favorites),
                     progress = data.progress,
+                    favoriteIds = favoriteIds,
                     onVideoClick = onVideoClick,
                     onChannelClick = onChannelClick,
-                    onRemove = viewModel::removeFavorite,
+                    onRemove = { video ->
+                        viewModel.removeFavorite(video.videoId)
+                        Feedback.show(removedFromFavorites, undoLabel) {
+                            repository.toggleFavorite(video.toVideoItem())
+                        }
+                    },
                 )
                 2 -> SubscriptionList(
                     subscriptions = data.subscriptions,
@@ -151,6 +171,9 @@ fun LibraryScreen(
                         showClearHistory = false
                         viewModel.clearHistory()
                     },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
                 ) {
                     Text(stringResource(R.string.clear_history))
                 }
@@ -169,9 +192,10 @@ private fun VideoList(
     videos: List<StoredVideo>,
     emptyText: String,
     progress: Map<String, Long>,
+    favoriteIds: Set<String> = emptySet(),
     onVideoClick: (String) -> Unit,
     onChannelClick: (String) -> Unit,
-    onRemove: ((String) -> Unit)? = null,
+    onRemove: ((StoredVideo) -> Unit)? = null,
 ) {
     if (videos.isEmpty()) {
         EmptyView(text = emptyText)
@@ -190,10 +214,11 @@ private fun VideoList(
                         onClick = { onVideoClick(video.videoId) },
                         onChannelClick = onChannelClick,
                         watchedFraction = watched,
+                        isFavorite = video.videoId in favoriteIds,
                     )
                 }
                 if (onRemove != null) {
-                    IconButton(onClick = { onRemove(video.videoId) }) {
+                    IconButton(onClick = { onRemove(video) }) {
                         Icon(
                             Icons.Outlined.Close,
                             contentDescription = stringResource(R.string.remove),

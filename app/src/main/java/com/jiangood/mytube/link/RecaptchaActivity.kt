@@ -1,5 +1,6 @@
 package com.jiangood.mytube.link
 
+import android.annotation.SuppressLint
 import android.os.Bundle
 import android.webkit.CookieManager
 import android.webkit.WebView
@@ -55,6 +56,9 @@ class RecaptchaActivity : ComponentActivity() {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
+// reCAPTCHA verification requires JavaScript; this WebView only loads the
+// verification URL supplied by the extractor.
+@SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun RecaptchaScreen(
     url: String,

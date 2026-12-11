@@ -20,6 +20,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -84,7 +85,7 @@ fun DownloadOptionsSheet(
     }
 
     if (loading) {
-        DownloadOptionsLoading()
+        DownloadOptionsLoading(onCancel = onDismiss)
     }
 
     loadedDetails?.let { data ->
@@ -98,19 +99,29 @@ fun DownloadOptionsSheet(
 }
 
 @Composable
-private fun DownloadOptionsLoading() {
-    Dialog(onDismissRequest = {}) {
+private fun DownloadOptionsLoading(onCancel: () -> Unit) {
+    Dialog(onDismissRequest = onCancel) {
         Surface(shape = RoundedCornerShape(16.dp)) {
-            Row(
+            Column(
                 modifier = Modifier.padding(24.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.End,
             ) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(24.dp),
-                    strokeWidth = 2.dp,
-                )
-                Text(stringResource(R.string.loading))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                        strokeWidth = 2.dp,
+                    )
+                    Text(stringResource(R.string.loading))
+                }
+                TextButton(
+                    onClick = onCancel,
+                    modifier = Modifier.padding(top = 8.dp),
+                ) {
+                    Text(stringResource(R.string.cancel))
+                }
             }
         }
     }

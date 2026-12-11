@@ -16,12 +16,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Pause
@@ -43,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -173,11 +176,12 @@ private fun ListenContent(
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(details.durationSeconds * 1000) }
     var isPlaying by remember { mutableStateOf(false) }
-    var speed by remember { mutableStateOf(1f) }
+    var speed by remember { mutableFloatStateOf(1f) }
     var sliderPosition by remember { mutableStateOf<Float?>(null) }
     var playbackFailure by remember { mutableStateOf<PlaybackFailure?>(null) }
     val remaining by SleepTimer.remainingMs.collectAsStateWithLifecycle()
     val activeMinutes by SleepTimer.activeMinutes.collectAsStateWithLifecycle()
+    val untilEnd by SleepTimer.untilEnd.collectAsStateWithLifecycle()
 
     BackHandler(onBack = onBack)
 
@@ -301,6 +305,7 @@ private fun ListenContent(
                     speed = speed,
                     activeMinutes = activeMinutes,
                     remainingMs = remaining,
+                    untilEnd = untilEnd,
                     failure = playbackFailure,
                     onTogglePlay = {
                         controller?.let { if (it.isPlaying) it.pause() else it.play() }
@@ -315,6 +320,7 @@ private fun ListenContent(
                         controller?.setPlaybackSpeed(value)
                     },
                     onSleepTimerStart = { minutes -> SleepTimer.start(minutes) },
+                    onSleepTimerUntilEnd = { SleepTimer.startUntilEnd() },
                     onSleepTimerCancel = { SleepTimer.cancel() },
                 )
             } else {
@@ -327,6 +333,7 @@ private fun ListenContent(
                     speed = speed,
                     activeMinutes = activeMinutes,
                     remainingMs = remaining,
+                    untilEnd = untilEnd,
                     failure = playbackFailure,
                     compact = maxHeight < CompactHeightThreshold,
                     onTogglePlay = {
@@ -342,6 +349,7 @@ private fun ListenContent(
                         controller?.setPlaybackSpeed(value)
                     },
                     onSleepTimerStart = { minutes -> SleepTimer.start(minutes) },
+                    onSleepTimerUntilEnd = { SleepTimer.startUntilEnd() },
                     onSleepTimerCancel = { SleepTimer.cancel() },
                 )
             }
@@ -359,6 +367,7 @@ private fun ListenPortraitContent(
     speed: Float,
     activeMinutes: Int?,
     remainingMs: Long?,
+    untilEnd: Boolean,
     failure: PlaybackFailure?,
     compact: Boolean,
     onTogglePlay: () -> Unit,
@@ -366,63 +375,65 @@ private fun ListenPortraitContent(
     onSliderChangeFinished: () -> Unit,
     onSpeedChange: (Float) -> Unit,
     onSleepTimerStart: (Int) -> Unit,
+    onSleepTimerUntilEnd: () -> Unit,
     onSleepTimerCancel: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 24.dp, vertical = if (compact) 4.dp else 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        BoxWithConstraints(
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val artworkSize = minOf(maxWidth * 0.68f, maxHeight * 0.4f, ArtworkMaxSize)
+        Column(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = maxHeight)
+                .padding(horizontal = 24.dp, vertical = if (compact) 4.dp else 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
             ListenArtwork(
                 thumbnailUrl = details.thumbnailUrl,
-                size = minOf(maxWidth, maxHeight, ArtworkMaxSize),
+                size = artworkSize,
+            )
+            ListenTrackInfo(details = details, compact = compact)
+            if (compact) {
+                ListenCompactTransport(
+                    isPlaying = isPlaying,
+                    position = position,
+                    duration = duration,
+                    sliderPosition = sliderPosition,
+                    onTogglePlay = onTogglePlay,
+                    onSliderChange = onSliderChange,
+                    onSliderChangeFinished = onSliderChangeFinished,
+                )
+            } else {
+                ListenTransport(
+                    isPlaying = isPlaying,
+                    position = position,
+                    duration = duration,
+                    sliderPosition = sliderPosition,
+                    compact = false,
+                    onTogglePlay = onTogglePlay,
+                    onSliderChange = onSliderChange,
+                    onSliderChangeFinished = onSliderChangeFinished,
+                )
+            }
+            failure?.let { ListenPlaybackFailure(failure = it, compact = compact) }
+            ListenSpeedSection(
+                speed = speed,
+                compact = compact,
+                inline = compact,
+                onSpeedChange = onSpeedChange,
+            )
+            ListenSleepSection(
+                activeMinutes = activeMinutes,
+                remainingMs = remainingMs,
+                untilEnd = untilEnd,
+                compact = compact,
+                inline = compact,
+                onStart = onSleepTimerStart,
+                onStartUntilEnd = onSleepTimerUntilEnd,
+                onCancel = onSleepTimerCancel,
             )
         }
-        ListenTrackInfo(details = details, compact = compact)
-        if (compact) {
-            ListenCompactTransport(
-                isPlaying = isPlaying,
-                position = position,
-                duration = duration,
-                sliderPosition = sliderPosition,
-                onTogglePlay = onTogglePlay,
-                onSliderChange = onSliderChange,
-                onSliderChangeFinished = onSliderChangeFinished,
-            )
-        } else {
-            ListenTransport(
-                isPlaying = isPlaying,
-                position = position,
-                duration = duration,
-                sliderPosition = sliderPosition,
-                compact = false,
-                onTogglePlay = onTogglePlay,
-                onSliderChange = onSliderChange,
-                onSliderChangeFinished = onSliderChangeFinished,
-            )
-        }
-        failure?.let { ListenPlaybackFailure(failure = it, compact = compact) }
-        ListenSpeedSection(
-            speed = speed,
-            compact = compact,
-            inline = compact,
-            onSpeedChange = onSpeedChange,
-        )
-        ListenSleepSection(
-            activeMinutes = activeMinutes,
-            remainingMs = remainingMs,
-            compact = compact,
-            inline = compact,
-            onStart = onSleepTimerStart,
-            onCancel = onSleepTimerCancel,
-        )
     }
 }
 
@@ -436,12 +447,14 @@ private fun ListenLandscapeContent(
     speed: Float,
     activeMinutes: Int?,
     remainingMs: Long?,
+    untilEnd: Boolean,
     failure: PlaybackFailure?,
     onTogglePlay: () -> Unit,
     onSliderChange: (Float) -> Unit,
     onSliderChangeFinished: () -> Unit,
     onSpeedChange: (Float) -> Unit,
     onSleepTimerStart: (Int) -> Unit,
+    onSleepTimerUntilEnd: () -> Unit,
     onSleepTimerCancel: () -> Unit,
 ) {
     Row(
@@ -462,46 +475,55 @@ private fun ListenLandscapeContent(
                 size = minOf(maxWidth, maxHeight, ArtworkMaxSize),
             )
         }
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .weight(1.25f)
                 .fillMaxHeight(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
         ) {
-            ListenTrackInfo(details = details, compact = true, maxTitleLines = 1)
-            ListenCompactTransport(
-                isPlaying = isPlaying,
-                position = position,
-                duration = duration,
-                sliderPosition = sliderPosition,
-                onTogglePlay = onTogglePlay,
-                onSliderChange = onSliderChange,
-                onSliderChangeFinished = onSliderChangeFinished,
-            )
-            failure?.let { ListenPlaybackFailure(failure = it, compact = true) }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.Top,
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .heightIn(min = maxHeight),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    ListenSpeedSection(
-                        speed = speed,
-                        compact = true,
-                        inline = false,
-                        onSpeedChange = onSpeedChange,
-                    )
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    ListenSleepSection(
-                        activeMinutes = activeMinutes,
-                        remainingMs = remainingMs,
-                        compact = true,
-                        inline = false,
-                        onStart = onSleepTimerStart,
-                        onCancel = onSleepTimerCancel,
-                    )
+                ListenTrackInfo(details = details, compact = true, maxTitleLines = 1)
+                ListenCompactTransport(
+                    isPlaying = isPlaying,
+                    position = position,
+                    duration = duration,
+                    sliderPosition = sliderPosition,
+                    onTogglePlay = onTogglePlay,
+                    onSliderChange = onSliderChange,
+                    onSliderChangeFinished = onSliderChangeFinished,
+                )
+                failure?.let { ListenPlaybackFailure(failure = it, compact = true) }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        ListenSpeedSection(
+                            speed = speed,
+                            compact = true,
+                            inline = false,
+                            onSpeedChange = onSpeedChange,
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        ListenSleepSection(
+                            activeMinutes = activeMinutes,
+                            remainingMs = remainingMs,
+                            untilEnd = untilEnd,
+                            compact = true,
+                            inline = false,
+                            onStart = onSleepTimerStart,
+                            onStartUntilEnd = onSleepTimerUntilEnd,
+                            onCancel = onSleepTimerCancel,
+                        )
+                    }
                 }
             }
         }
@@ -800,9 +822,11 @@ private fun ListenSpeedChips(
 private fun ListenSleepSection(
     activeMinutes: Int?,
     remainingMs: Long?,
+    untilEnd: Boolean,
     compact: Boolean,
     inline: Boolean,
     onStart: (Int) -> Unit,
+    onStartUntilEnd: () -> Unit,
     onCancel: () -> Unit,
 ) {
     val title = stringResource(R.string.sleep_timer)
@@ -810,7 +834,9 @@ private fun ListenSleepSection(
         ListenInlineSection(title = title) {
             ListenSleepChips(
                 activeMinutes = activeMinutes,
+                untilEnd = untilEnd,
                 onStart = onStart,
+                onStartUntilEnd = onStartUntilEnd,
                 onCancel = onCancel,
             )
         }
@@ -834,7 +860,9 @@ private fun ListenSleepSection(
         ) {
             ListenSleepChips(
                 activeMinutes = activeMinutes,
+                untilEnd = untilEnd,
                 onStart = onStart,
+                onStartUntilEnd = onStartUntilEnd,
                 onCancel = onCancel,
             )
         }
@@ -859,9 +887,16 @@ private fun ListenSleepSection(
 @Composable
 private fun ListenSleepChips(
     activeMinutes: Int?,
+    untilEnd: Boolean,
     onStart: (Int) -> Unit,
+    onStartUntilEnd: () -> Unit,
     onCancel: () -> Unit,
 ) {
+    FilterChip(
+        selected = untilEnd,
+        onClick = onStartUntilEnd,
+        label = { Text(stringResource(R.string.sleep_until_end)) },
+    )
     listOf(20, 40, 60).forEach { minutes ->
         FilterChip(
             selected = activeMinutes == minutes,
@@ -877,7 +912,7 @@ private fun ListenSleepChips(
             },
         )
     }
-    if (activeMinutes != null) {
+    if (activeMinutes != null || untilEnd) {
         AssistChip(
             onClick = onCancel,
             label = { Text(stringResource(R.string.sleep_timer_off)) },

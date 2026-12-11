@@ -7,6 +7,7 @@
     <string name="search">搜索</string>
     <string name="back">返回</string>
     <string name="retry">重试</string>
+    <string name="load_more_failed">无法加载更多视频</string>
     <string name="loading">加载中…</string>
     <string name="error_generic">出了点问题</string>
     <string name="no_results">没有结果</string>
@@ -42,7 +43,6 @@
     <string name="download_downloading">正在下载…</string>
     <string name="download_speed">%1$s/秒</string>
     <string name="download_downloaded_of_total">已下载 %1$s / 共 %2$s</string>
-    <string name="download_downloaded">已下载 %1$s</string>
     <string name="download_total_size">共 %1$s</string>
     <string name="download_muxing">正在合并音视频…</string>
     <string name="download_saving">正在保存…</string>
@@ -54,7 +54,6 @@
     <string name="delete">删除</string>
     <string name="download_resume">继续</string>
     <string name="download_redownload">重新下载</string>
-    <string name="download_progress">%1$d%%</string>
     <string name="download_options_failed">无法加载下载选项</string>
     <string name="download_delete_title">删除下载？</string>
     <string name="download_delete_message">这将从本设备删除已下载的视频文件。</string>
@@ -99,7 +98,6 @@
     <string name="blacklist_description">被屏蔽的频道不会出现在搜索结果和推荐中。</string>
     <string name="blacklist_empty">黑名单还是空的</string>
     <string name="blacklist_summary_empty">未屏蔽任何频道</string>
-    <string name="blacklist_count">已屏蔽 %1$d 个频道</string>
     <string name="blacklist_channels">屏蔽的频道</string>
     <string name="block_channel">屏蔽此频道</string>
     <string name="blocked">已屏蔽</string>
@@ -154,20 +152,31 @@
     <string name="share">分享</string>
     <string name="save">收藏</string>
     <string name="saved">已收藏</string>
-    <string name="show_less">收起</string>
+    <string name="remove_from_favorites">取消收藏</string>
+    <string name="saved_to_favorites">已加入收藏</string>
+    <string name="removed_from_favorites">已取消收藏</string>
+    <string name="undo">撤销</string>
     <string name="clear_search">清除搜索</string>
     <string name="open_channel">打开频道</string>
     <string name="clear_completed">清除已结束</string>
+    <string name="clear_finished_title">清除已结束的下载？</string>
+    <string name="clear_finished_message">这将从列表中移除已完成、已暂停和失败的下载，已下载的视频仍保留在设备上。</string>
     <string name="confirm_clear_history_title">清空观看历史？</string>
     <string name="confirm_clear_history_message">这将从本设备删除你的观看历史。</string>
     <string name="confirm_restore_title">恢复备份？</string>
     <string name="confirm_restore_message">这将用所选备份替换当前的资料库和下载列表。</string>
     <string name="fullscreen">全屏</string>
     <string name="exit_fullscreen">退出全屏</string>
+    <string name="seek_back_10">-10 秒</string>
+    <string name="seek_forward_10">+10 秒</string>
+    <string name="seek_back_10_desc">后退 10 秒</string>
+    <string name="seek_forward_10_desc">前进 10 秒</string>
     <string name="playback_speed">播放速度</string>
     <string name="playback_speed_with_value">播放速度（%1$sx）</string>
     <string name="quality_audio">清晰度与音轨</string>
+    <string name="action_quality">清晰度</string>
     <string name="picture_in_picture">画中画</string>
+    <string name="action_pip">画中画</string>
     <string name="playback_failed">无法播放此视频，请重试。</string>
     <string name="comments_failed">无法加载评论</string>
     <string name="quality_video_only">视频 + 音频</string>
@@ -191,5 +200,8 @@
     </plurals>
     <plurals name="playlist_video_count">
         <item quantity="other">%1$s 个视频</item>
+    </plurals>
+    <plurals name="blacklist_count">
+        <item quantity="other">已屏蔽 %1$d 个频道</item>
     </plurals>
 </resources>

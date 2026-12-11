@@ -9,6 +9,7 @@
     <string name="search">Search</string>
     <string name="back">Back</string>
     <string name="retry">Retry</string>
+    <string name="load_more_failed">Couldn\'t load more videos</string>
     <string name="loading">Loading…</string>
     <string name="error_generic">Something went wrong</string>
     <string name="no_results">No results</string>
@@ -44,7 +45,6 @@
     <string name="download_downloading">Downloading…</string>
     <string name="download_speed">%1$s/s</string>
     <string name="download_downloaded_of_total">Downloaded %1$s of %2$s</string>
-    <string name="download_downloaded">Downloaded %1$s</string>
     <string name="download_total_size">Total %1$s</string>
     <string name="download_muxing">Merging audio and video…</string>
     <string name="download_saving">Saving…</string>
@@ -56,7 +56,6 @@
     <string name="delete">Delete</string>
     <string name="download_resume">Resume</string>
     <string name="download_redownload">Redownload</string>
-    <string name="download_progress">%1$d%%</string>
     <string name="download_options_failed">Couldn\'t load download options</string>
     <string name="download_delete_title">Delete download?</string>
     <string name="download_delete_message">This removes the downloaded file from this device.</string>
@@ -101,7 +100,6 @@
     <string name="blacklist_description">Blocked channels are hidden from search results and recommendations.</string>
     <string name="blacklist_empty">Nothing blocked yet</string>
     <string name="blacklist_summary_empty">No channels blocked</string>
-    <string name="blacklist_count">%1$d channels blocked</string>
     <string name="blacklist_channels">Blocked channels</string>
     <string name="block_channel">Block this channel</string>
     <string name="blocked">Blocked</string>
@@ -155,20 +153,31 @@
     <string name="share">Share</string>
     <string name="save">Save</string>
     <string name="saved">Saved</string>
-    <string name="show_less">Show less</string>
+    <string name="remove_from_favorites">Remove from favorites</string>
+    <string name="saved_to_favorites">Saved to favorites</string>
+    <string name="removed_from_favorites">Removed from favorites</string>
+    <string name="undo">Undo</string>
     <string name="clear_search">Clear search</string>
     <string name="open_channel">Open channel</string>
     <string name="clear_completed">Clear finished</string>
+    <string name="clear_finished_title">Clear finished downloads?</string>
+    <string name="clear_finished_message">This removes finished, paused and failed downloads from the list. Downloaded videos stay on this device.</string>
     <string name="confirm_clear_history_title">Clear watch history?</string>
     <string name="confirm_clear_history_message">This removes your watch history from this device.</string>
     <string name="confirm_restore_title">Restore backup?</string>
     <string name="confirm_restore_message">This replaces your library and download list with the selected backup.</string>
     <string name="fullscreen">Fullscreen</string>
     <string name="exit_fullscreen">Exit fullscreen</string>
+    <string name="seek_back_10">-10s</string>
+    <string name="seek_forward_10">+10s</string>
+    <string name="seek_back_10_desc">Rewind 10 seconds</string>
+    <string name="seek_forward_10_desc">Forward 10 seconds</string>
     <string name="playback_speed">Playback speed</string>
     <string name="playback_speed_with_value">Playback speed (%1$sx)</string>
     <string name="quality_audio">Quality and audio</string>
+    <string name="action_quality">Quality</string>
     <string name="picture_in_picture">Picture-in-picture</string>
+    <string name="action_pip">PiP</string>
     <string name="playback_failed">Couldn\'t play this video. Please try again.</string>
     <string name="comments_failed">Couldn\'t load comments</string>
     <string name="quality_video_only">video + audio</string>
@@ -196,5 +205,9 @@
     <plurals name="playlist_video_count">
         <item quantity="one">%1$s video</item>
         <item quantity="other">%1$s videos</item>
+    </plurals>
+    <plurals name="blacklist_count">
+        <item quantity="one">%1$d channel blocked</item>
+        <item quantity="other">%1$d channels blocked</item>
     </plurals>
 </resources>

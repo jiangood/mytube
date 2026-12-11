@@ -22,6 +22,7 @@ data class SearchUiState(
     val results: List<VideoItem> = emptyList(),
     val loading: Boolean = false,
     val loadingMore: Boolean = false,
+    val loadMoreError: Boolean = false,
     val error: Boolean = false,
     val hasSearched: Boolean = false,
     val requestId: Int = 0,
@@ -92,6 +93,7 @@ class SearchViewModel(
                 suggestions = emptyList(),
                 loading = true,
                 error = false,
+                loadMoreError = false,
                 hasSearched = true,
                 requestId = it.requestId + 1,
                 nextPage = null,
@@ -164,7 +166,7 @@ class SearchViewModel(
     fun loadNextPage() {
         val current = _state.value
         if (current.loading || current.loadingMore || current.nextPage == null) return
-        _state.update { it.copy(loadingMore = true) }
+        _state.update { it.copy(loadingMore = true, loadMoreError = false) }
         viewModelScope.launch {
             runCatching {
                 repository.search(current.query, current.filter, current.nextPage)
@@ -175,11 +177,12 @@ class SearchViewModel(
                 _state.update {
                     it.copy(
                         loadingMore = false,
+                        loadMoreError = false,
                         nextPage = page.nextPage,
                     )
                 }
             }.onFailure {
-                _state.update { it.copy(loadingMore = false) }
+                _state.update { it.copy(loadingMore = false, loadMoreError = true) }
             }
         }
     }

@@ -20,7 +20,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -33,15 +32,16 @@ import com.jiangood.mytube.R
 import com.jiangood.mytube.data.local.LibraryData
 import com.jiangood.mytube.data.local.StoredChannel
 import com.jiangood.mytube.data.local.blocklistSize
+import com.jiangood.mytube.ui.Feedback
 import com.jiangood.mytube.ui.rememberLibraryRepository
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BlacklistScreen(onBack: () -> Unit) {
     val library = rememberLibraryRepository()
     val libraryData by library.data.collectAsStateWithLifecycle(initialValue = LibraryData())
-    val scope = rememberCoroutineScope()
+    val unblockedMessage = stringResource(R.string.unblocked)
+    val undoLabel = stringResource(R.string.undo)
 
     Scaffold(
         topBar = {
@@ -77,7 +77,18 @@ fun BlacklistScreen(onBack: () -> Unit) {
                 items(libraryData.blockedChannels, key = { "channel:${it.channelId}" }) { channel ->
                     BlockedChannelRow(
                         channel = channel,
-                        onRemove = { scope.launch { library.unblockChannel(channel.channelId) } },
+                        onRemove = {
+                            Feedback.run {
+                                library.unblockChannel(channel.channelId)
+                                Feedback.show(unblockedMessage, undoLabel) {
+                                    library.blockChannel(
+                                        channel.channelId,
+                                        channel.name,
+                                        channel.avatarUrl,
+                                    )
+                                }
+                            }
+                        },
                     )
                 }
             }

@@ -1,6 +1,6 @@
 package com.jiangood.mytube.ui.channel
 
-import android.widget.Toast
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,8 +27,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,7 +44,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,6 +56,7 @@ import coil.compose.AsyncImage
 import com.jiangood.mytube.R
 import com.jiangood.mytube.data.local.LibraryData
 import com.jiangood.mytube.data.model.ChannelDetails
+import com.jiangood.mytube.ui.Feedback
 import com.jiangood.mytube.ui.components.ErrorView
 import com.jiangood.mytube.ui.components.LoadingView
 import com.jiangood.mytube.ui.components.VideoCard
@@ -64,7 +66,7 @@ import com.jiangood.mytube.ui.subscriberLabel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun ChannelScreen(
     channelId: String,
@@ -81,10 +83,13 @@ fun ChannelScreen(
     val library = rememberLibraryRepository()
     val libraryData by library.data.collectAsStateWithLifecycle(initialValue = LibraryData())
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
     val isSubscribed = libraryData.subscriptions.any { it.channelId == channelId }
     val isBlocked = libraryData.blockedChannels.any { it.channelId == channelId }
+    val favoriteIds = libraryData.favorites.mapTo(mutableSetOf()) { it.videoId }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    val blockedMessage = stringResource(R.string.blocked)
+    val unblockedMessage = stringResource(R.string.unblocked)
+    val undoLabel = stringResource(R.string.undo)
 
     LaunchedEffect(channelId) { viewModel.load(channelId) }
 
@@ -119,13 +124,19 @@ fun ChannelScreen(
                 actions = {
                     IconButton(
                         onClick = {
-                            scope.launch {
+                            Feedback.run {
                                 if (isBlocked) {
                                     library.unblockChannel(channelId)
-                                    Toast.makeText(context, R.string.unblocked, Toast.LENGTH_SHORT).show()
+                                    Feedback.show(unblockedMessage)
                                 } else {
-                                    library.blockChannel(channelId, state.name, state.avatarUrl)
-                                    Toast.makeText(context, R.string.blocked, Toast.LENGTH_SHORT).show()
+                                    library.blockChannel(
+                                        channelId,
+                                        state.name,
+                                        state.avatarUrl,
+                                    )
+                                    Feedback.show(blockedMessage, undoLabel) {
+                                        library.unblockChannel(channelId)
+                                    }
                                 }
                             }
                         },
@@ -181,18 +192,20 @@ fun ChannelScreen(
                         },
                     )
                 }
-                item {
-                    PrimaryTabRow(selectedTabIndex = tab) {
-                        Tab(
-                            selected = tab == 0,
-                            onClick = { tab = 0 },
-                            text = { Text(stringResource(R.string.videos)) },
-                        )
-                        Tab(
-                            selected = tab == 1,
-                            onClick = { tab = 1 },
-                            text = { Text(stringResource(R.string.channel_about)) },
-                        )
+                stickyHeader {
+                    Surface(tonalElevation = 2.dp) {
+                        PrimaryTabRow(selectedTabIndex = tab) {
+                            Tab(
+                                selected = tab == 0,
+                                onClick = { tab = 0 },
+                                text = { Text(stringResource(R.string.videos)) },
+                            )
+                            Tab(
+                                selected = tab == 1,
+                                onClick = { tab = 1 },
+                                text = { Text(stringResource(R.string.channel_about)) },
+                            )
+                        }
                     }
                 }
                 if (tab == 0) {
@@ -216,6 +229,7 @@ fun ChannelScreen(
                                 item = item,
                                 onClick = { onVideoClick(item.videoId) },
                                 onChannelClick = onChannelClick,
+                                isFavorite = item.videoId in favoriteIds,
                             )
                         }
                         if (state.loadingMore) {
@@ -227,6 +241,24 @@ fun ChannelScreen(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     CircularProgressIndicator()
+                                }
+                            }
+                        } else if (state.loadMoreError) {
+                            item {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.load_more_failed),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    TextButton(onClick = viewModel::loadMore) {
+                                        Text(stringResource(R.string.retry))
+                                    }
                                 }
                             }
                         }

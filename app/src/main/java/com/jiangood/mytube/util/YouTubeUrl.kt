@@ -1,6 +1,7 @@
 package com.jiangood.mytube.util
 
 import android.net.Uri
+import androidx.core.net.toUri
 
 object YouTubeUrl {
 
@@ -43,7 +44,7 @@ object YouTubeUrl {
         val raw = text?.trim().orEmpty()
         if (raw.isEmpty()) return null
         return runCatching {
-            val uri = Uri.parse(raw)
+            val uri = raw.toUri()
             val segments = uri.pathSegments
             when {
                 segments.firstOrNull() == "channel" -> segments.getOrNull(1)
@@ -82,7 +83,7 @@ object YouTubeUrl {
         } else {
             "https://$candidate"
         }
-        return runCatching { Uri.parse(normalized) }.getOrNull()
+        return runCatching { normalized.toUri() }.getOrNull()
     }
 
     private fun isShortHost(host: String?) =

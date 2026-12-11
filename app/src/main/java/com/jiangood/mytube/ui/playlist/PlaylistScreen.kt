@@ -25,6 +25,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,12 +45,15 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import coil.compose.AsyncImage
 import com.jiangood.mytube.R
+import com.jiangood.mytube.data.local.LibraryData
+import com.jiangood.mytube.playback.PlaybackQueue
 import com.jiangood.mytube.ui.components.EmptyView
 import com.jiangood.mytube.ui.components.ErrorView
 import com.jiangood.mytube.ui.components.LoadingView
 import com.jiangood.mytube.ui.components.VideoCard
 import com.jiangood.mytube.ui.playlistCountLabel
 import com.jiangood.mytube.ui.rememberContentRepository
+import com.jiangood.mytube.ui.rememberLibraryRepository
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,6 +65,11 @@ fun PlaylistScreen(
     onChannelClick: (String) -> Unit,
 ) {
     val repository = rememberContentRepository()
+    val libraryRepository = rememberLibraryRepository()
+    val libraryData by libraryRepository.data.collectAsStateWithLifecycle(
+        initialValue = LibraryData(),
+    )
+    val favoriteIds = libraryData.favorites.mapTo(mutableSetOf()) { it.videoId }
     val viewModel: PlaylistViewModel = viewModel(
         factory = viewModelFactory { initializer { PlaylistViewModel(repository) } },
     )
@@ -119,7 +128,13 @@ fun PlaylistScreen(
                 item {
                     PlaylistHeader(
                         state = state,
-                        onPlayAll = { onVideoClick(state.items.first().videoId) },
+                        onPlayAll = {
+                            val ids = state.items.map { it.videoId }
+                            if (ids.isNotEmpty()) {
+                                PlaybackQueue.start(ids)
+                                onVideoClick(ids.first())
+                            }
+                        },
                         onChannelClick = onChannelClick,
                     )
                 }
@@ -135,9 +150,16 @@ fun PlaylistScreen(
                         )
                         VideoCard(
                             item = item,
-                            onClick = { onVideoClick(item.videoId) },
+                            onClick = {
+                                PlaybackQueue.start(
+                                    state.items.map { it.videoId },
+                                    index,
+                                )
+                                onVideoClick(item.videoId)
+                            },
                             onChannelClick = onChannelClick,
                             modifier = Modifier.weight(1f),
+                            isFavorite = item.videoId in favoriteIds,
                         )
                     }
                 }
@@ -150,6 +172,24 @@ fun PlaylistScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             CircularProgressIndicator()
+                        }
+                    }
+                } else if (state.loadMoreError) {
+                    item {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.load_more_failed),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            TextButton(onClick = viewModel::loadMore) {
+                                Text(stringResource(R.string.retry))
+                            }
                         }
                     }
                 }

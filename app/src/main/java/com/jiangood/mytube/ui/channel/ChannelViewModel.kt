@@ -20,6 +20,7 @@ data class ChannelUiState(
     val videos: List<VideoItem> = emptyList(),
     val loading: Boolean = false,
     val loadingMore: Boolean = false,
+    val loadMoreError: Boolean = false,
     val error: Boolean = false,
     val nextPage: Any? = null,
 )
@@ -33,7 +34,12 @@ class ChannelViewModel(private val repository: ContentRepository) : ViewModel() 
         if (channelId.isBlank()) return
         viewModelScope.launch {
             _state.update {
-                it.copy(channelId = channelId, loading = true, error = false)
+                it.copy(
+                    channelId = channelId,
+                    loading = true,
+                    error = false,
+                    loadMoreError = false,
+                )
             }
             runCatching { repository.channel(channelId) }
                 .onSuccess { page ->
@@ -59,7 +65,7 @@ class ChannelViewModel(private val repository: ContentRepository) : ViewModel() 
     fun loadMore() {
         val current = _state.value
         if (current.loading || current.loadingMore || current.nextPage == null) return
-        _state.update { it.copy(loadingMore = true) }
+        _state.update { it.copy(loadingMore = true, loadMoreError = false) }
         viewModelScope.launch {
             runCatching {
                 repository.channelVideos(current.channelId, current.nextPage)
@@ -69,10 +75,11 @@ class ChannelViewModel(private val repository: ContentRepository) : ViewModel() 
                         videos = (it.videos + page.items).distinctBy { video -> video.videoId },
                         nextPage = page.nextPage,
                         loadingMore = false,
+                        loadMoreError = false,
                     )
                 }
             }.onFailure {
-                _state.update { it.copy(loadingMore = false) }
+                _state.update { it.copy(loadingMore = false, loadMoreError = true) }
             }
         }
     }

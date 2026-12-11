@@ -32,6 +32,7 @@ import com.jiangood.mytube.ui.components.EmptyView
 import com.jiangood.mytube.ui.components.ErrorView
 import com.jiangood.mytube.ui.components.LoadingView
 import com.jiangood.mytube.ui.components.VideoGridFeed
+import com.jiangood.mytube.ui.components.VideoGridSkeleton
 import com.jiangood.mytube.ui.rememberContentRepository
 import com.jiangood.mytube.ui.rememberLibraryRepository
 
@@ -78,29 +79,33 @@ fun HomeScreen(
                 .fillMaxSize()
                 .padding(padding),
         ) {
-            if (state.subscriptions.isEmpty()) {
-                WelcomeView(onSearch = onSearchClick)
-            } else {
-                PullToRefreshBox(
-                    isRefreshing = state.loading && state.feed.isNotEmpty(),
-                    onRefresh = viewModel::refresh,
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    when {
-                        state.loading && state.feed.isEmpty() -> LoadingView()
-                        state.error && state.feed.isEmpty() -> ErrorView(
-                            message = stringResource(R.string.error_generic),
-                            onRetry = viewModel::refresh,
-                        )
-                        state.feed.isEmpty() -> EmptyView(
-                            text = stringResource(R.string.home_subscriptions_empty),
-                        )
-                        else -> VideoGridFeed(
-                            videos = state.feed,
-                            onVideoClick = onVideoClick,
-                            onChannelClick = onChannelClick,
-                            progress = libraryData.progress,
-                        )
+            when {
+                !state.loaded -> LoadingView()
+                state.subscriptions.isEmpty() -> WelcomeView(onSearch = onSearchClick)
+                else -> {
+                    PullToRefreshBox(
+                        isRefreshing = state.loading && state.feed.isNotEmpty(),
+                        onRefresh = viewModel::refresh,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        when {
+                            state.loading && state.feed.isEmpty() -> VideoGridSkeleton()
+                            state.error && state.feed.isEmpty() -> ErrorView(
+                                message = stringResource(R.string.error_generic),
+                                onRetry = viewModel::refresh,
+                            )
+                            state.feed.isEmpty() -> EmptyView(
+                                text = stringResource(R.string.home_subscriptions_empty),
+                            )
+                            else -> VideoGridFeed(
+                                videos = state.feed,
+                                onVideoClick = onVideoClick,
+                                onChannelClick = onChannelClick,
+                                progress = libraryData.progress,
+                                favorites = libraryData.favorites
+                                    .mapTo(mutableSetOf()) { it.videoId },
+                            )
+                        }
                     }
                 }
             }
