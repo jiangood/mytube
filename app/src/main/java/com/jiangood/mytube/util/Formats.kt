@@ -1,5 +1,6 @@
 package com.jiangood.mytube.util
 
+import android.icu.text.RelativeDateTimeFormatter
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -31,6 +32,45 @@ object Formats {
             DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
         }
         return formatter.withLocale(locale).format(dateTime)
+    }
+
+    /**
+     * Formats a comment timestamp as a localized relative time such as
+     * "2分钟前". YouTube's textual date is only used when no timestamp could be
+     * parsed, because its language follows the request locale rather than the
+     * app's current locale.
+     */
+    fun relativeTime(
+        epochMillis: Long?,
+        fallback: String?,
+        now: Long = System.currentTimeMillis(),
+        locale: Locale = Locale.getDefault(),
+    ): String? {
+        val text = fallback?.takeIf { it.isNotBlank() }
+        if (epochMillis == null || epochMillis <= 0L) return text
+
+        val elapsedSeconds = ((now - epochMillis) / 1000).coerceAtLeast(0)
+        val (unit, amount) = when {
+            elapsedSeconds < 60 ->
+                RelativeDateTimeFormatter.RelativeUnit.SECONDS to elapsedSeconds
+            elapsedSeconds < 3_600 ->
+                RelativeDateTimeFormatter.RelativeUnit.MINUTES to elapsedSeconds / 60
+            elapsedSeconds < 86_400 ->
+                RelativeDateTimeFormatter.RelativeUnit.HOURS to elapsedSeconds / 3_600
+            elapsedSeconds < 604_800 ->
+                RelativeDateTimeFormatter.RelativeUnit.DAYS to elapsedSeconds / 86_400
+            elapsedSeconds < 2_592_000 ->
+                RelativeDateTimeFormatter.RelativeUnit.WEEKS to elapsedSeconds / 604_800
+            elapsedSeconds < 31_536_000 ->
+                RelativeDateTimeFormatter.RelativeUnit.MONTHS to elapsedSeconds / 2_592_000
+            else ->
+                RelativeDateTimeFormatter.RelativeUnit.YEARS to elapsedSeconds / 31_536_000
+        }
+        return RelativeDateTimeFormatter.getInstance(locale).format(
+            amount.toDouble(),
+            RelativeDateTimeFormatter.Direction.LAST,
+            unit,
+        )
     }
 
     fun compactCount(value: Long): String {

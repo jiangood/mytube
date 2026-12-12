@@ -15,11 +15,9 @@ import com.jiangood.mytube.data.model.PagedComments
 import com.jiangood.mytube.data.model.PagedVideos
 import com.jiangood.mytube.data.model.PlaylistDetails
 import com.jiangood.mytube.data.model.PlaylistPage
-import com.jiangood.mytube.data.model.SubtitleTrack
 import com.jiangood.mytube.data.model.VideoDetails
 import com.jiangood.mytube.data.model.VideoItem
 import com.jiangood.mytube.data.model.VideoQuality
-import com.jiangood.mytube.data.subtitle.SubtitleCue
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -111,7 +109,7 @@ class CacheModelsTest {
     fun `comments round trip keeps disabled flag`() {
         val original = PagedComments(
             items = listOf(
-                CommentItem("c1", "Author", null, "Text", 3, "now", true),
+                CommentItem("c1", "Author", null, "Text", "now", true, 1_700_000_000_000),
             ),
             nextPage = page,
             commentsDisabled = true,
@@ -124,18 +122,6 @@ class CacheModelsTest {
         assertEquals(original.items, restored.items)
         assertEquals(true, restored.commentsDisabled)
         assertEquals("token", (restored.nextPage as Page).id)
-    }
-
-    @Test
-    fun `subtitle cues round trip`() {
-        val original = listOf(
-            SubtitleCue(0, 1_500, "Hello"),
-            SubtitleCue(1_500, 3_000, "world"),
-        )
-
-        val restored = json.decodeFromString<List<SubtitleCue>>(json.encodeToString(original))
-
-        assertEquals(original, restored)
     }
 
     @Test
@@ -160,7 +146,6 @@ class CacheModelsTest {
             audioTracks = listOf(
                 AudioTrack("English", "https://a", 128, "mp4a", "en", "0", AudioTrackKind.ORIGINAL),
             ),
-            subtitles = listOf(SubtitleTrack("English", "https://s", "en", "text/vtt", false)),
             related = listOf(item),
             hlsUrl = "https://hls",
             dashUrl = null,

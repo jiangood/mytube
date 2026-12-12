@@ -110,10 +110,6 @@ class PlaybackService : MediaSessionService() {
                                 title = args.getString(PlaybackCommands.KEY_TITLE).orEmpty(),
                                 artist = args.getString(PlaybackCommands.KEY_ARTIST),
                                 artworkUrl = args.getString(PlaybackCommands.KEY_ARTWORK),
-                                subtitleUrl = args.getString(PlaybackCommands.KEY_SUBTITLE_URL),
-                                subtitleMime = args.getString(PlaybackCommands.KEY_SUBTITLE_MIME),
-                                subtitleLanguage = args.getString(PlaybackCommands.KEY_SUBTITLE_LANGUAGE),
-                                subtitleLabel = args.getString(PlaybackCommands.KEY_SUBTITLE_LABEL),
                             ),
                             startPosition,
                         )
@@ -152,10 +148,6 @@ class PlaybackService : MediaSessionService() {
         title: String,
         artist: String?,
         artworkUrl: String?,
-        subtitleUrl: String?,
-        subtitleMime: String?,
-        subtitleLanguage: String?,
-        subtitleLabel: String?,
     ): MediaSource {
         val httpFactory = DefaultHttpDataSource.Factory()
             .setUserAgent(MyTubeDownloader.USER_AGENT)
@@ -172,23 +164,11 @@ class PlaybackService : MediaSessionService() {
             .setIsPlayable(true)
             .build()
 
-        val videoItemBuilder = MediaItem.Builder()
+        val videoItem = MediaItem.Builder()
             .setUri(videoUrl)
             .setMediaId(videoUrl)
             .setMediaMetadata(metadata)
-        if (!subtitleUrl.isNullOrBlank()) {
-            videoItemBuilder.setSubtitleConfigurations(
-                listOf(
-                    MediaItem.SubtitleConfiguration.Builder(subtitleUrl.toUri())
-                        .setMimeType(subtitleMime ?: "text/vtt")
-                        .setLanguage(subtitleLanguage)
-                        .setLabel(subtitleLabel)
-                        .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
-                        .build(),
-                ),
-            )
-        }
-        val videoItem = videoItemBuilder.build()
+            .build()
 
         return when (mediaType) {
             PlaybackCommands.TYPE_HLS -> HlsMediaSource.Factory(dataSourceFactory)
@@ -228,10 +208,6 @@ object PlaybackCommands {
     const val KEY_POSITION = "position"
     const val KEY_PLAY_WHEN_READY = "play_when_ready"
     const val KEY_VIDEO_DISABLED = "video_disabled"
-    const val KEY_SUBTITLE_URL = "subtitle_url"
-    const val KEY_SUBTITLE_MIME = "subtitle_mime"
-    const val KEY_SUBTITLE_LANGUAGE = "subtitle_language"
-    const val KEY_SUBTITLE_LABEL = "subtitle_label"
 
     const val TYPE_HLS = "hls"
     const val TYPE_DASH = "dash"
