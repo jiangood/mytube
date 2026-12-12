@@ -17,6 +17,9 @@ object MediaSelection {
 
     const val MIN_QUALITY_HEIGHT = 720
 
+    /** Resolution downloads select by default. */
+    const val DEFAULT_QUALITY_HEIGHT = 720
+
     /**
      * The language that should be shown first, or `null` when no language can
      * be determined. "original" resolves to the original track's language so
@@ -56,6 +59,32 @@ object MediaSelection {
         return indices.maxWithOrNull(
             compareBy<Int> { qualities[it].height }
                 .thenBy { qualities[it].fps }
+                .thenBy { qualities[it].bitrate },
+        ) ?: -1
+    }
+
+    /**
+     * The quality index downloads should start on: the best 720p stream when
+     * available, otherwise the smallest resolution above 720p, and finally the
+     * best available stream. Returns -1 when there are no qualities.
+     */
+    fun defaultQualityIndex(
+        qualities: List<VideoQuality>,
+        indices: List<Int> = visibleQualityIndices(qualities),
+    ): Int {
+        val visible = indices.filter { it in qualities.indices }
+        if (visible.isEmpty()) return -1
+        val aboveDefault = visible.filter {
+            qualities[it].height >= DEFAULT_QUALITY_HEIGHT
+        }
+        val targetHeight = aboveDefault.minOfOrNull { qualities[it].height }
+        val candidates = if (targetHeight != null) {
+            aboveDefault.filter { qualities[it].height == targetHeight }
+        } else {
+            visible
+        }
+        return candidates.maxWithOrNull(
+            compareBy<Int> { qualities[it].fps }
                 .thenBy { qualities[it].bitrate },
         ) ?: -1
     }

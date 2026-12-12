@@ -52,6 +52,7 @@ import com.jiangood.mytube.link.RecaptchaActivity
 import com.jiangood.mytube.link.RecaptchaStore
 import com.jiangood.mytube.playback.PlaybackQueue
 import com.jiangood.mytube.util.AppLog
+import com.jiangood.mytube.util.MediaSelection
 import com.jiangood.mytube.util.YouTubeUrl
 import com.jiangood.mytube.ui.channel.ChannelScreen
 import com.jiangood.mytube.ui.downloads.DownloadsScreen
@@ -176,14 +177,15 @@ fun MyTubeRoot() {
         if (download) {
             requestNotificationPermission(context)
             runCatching { contentRepository.video(videoId) }.onSuccess { details ->
-                details.qualities.firstOrNull()?.let { quality ->
-                    downloadRepository.enqueue(details, quality)
-                    android.widget.Toast.makeText(
-                        context,
-                        R.string.download_started,
-                        android.widget.Toast.LENGTH_SHORT,
-                    ).show()
-                }
+                val quality = details.qualities.getOrNull(
+                    MediaSelection.defaultQualityIndex(details.qualities),
+                ) ?: return@onSuccess
+                downloadRepository.enqueue(details, quality)
+                android.widget.Toast.makeText(
+                    context,
+                    R.string.download_started,
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
             }
         } else {
             PlaybackQueue.clear()

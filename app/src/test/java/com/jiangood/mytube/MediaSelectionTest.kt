@@ -39,6 +39,33 @@ class MediaSelectionTest {
     }
 
     @Test
+    fun defaultsDownloadsToTheBest720pStream() {
+        val qualities = listOf(
+            quality(2160),
+            quality(1080),
+            quality(720, fps = 30),
+            quality(720, fps = 60),
+            quality(480),
+        )
+        val visible = MediaSelection.visibleQualityIndices(qualities)
+        assertEquals(3, MediaSelection.defaultQualityIndex(qualities, visible))
+    }
+
+    @Test
+    fun fallsBackToTheNextResolutionAbove720() {
+        val qualities = listOf(quality(2160), quality(1440), quality(1080))
+        val visible = MediaSelection.visibleQualityIndices(qualities)
+        assertEquals(2, MediaSelection.defaultQualityIndex(qualities, visible))
+    }
+
+    @Test
+    fun fallsBackToTheBestStreamWhenNothingReaches720() {
+        val qualities = listOf(quality(480), quality(360))
+        val visible = MediaSelection.visibleQualityIndices(qualities)
+        assertEquals(0, MediaSelection.defaultQualityIndex(qualities, visible))
+    }
+
+    @Test
     fun keepsOnlyTheBestAudioStreamPerLanguageAndKind() {
         val tracks = listOf(
             track("English original", "en", AudioTrackKind.ORIGINAL, 64),

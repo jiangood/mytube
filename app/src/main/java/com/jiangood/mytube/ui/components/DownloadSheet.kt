@@ -140,7 +140,7 @@ private fun DownloadOptionsContent(
     }
     var qualityIndex by remember(details.videoId, qualityIndices) {
         mutableIntStateOf(
-            MediaSelection.bestQualityIndex(details.qualities, qualityIndices)
+            MediaSelection.defaultQualityIndex(details.qualities, qualityIndices)
                 .takeIf { it >= 0 }
                 ?: qualityIndices.firstOrNull()
                 ?: 0,
