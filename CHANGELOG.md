@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.16.0
+
+### Performance
+- Trending, search, suggestions, channels, playlists, comments and subtitles
+  are now cached in memory and on disk. Revisiting a screen no longer spends
+  the anonymous YouTube quota again, and results stay available offline.
+- When YouTube rate-limits a request or reCaptcha blocks it, the last cached
+  copy is shown instead of an error screen. Cached videos are only reused
+  while their signed stream URLs are still valid.
+- Pulling to refresh the subscriptions feed forces a network reload instead of
+  reusing cached channel pages.
+
+### Player
+- Comments and related videos now live in tabs below the video, so switching
+  between them keeps the player and its controls in place.
+- Comment author names use the secondary text colour, making the comment body
+  easier to scan.
+
 ## 2.15.0
 
 ### Downloads
