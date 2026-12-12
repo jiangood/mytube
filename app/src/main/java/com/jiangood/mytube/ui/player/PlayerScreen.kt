@@ -18,6 +18,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -82,8 +83,11 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -355,7 +359,7 @@ private fun PlayerBackdrop(
 private fun videoThumbnailUrl(videoId: String): String =
     "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 private fun PlayerContent(
     details: VideoDetails,
@@ -390,6 +394,16 @@ private fun PlayerContent(
     )
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+    var selectedTab by rememberSaveable(details.videoId) { mutableIntStateOf(0) }
+    val tabItemIndex = if (details.uploaderId.isNullOrBlank()) 1 else 2
+
+    fun selectTab(index: Int) {
+        if (selectedTab == index) return
+        selectedTab = index
+        if (listState.firstVisibleItemIndex > tabItemIndex) {
+            scope.launch { listState.scrollToItem(tabItemIndex) }
+        }
+    }
     val isFavorite = libraryData.favorites.any { it.videoId == details.videoId }
     val isSubscribed = details.uploaderId?.let { id ->
         libraryData.subscriptions.any { it.channelId == id }
@@ -869,78 +883,91 @@ private fun PlayerContent(
                         )
                     }
                 }
-                item {
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                    Text(
-                        text = stringResource(R.string.comments),
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
+                stickyHeader {
+                    Surface(tonalElevation = 2.dp) {
+                        PrimaryTabRow(selectedTabIndex = selectedTab) {
+                            Tab(
+                                selected = selectedTab == 0,
+                                onClick = { selectTab(0) },
+                                text = { Text(stringResource(R.string.comments)) },
+                            )
+                            Tab(
+                                selected = selectedTab == 1,
+                                onClick = { selectTab(1) },
+                                text = { Text(stringResource(R.string.related)) },
+                            )
+                        }
+                    }
                 }
-                if (playerState.commentsLoading && playerState.comments.isEmpty()) {
+                if (selectedTab == 0) {
+                    if (playerState.commentsLoading && playerState.comments.isEmpty()) {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(24.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CircularProgressIndicator()
+                            }
+                        }
+                    } else if (playerState.commentsDisabled) {
+                        item {
+                            Text(
+                                text = stringResource(R.string.comments_disabled),
+                                modifier = Modifier.padding(16.dp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    } else if (playerState.commentsError && playerState.comments.isEmpty()) {
+                        item {
+                            TextButton(
+                                onClick = viewModel::retryComments,
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                            ) {
+                                Text(stringResource(R.string.comments_failed))
+                            }
+                        }
+                    } else if (playerState.comments.isEmpty()) {
+                        item {
+                            Text(
+                                text = stringResource(R.string.no_comments),
+                                modifier = Modifier.padding(16.dp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    } else {
+                        items(playerState.comments, key = { it.commentId }) { comment ->
+                            CommentRow(comment)
+                        }
+                        if (playerState.commentsNextPage != null) {
+                            item {
+                                TextButton(
+                                    onClick = viewModel::loadMoreComments,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(8.dp),
+                                ) {
+                                    Text(stringResource(R.string.show_more))
+                                }
+                            }
+                        }
+                    }
+                } else if (relatedVideos.isEmpty()) {
                     item {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(24.dp),
+                                .padding(32.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            CircularProgressIndicator()
+                            Text(
+                                text = stringResource(R.string.no_results),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
-                    }
-                } else if (playerState.commentsDisabled) {
-                    item {
-                        Text(
-                            text = stringResource(R.string.comments_disabled),
-                            modifier = Modifier.padding(16.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                } else if (playerState.commentsError && playerState.comments.isEmpty()) {
-                    item {
-                        TextButton(
-                            onClick = viewModel::retryComments,
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                        ) {
-                            Text(stringResource(R.string.comments_failed))
-                        }
-                    }
-                } else if (playerState.comments.isEmpty()) {
-                    item {
-                        Text(
-                            text = stringResource(R.string.no_comments),
-                            modifier = Modifier.padding(16.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
                 } else {
-                    items(playerState.comments, key = { it.commentId }) { comment ->
-                        CommentRow(comment)
-                    }
-                    if (playerState.commentsNextPage != null) {
-                        item {
-                            TextButton(
-                                onClick = viewModel::loadMoreComments,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(8.dp),
-                            ) {
-                                Text(stringResource(R.string.show_more))
-                            }
-                        }
-                    }
-                }
-                if (relatedVideos.isNotEmpty()) {
-                    item {
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                        Text(
-                            text = stringResource(R.string.related),
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
                     items(
                         relatedVideos.distinctBy { it.videoId },
                         key = { it.videoId },
@@ -1788,7 +1815,7 @@ private fun CommentRow(comment: CommentItem) {
                 text = comment.author,
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
