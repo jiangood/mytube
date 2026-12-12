@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.17.0
+
+### Player
+- Comment timestamps are shown as a localized relative time such as
+  "2 minutes ago", calculated from the comment's upload date instead of the
+  text YouTube returns for the request language.
+- YouTube now receives a complete locale such as "zh-CN", so dates and other
+  localized metadata follow the app language even when the country matters.
+- Comment like counts are no longer shown.
+
+### Removed
+- The subtitle sheet and transcript export were removed. The timed-text URLs
+  handed out by the extractor no longer loaded reliably, and the sheet ended
+  in an error instead of showing subtitles.
+
 ## 2.16.0
 
 ### Performance
