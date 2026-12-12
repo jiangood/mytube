@@ -66,10 +66,10 @@ class HomeViewModel(
     }
 
     fun refresh() {
-        loadFeed(_state.value.subscriptions)
+        loadFeed(_state.value.subscriptions, forceRefresh = true)
     }
 
-    private fun loadFeed(subscriptions: List<StoredChannel>) {
+    private fun loadFeed(subscriptions: List<StoredChannel>, forceRefresh: Boolean = false) {
         feedJob?.cancel()
         if (subscriptions.isEmpty()) {
             rawFeed = emptyList()
@@ -88,7 +88,11 @@ class HomeViewModel(
                     async {
                         semaphore.withPermit {
                             runCatching {
-                                contentRepository.channelVideos(channel.channelId, null).items
+                                contentRepository.channelVideos(
+                                    channelId = channel.channelId,
+                                    page = null,
+                                    forceRefresh = forceRefresh,
+                                ).items
                             }.onFailure { error ->
                                 AppLog.w(
                                     "HomeFeed",

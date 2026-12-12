@@ -1,6 +1,13 @@
 package com.jiangood.mytube.data.repo
 
 import android.content.Context
+import com.jiangood.mytube.data.cache.CachedChannelPage
+import com.jiangood.mytube.data.cache.CachedPagedComments
+import com.jiangood.mytube.data.cache.CachedPagedVideos
+import com.jiangood.mytube.data.cache.CachedPlaylistPage
+import com.jiangood.mytube.data.cache.ContentCache
+import com.jiangood.mytube.data.cache.toCached
+import com.jiangood.mytube.data.cache.toModel
 import com.jiangood.mytube.data.extractor.Extractor
 import com.jiangood.mytube.data.extractor.MyTubeDownloader
 import com.jiangood.mytube.data.model.AudioTrack
@@ -20,8 +27,11 @@ import com.jiangood.mytube.data.subtitle.SubtitleCue
 import com.jiangood.mytube.data.subtitle.SubtitleParser
 import com.jiangood.mytube.util.AppLog
 import com.jiangood.mytube.util.YouTubeUrl
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -42,12 +52,21 @@ import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.extractor.stream.VideoStream
+import java.io.File
 import java.io.IOException
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 class ContentRepository(context: Context) {
 
     private val appContext = context.applicationContext
+
+    private val cache = ContentCache(File(appContext.cacheDir, "content-cache"))
+
+    private val cacheJson = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
 
     private val captionClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -60,9 +79,16 @@ class ContentRepository(context: Context) {
     }
 
     suspend fun trending(): List<VideoItem> = withContext(Dispatchers.IO) {
-        val extractor = Extractor.service.kioskList.defaultKioskExtractor
-        val info = KioskInfo.getInfo(extractor)
-        info.relatedItems.filterIsInstance<StreamInfoItem>().map(::toVideoItem)
+        cached(
+            key = cacheKey("trending"),
+            ttlMillis = TTL_TRENDING,
+            decode = { cacheJson.decodeFromString<List<VideoItem>>(it) },
+            encode = { cacheJson.encodeToString(it) },
+        ) {
+            val extractor = Extractor.service.kioskList.defaultKioskExtractor
+            val info = KioskInfo.getInfo(extractor)
+            info.relatedItems.filterIsInstance<StreamInfoItem>().map(::toVideoItem)
+        }
     }
 
     suspend fun search(query: String, filter: String? = null, page: Any? = null): PagedVideos =
@@ -77,20 +103,53 @@ class ContentRepository(context: Context) {
                     nextPage = more.nextPage,
                 )
             } else {
-                val info = SearchInfo.getInfo(service, handler)
-                PagedVideos(
-                    items = info.relatedItems.filterIsInstance<StreamInfoItem>().map(::toVideoItem),
-                    nextPage = info.nextPage,
-                )
+                cached(
+                    key = cacheKey("search", query.trim(), filter ?: "all"),
+                    ttlMillis = TTL_SEARCH,
+                    decode = { cacheJson.decodeFromString<CachedPagedVideos>(it).toModel() },
+                    encode = { cacheJson.encodeToString(it.toCached()) },
+                ) {
+                    val info = SearchInfo.getInfo(service, handler)
+                    PagedVideos(
+                        items = info.relatedItems.filterIsInstance<StreamInfoItem>()
+                            .map(::toVideoItem),
+                        nextPage = info.nextPage,
+                    )
+                }
             }
         }
 
     suspend fun suggestions(query: String): List<String> = withContext(Dispatchers.IO) {
-        if (query.isBlank()) emptyList()
-        else Extractor.service.suggestionExtractor.suggestionList(query)
+        if (query.isBlank()) {
+            emptyList()
+        } else {
+            cached(
+                key = cacheKey("suggestions", query.trim()),
+                ttlMillis = TTL_SUGGESTIONS,
+                decode = { cacheJson.decodeFromString<List<String>>(it) },
+                encode = { cacheJson.encodeToString(it) },
+            ) {
+                Extractor.service.suggestionExtractor.suggestionList(query)
+            }
+        }
     }
 
     suspend fun video(videoId: String): VideoDetails = withContext(Dispatchers.IO) {
+        cached(
+            key = cacheKey("video", videoId),
+            ttlMillis = TTL_VIDEO,
+            // Stream URLs are signed and expire, so a cached copy is only
+            // reused while every URL it contains still has time left.
+            allowStale = false,
+            isUsable = ::hasPlayableUrls,
+            decode = { cacheJson.decodeFromString<VideoDetails>(it) },
+            encode = { cacheJson.encodeToString(it) },
+        ) {
+            loadVideo(videoId)
+        }
+    }
+
+    private fun loadVideo(videoId: String): VideoDetails {
         val info = StreamInfo.getInfo(Extractor.service, YouTubeUrl.watchUrl(videoId))
         val audioTracks = info.audioStreams.map(::toAudioTrack)
         val qualities = buildQualities(info.videoStreams, info.videoOnlyStreams, audioTracks)
@@ -110,7 +169,7 @@ class ContentRepository(context: Context) {
                 )
             }
             .distinctBy { it.url }
-        VideoDetails(
+        return VideoDetails(
             videoId = videoId,
             title = info.name.orEmpty(),
             description = info.description?.content.orEmpty(),
@@ -152,7 +211,20 @@ class ContentRepository(context: Context) {
         )
     }
 
-    suspend fun channel(channelId: String): ChannelPage = withContext(Dispatchers.IO) {
+    suspend fun channel(channelId: String, forceRefresh: Boolean = false): ChannelPage =
+        withContext(Dispatchers.IO) {
+            cached(
+                key = cacheKey("channel", channelId),
+                ttlMillis = TTL_CHANNEL,
+                forceRefresh = forceRefresh,
+                decode = { cacheJson.decodeFromString<CachedChannelPage>(it).toModel() },
+                encode = { cacheJson.encodeToString(it.toCached()) },
+            ) {
+                loadChannel(channelId)
+            }
+        }
+
+    private fun loadChannel(channelId: String): ChannelPage {
         val service = Extractor.service
         val url = YouTubeUrl.channelUrl(channelId)
         val info = ChannelInfo.getInfo(service, url)
@@ -174,14 +246,18 @@ class ContentRepository(context: Context) {
             "",
         )
         val videos = ChannelTabInfo.getInfo(service, tab)
-        ChannelPage(
+        return ChannelPage(
             details = details,
             videos = videos.relatedItems.filterIsInstance<StreamInfoItem>().map(::toVideoItem),
             nextPage = videos.nextPage,
         )
     }
 
-    suspend fun channelVideos(channelId: String, page: Any? = null): PagedVideos =
+    suspend fun channelVideos(
+        channelId: String,
+        page: Any? = null,
+        forceRefresh: Boolean = false,
+    ): PagedVideos =
         withContext(Dispatchers.IO) {
             if (page is Page) {
                 val service = Extractor.service
@@ -201,7 +277,7 @@ class ContentRepository(context: Context) {
             } else {
                 // Use the same path as the channel screen: resolve the channel and its real
                 // videos tab before loading the first page.
-                val channelPage = channel(channelId)
+                val channelPage = channel(channelId, forceRefresh)
                 PagedVideos(
                     items = channelPage.videos,
                     nextPage = channelPage.nextPage,
@@ -219,20 +295,28 @@ class ContentRepository(context: Context) {
                     nextPage = more.nextPage,
                 )
             } else {
-                val info = PlaylistInfo.getInfo(Extractor.service, url)
-                PlaylistPage(
-                    details = PlaylistDetails(
-                        playlistId = playlistId,
-                        name = info.name.orEmpty(),
-                        uploader = info.uploaderName,
-                        uploaderId = YouTubeUrl.channelId(info.uploaderUrl),
-                        thumbnailUrl = info.thumbnails.bestUrl(),
-                        streamCount = info.streamCount,
-                        description = info.description.content.orEmpty(),
-                    ),
-                    items = info.relatedItems.filterIsInstance<StreamInfoItem>().map(::toVideoItem),
-                    nextPage = info.nextPage,
-                )
+                cached(
+                    key = cacheKey("playlist", playlistId),
+                    ttlMillis = TTL_PLAYLIST,
+                    decode = { cacheJson.decodeFromString<CachedPlaylistPage>(it).toModel() },
+                    encode = { cacheJson.encodeToString(it.toCached()) },
+                ) {
+                    val info = PlaylistInfo.getInfo(Extractor.service, url)
+                    PlaylistPage(
+                        details = PlaylistDetails(
+                            playlistId = playlistId,
+                            name = info.name.orEmpty(),
+                            uploader = info.uploaderName,
+                            uploaderId = YouTubeUrl.channelId(info.uploaderUrl),
+                            thumbnailUrl = info.thumbnails.bestUrl(),
+                            streamCount = info.streamCount,
+                            description = info.description.content.orEmpty(),
+                        ),
+                        items = info.relatedItems.filterIsInstance<StreamInfoItem>()
+                            .map(::toVideoItem),
+                        nextPage = info.nextPage,
+                    )
+                }
             }
         }
 
@@ -246,12 +330,20 @@ class ContentRepository(context: Context) {
                     nextPage = more.nextPage,
                 )
             } else {
-                val info = CommentsInfo.getInfo(Extractor.service, url)
-                PagedComments(
-                    items = info.relatedItems.filterIsInstance<CommentsInfoItem>().map(::toCommentItem),
-                    nextPage = info.nextPage,
-                    commentsDisabled = info.isCommentsDisabled,
-                )
+                cached(
+                    key = cacheKey("comments", videoId),
+                    ttlMillis = TTL_COMMENTS,
+                    decode = { cacheJson.decodeFromString<CachedPagedComments>(it).toModel() },
+                    encode = { cacheJson.encodeToString(it.toCached()) },
+                ) {
+                    val info = CommentsInfo.getInfo(Extractor.service, url)
+                    PagedComments(
+                        items = info.relatedItems.filterIsInstance<CommentsInfoItem>()
+                            .map(::toCommentItem),
+                        nextPage = info.nextPage,
+                        commentsDisabled = info.isCommentsDisabled,
+                    )
+                }
             }
         }
 
@@ -264,6 +356,17 @@ class ContentRepository(context: Context) {
      * first response that parses into text.
      */
     suspend fun captions(track: SubtitleTrack): List<SubtitleCue> = withContext(Dispatchers.IO) {
+        cached(
+            key = captionCacheKey(track),
+            ttlMillis = TTL_CAPTIONS,
+            decode = { cacheJson.decodeFromString<List<SubtitleCue>>(it) },
+            encode = { cacheJson.encodeToString(it) },
+        ) {
+            loadCaptions(track)
+        }
+    }
+
+    private fun loadCaptions(track: SubtitleTrack): List<SubtitleCue> {
         var lastError: Throwable? = null
 
         for (url in captionCandidates(track.url)) {
@@ -286,7 +389,7 @@ class ContentRepository(context: Context) {
             val cues = runCatching { SubtitleParser.parse(body) }
                 .onFailure { AppLog.w(TAG, "Caption parse failed (${describeCaptionUrl(url)})", it) }
                 .getOrDefault(emptyList())
-            if (cues.isNotEmpty()) return@withContext cues
+            if (cues.isNotEmpty()) return cues
             AppLog.w(
                 TAG,
                 "Caption response had no cues: ${body.length} chars, " +
@@ -302,11 +405,27 @@ class ContentRepository(context: Context) {
             .getOrNull()
         if (!fallback.isNullOrBlank()) {
             val cues = runCatching { SubtitleParser.parse(fallback) }.getOrDefault(emptyList())
-            if (cues.isNotEmpty()) return@withContext cues
+            if (cues.isNotEmpty()) return cues
         }
 
         throw lastError ?: IllegalStateException(
             "No caption data for ${describeCaptionUrl(track.url)}",
+        )
+    }
+
+    /**
+     * Timed-text URLs carry signatures and an expiry, so they cannot be used
+     * as a cache key. The video and track identifiers are stable instead.
+     */
+    private fun captionCacheKey(track: SubtitleTrack): String {
+        val url = normalizeCaptionUrl(track.url).toHttpUrlOrNull()
+        return cacheKey(
+            "captions",
+            url?.queryParameter("v").orEmpty(),
+            track.language ?: url?.queryParameter("lang").orEmpty(),
+            url?.queryParameter("kind").orEmpty(),
+            url?.queryParameter("tlang").orEmpty(),
+            track.mimeType,
         )
     }
 
@@ -498,8 +617,117 @@ class ContentRepository(context: Context) {
     private fun org.schabi.newpipe.extractor.stream.Description?.contentOrEmpty(): String =
         this?.content.orEmpty()
 
+    // ---- Caching -------------------------------------------------------
+
+    /**
+     * Keys are scoped by extractor schema and locale: a language switch changes
+     * the payload YouTube returns, so it must not reuse the previous entries.
+     */
+    private fun cacheKey(vararg parts: String): String = buildString {
+        append(CACHE_VERSION)
+        append('|')
+        append(Locale.getDefault().toLanguageTag())
+        parts.forEach { part ->
+            append('|')
+            append(part)
+        }
+    }
+
+    private suspend fun <T> cached(
+        key: String,
+        ttlMillis: Long,
+        forceRefresh: Boolean = false,
+        allowStale: Boolean = true,
+        isUsable: (T) -> Boolean = { true },
+        decode: (String) -> T,
+        encode: (T) -> String,
+        load: suspend () -> T,
+    ): T {
+        if (!forceRefresh) {
+            readCache(key)?.let { raw ->
+                val value = runCatching { decode(raw) }.getOrNull()
+                if (value != null && isUsable(value)) return value
+            }
+        }
+
+        return try {
+            val fresh = load()
+            writeCache(key, encode(fresh), ttlMillis)
+            fresh
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            // When YouTube rate-limits anonymous access, an expired list is
+            // still far more useful than an error screen.
+            if (allowStale) {
+                readCache(key, allowStale = true)?.let { raw ->
+                    val stale = runCatching { decode(raw) }.getOrNull()
+                    if (stale != null && isUsable(stale)) {
+                        AppLog.i(TAG, "Serving stale cache for $key (${error.javaClass.simpleName})")
+                        return stale
+                    }
+                }
+            }
+            throw error
+        }
+    }
+
+    private suspend fun readCache(key: String, allowStale: Boolean = false): String? =
+        try {
+            cache.read(key, allowStale)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            AppLog.w(TAG, "Cache read failed for $key", error)
+            null
+        }
+
+    private suspend fun writeCache(key: String, payload: String, ttlMillis: Long) {
+        try {
+            cache.write(key, payload, ttlMillis)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            AppLog.w(TAG, "Cache write failed for $key", error)
+        }
+    }
+
+    /**
+     * Signed stream URLs carry an `expire` timestamp (epoch seconds). A cached
+     * video is only reused while every URL it contains is still comfortably
+     * valid; otherwise the player would open and immediately fail.
+     */
+    private fun hasPlayableUrls(details: VideoDetails): Boolean {
+        val urls = buildList {
+            details.qualities.forEach { quality ->
+                add(quality.videoUrl)
+                quality.audioUrl?.let(::add)
+            }
+            details.audioTracks.forEach { add(it.url) }
+            details.hlsUrl?.let(::add)
+            details.dashUrl?.let(::add)
+        }.filter { it.isNotBlank() }
+        if (urls.isEmpty()) return false
+        val deadline = System.currentTimeMillis() + URL_EXPIRY_MARGIN_MS
+        return urls.all { url ->
+            val expire = url.toHttpUrlOrNull()?.queryParameter("expire")?.toLongOrNull()
+            expire == null || expire * 1000L > deadline
+        }
+    }
+
     private companion object {
         const val TAG = "Subtitles"
+        const val CACHE_VERSION = "content-v1"
+
+        const val TTL_TRENDING = 10 * 60_000L
+        const val TTL_SEARCH = 15 * 60_000L
+        const val TTL_SUGGESTIONS = 12 * 60 * 60_000L
+        const val TTL_VIDEO = 15 * 60_000L
+        const val TTL_CHANNEL = 30 * 60_000L
+        const val TTL_PLAYLIST = 30 * 60_000L
+        const val TTL_COMMENTS = 10 * 60_000L
+        const val TTL_CAPTIONS = 6 * 60 * 60_000L
+
+        const val URL_EXPIRY_MARGIN_MS = 60_000L
     }
 
     private class CaptionHttpException(val code: Int) : IOException("HTTP $code")
