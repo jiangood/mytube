@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.15.0
+
+### Downloads
+- Downloads now select 720p by default. When a video has no 720p stream the
+  app picks the next resolution up, or the best available stream so downloads
+  still work. The same default applies to the download sheet and to downloads
+  started from shared links.
+
+### Interface
+- A comment's publish time and like count now sit at the top right of the
+  comment, leaving the author and body to use the full width.
+
 ## 2.14.0
 
 ### Player
