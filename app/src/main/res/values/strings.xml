@@ -195,6 +195,8 @@
     <string name="playback_speed">Playback speed</string>
     <string name="playback_speed_with_value">Playback speed (%1$sx)</string>
     <string name="quality_audio">Quality and audio</string>
+    <string name="quality_auto">Auto</string>
+    <string name="quality_auto_description">Adjusts to network speed</string>
     <string name="action_quality">Quality</string>
     <string name="picture_in_picture">Picture-in-picture</string>
     <string name="action_pip">PiP</string>

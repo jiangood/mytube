@@ -10,6 +10,7 @@ import androidx.media3.common.Player
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.MediaSource
@@ -285,6 +286,8 @@ object PlaybackStateHolder {
             _listenMode.value = value
         }
 
+    @Volatile private var measuredBandwidthBps = 0
+
     private var player: Player? = null
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(playing: Boolean) {
@@ -298,11 +301,28 @@ object PlaybackStateHolder {
         }
     }
 
+    private val analyticsListener = object : AnalyticsListener {
+        override fun onBandwidthEstimate(
+            eventTime: AnalyticsListener.EventTime,
+            elapsedMs: Int,
+            bytesTransferred: Long,
+            bitrateEstimate: Long,
+        ) {
+            if (bitrateEstimate > 0) {
+                measuredBandwidthBps = bitrateEstimate
+                    .coerceAtMost(Int.MAX_VALUE.toLong())
+                    .toInt()
+            }
+        }
+    }
+
     fun attach(player: Player) {
         if (this.player === player) return
+        (this.player as? ExoPlayer)?.removeAnalyticsListener(analyticsListener)
         this.player?.removeListener(listener)
         this.player = player
         player.addListener(listener)
+        (player as? ExoPlayer)?.addAnalyticsListener(analyticsListener)
         _isPlaying.value = player.isPlaying
         _positionMs.value = player.currentPosition.coerceAtLeast(0)
         if (player.duration > 0) _durationMs.value = player.duration
@@ -321,6 +341,12 @@ object PlaybackStateHolder {
     }
 
     fun currentPlayer(): Player? = player
+
+    /**
+     * ExoPlayer's latest throughput estimate in bits per second, or 0 while it
+     * has not measured enough samples yet.
+     */
+    fun bandwidthEstimateBps(): Int = measuredBandwidthBps
 
     fun togglePlayPause() {
         runCatching {

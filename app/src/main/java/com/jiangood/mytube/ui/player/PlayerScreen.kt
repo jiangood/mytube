@@ -182,6 +182,7 @@ import com.jiangood.mytube.ui.requestNotificationPermission
 import com.jiangood.mytube.ui.subscriberLabel
 import com.jiangood.mytube.ui.viewCountLabel
 import com.jiangood.mytube.util.AppLog
+import com.jiangood.mytube.util.ChineseText
 import com.jiangood.mytube.util.Formats
 import com.jiangood.mytube.util.MediaSelection
 import com.jiangood.mytube.util.YouTubeUrl
@@ -422,9 +423,10 @@ private fun PlayerContent(
         onDispose { MediaController.releaseFuture(controllerFuture) }
     }
 
+    var autoQuality by remember(details.videoId) { mutableStateOf(true) }
     var selectedQualityIndex by remember(details.videoId) {
         mutableIntStateOf(
-            details.qualities.indexOfFirst { it.height in 720..1080 }
+            MediaSelection.defaultQualityIndex(details.qualities)
                 .takeIf { it >= 0 } ?: 0,
         )
     }
@@ -614,6 +616,26 @@ private fun PlayerContent(
             SessionCommand(PlaybackCommands.SET_SOURCE, Bundle.EMPTY),
             args,
         )
+    }
+
+    LaunchedEffect(controller, details.videoId, autoQuality, localPlayback) {
+        if (!autoQuality || localPlayback) return@LaunchedEffect
+        while (true) {
+            val estimate = PlaybackStateHolder.bandwidthEstimateBps()
+            if (estimate > 0) {
+                val target = MediaSelection.autoQualityIndex(
+                    qualities = details.qualities,
+                    bandwidthBps = estimate,
+                    currentIndex = selectedQualityIndex,
+                )
+                val activeController = controller
+                if (target >= 0 && target != selectedQualityIndex && activeController != null) {
+                    resumePosition = activeController.currentPosition.coerceAtLeast(0L)
+                    selectedQualityIndex = target
+                }
+            }
+            delay(5_000)
+        }
     }
 
     LaunchedEffect(controller, details.videoId) {
@@ -941,9 +963,15 @@ private fun PlayerContent(
     if (showQualitySheet) {
         QualitySheet(
             details = details,
+            autoQuality = autoQuality,
             selectedQualityIndex = selectedQualityIndex,
             selectedAudioIndex = selectedAudioIndex,
+            onSelectAuto = {
+                autoQuality = true
+                showQualitySheet = false
+            },
             onSelectQuality = { index ->
+                autoQuality = false
                 if (index != selectedQualityIndex) {
                     resumePosition = controller?.currentPosition ?: 0L
                     selectedQualityIndex = index
@@ -1791,8 +1819,11 @@ private fun CommentRow(comment: CommentItem) {
                 }
             }
         }
+        val commentText = remember(comment.text) {
+            ChineseText.htmlToSimplified(comment.text)
+        }
         HtmlText(
-            html = comment.text,
+            html = commentText,
             modifier = Modifier.padding(top = 2.dp),
             style = MaterialTheme.typography.bodySmall,
         )
@@ -2013,14 +2044,16 @@ private fun copyTranscript(
 @Composable
 private fun QualitySheet(
     details: VideoDetails,
+    autoQuality: Boolean,
     selectedQualityIndex: Int,
     selectedAudioIndex: Int,
+    onSelectAuto: () -> Unit,
     onSelectQuality: (Int) -> Unit,
     onSelectAudio: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val qualityIndices = remember(details.qualities) {
-        MediaSelection.visibleQualityIndices(details.qualities)
+        MediaSelection.playerQualityIndices(details.qualities)
     }
     val audioIndices = remember(details.audioTracks) {
         MediaSelection.visibleAudioIndices(details.audioTracks, "auto")
@@ -2038,6 +2071,29 @@ private fun QualitySheet(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
+                )
+            }
+            item {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.quality_auto)) },
+                    supportingContent = {
+                        val current = details.qualities.getOrNull(selectedQualityIndex)?.label
+                        Text(
+                            buildString {
+                                append(stringResource(R.string.quality_auto_description))
+                                if (autoQuality && current != null) {
+                                    append(" · ")
+                                    append(current)
+                                }
+                            },
+                        )
+                    },
+                    trailingContent = {
+                        if (autoQuality) {
+                            Icon(Icons.Outlined.Check, contentDescription = null)
+                        }
+                    },
+                    modifier = Modifier.clickable(onClick = onSelectAuto),
                 )
             }
             items(qualityIndices, key = { "quality-$it" }) { index ->
@@ -2060,7 +2116,7 @@ private fun QualitySheet(
                         )
                     },
                     trailingContent = {
-                        if (index == selectedQualityIndex) {
+                        if (!autoQuality && index == selectedQualityIndex) {
                             Icon(Icons.Outlined.Check, contentDescription = null)
                         }
                     },

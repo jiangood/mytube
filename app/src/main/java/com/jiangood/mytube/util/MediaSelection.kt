@@ -20,6 +20,12 @@ object MediaSelection {
     /** Resolution downloads select by default. */
     const val DEFAULT_QUALITY_HEIGHT = 720
 
+    /** Fraction of the measured bandwidth a stream may occupy when upgrading. */
+    private const val AUTO_QUALITY_HEADROOM = 0.7
+
+    /** The current stream is kept until it exceeds this fraction of bandwidth. */
+    private const val AUTO_QUALITY_KEEP_FACTOR = 0.9
+
     /**
      * The language that should be shown first, or `null` when no language can
      * be determined. "original" resolves to the original track's language so
@@ -87,6 +93,63 @@ object MediaSelection {
             compareBy<Int> { qualities[it].fps }
                 .thenBy { qualities[it].bitrate },
         ) ?: -1
+    }
+
+    /**
+     * Quality indices to show on the player. Unlike downloads, every
+     * resolution is offered so viewers can pick a lower quality on a slow
+     * connection.
+     */
+    fun playerQualityIndices(qualities: List<VideoQuality>): List<Int> =
+        qualities.indices.toList()
+
+    /**
+     * The quality to use while auto-adjusting to the current bandwidth.
+     *
+     * Upgrades only happen when the next stream fits with headroom, and the
+     * current stream is kept while it still fits, which prevents the player
+     * from oscillating between two qualities. When nothing fits, the lowest
+     * stream is returned. A non-positive [bandwidthBps] leaves the choice
+     * unchanged.
+     */
+    fun autoQualityIndex(
+        qualities: List<VideoQuality>,
+        bandwidthBps: Int,
+        currentIndex: Int = -1,
+        indices: List<Int> = playerQualityIndices(qualities),
+    ): Int {
+        val visible = indices.filter { it in qualities.indices }
+        if (visible.isEmpty()) return -1
+        val current = currentIndex.takeIf { it in visible }
+        if (bandwidthBps <= 0) return current ?: visible.first()
+
+        val affordable = visible.filter {
+            qualityBitrate(qualities[it]) <= bandwidthBps * AUTO_QUALITY_HEADROOM
+        }
+        val target = affordable.maxWithOrNull(
+            compareBy<Int> { qualities[it].height }
+                .thenBy { qualities[it].fps }
+                .thenBy { qualityBitrate(qualities[it]) },
+        ) ?: visible.minByOrNull { qualityBitrate(qualities[it]) }
+            ?: return current ?: -1
+        if (current == null) return target
+
+        val currentBitrate = qualityBitrate(qualities[current])
+        if (currentBitrate > bandwidthBps * AUTO_QUALITY_KEEP_FACTOR) return target
+        return if (isBetterQuality(qualities[target], qualities[current])) target else current
+    }
+
+    private fun isBetterQuality(candidate: VideoQuality, current: VideoQuality): Boolean =
+        compareBy<VideoQuality> { it.height }
+            .thenBy { it.fps }
+            .thenBy { qualityBitrate(it) }
+            .compare(candidate, current) > 0
+
+    /** Falls back to a pixel-rate estimate when the extractor omits a bitrate. */
+    private fun qualityBitrate(quality: VideoQuality): Int {
+        if (quality.bitrate > 0) return quality.bitrate
+        val pixels = quality.width.toLong() * quality.height * quality.fps.coerceAtLeast(1)
+        return (pixels * 0.1).toInt().coerceAtLeast(1)
     }
 
     /** The container a video stream will be saved in. */

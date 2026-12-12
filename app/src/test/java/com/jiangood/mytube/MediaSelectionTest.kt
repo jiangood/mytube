@@ -66,6 +66,73 @@ class MediaSelectionTest {
     }
 
     @Test
+    fun offersEveryResolutionOnThePlayer() {
+        val qualities = listOf(
+            quality(1080),
+            quality(720),
+            quality(480),
+            quality(360),
+            quality(144),
+        )
+        assertEquals(listOf(0, 1, 2, 3, 4), MediaSelection.playerQualityIndices(qualities))
+    }
+
+    @Test
+    fun autoQualityUpgradesWhenThereIsEnoughBandwidth() {
+        val qualities = listOf(
+            quality(1080, bitrate = 5_000_000),
+            quality(720, bitrate = 3_000_000),
+            quality(480, bitrate = 1_500_000),
+            quality(360, bitrate = 800_000),
+        )
+        assertEquals(
+            0,
+            MediaSelection.autoQualityIndex(qualities, 10_000_000, currentIndex = 2),
+        )
+    }
+
+    @Test
+    fun autoQualityKeepsTheCurrentStreamWhileItStillFits() {
+        val qualities = listOf(
+            quality(1080, bitrate = 5_000_000),
+            quality(720, bitrate = 3_000_000),
+            quality(480, bitrate = 1_500_000),
+        )
+        assertEquals(
+            1,
+            MediaSelection.autoQualityIndex(qualities, 4_000_000, currentIndex = 1),
+        )
+    }
+
+    @Test
+    fun autoQualityDowngradesWhenTheCurrentStreamNoLongerFits() {
+        val qualities = listOf(
+            quality(1080, bitrate = 5_000_000),
+            quality(720, bitrate = 3_000_000),
+            quality(480, bitrate = 1_500_000),
+            quality(360, bitrate = 800_000),
+        )
+        assertEquals(
+            3,
+            MediaSelection.autoQualityIndex(qualities, 2_000_000, currentIndex = 1),
+        )
+        // Nothing fits: use the lowest resolution instead of stalling.
+        assertEquals(
+            3,
+            MediaSelection.autoQualityIndex(qualities, 500_000, currentIndex = 1),
+        )
+    }
+
+    @Test
+    fun autoQualityKeepsManualChoiceUntilBandwidthIsKnown() {
+        val qualities = listOf(quality(1080), quality(720), quality(480))
+        assertEquals(
+            2,
+            MediaSelection.autoQualityIndex(qualities, 0, currentIndex = 2),
+        )
+    }
+
+    @Test
     fun keepsOnlyTheBestAudioStreamPerLanguageAndKind() {
         val tracks = listOf(
             track("English original", "en", AudioTrackKind.ORIGINAL, 64),
