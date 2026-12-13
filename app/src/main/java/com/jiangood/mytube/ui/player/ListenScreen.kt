@@ -566,11 +566,7 @@ private fun ListenTrackInfo(
     Text(
         text = details.title,
         modifier = Modifier.padding(top = if (compact) 8.dp else 12.dp),
-        style = if (compact) {
-            MaterialTheme.typography.titleLarge
-        } else {
-            MaterialTheme.typography.headlineSmall
-        },
+        style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold,
         textAlign = TextAlign.Center,
         maxLines = maxTitleLines,

@@ -44,6 +44,8 @@ class BackupPayloadTest {
                     id = "task",
                     videoId = "dQw4w9WgXcQ",
                     title = "Download",
+                    uploadedAt = 1_700_000_000_000,
+                    uploadDate = "2023-11-14",
                     videoUrl = "https://example.com/video.mp4",
                     audioUrl = "https://example.com/audio.m4a",
                     status = DownloadStatus.COMPLETED,

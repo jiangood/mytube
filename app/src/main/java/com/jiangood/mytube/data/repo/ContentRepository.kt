@@ -4,11 +4,16 @@ import android.content.Context
 import com.jiangood.mytube.data.cache.CachedChannelPage
 import com.jiangood.mytube.data.cache.CachedPagedComments
 import com.jiangood.mytube.data.cache.CachedPagedVideos
+import com.jiangood.mytube.data.cache.CacheStats
 import com.jiangood.mytube.data.cache.CachedPlaylistPage
 import com.jiangood.mytube.data.cache.ContentCache
 import com.jiangood.mytube.data.cache.toCached
 import com.jiangood.mytube.data.cache.toModel
 import com.jiangood.mytube.data.extractor.Extractor
+import com.jiangood.mytube.data.extractor.channelFeedUrl
+import com.jiangood.mytube.data.extractor.parseChannelFeedTitles
+import com.jiangood.mytube.data.local.ContentStore
+import com.jiangood.mytube.data.local.MyTubeDatabase
 import com.jiangood.mytube.data.model.AudioTrack
 import com.jiangood.mytube.data.model.AudioTrackKind
 import com.jiangood.mytube.data.model.ChannelDetails
@@ -26,13 +31,17 @@ import com.jiangood.mytube.util.ChineseText
 import com.jiangood.mytube.util.withSimplifiedTitle
 import com.jiangood.mytube.util.YouTubeUrl
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.schabi.newpipe.extractor.Image
 import org.schabi.newpipe.extractor.MediaFormat
+import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.channel.ChannelInfo
 import org.schabi.newpipe.extractor.channel.tabs.ChannelTabInfo
@@ -49,12 +58,23 @@ import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.extractor.stream.VideoStream
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 class ContentRepository(context: Context) {
 
     private val appContext = context.applicationContext
 
-    private val cache = ContentCache(File(appContext.cacheDir, "content-cache"))
+    private val cache = ContentCache(
+        database = MyTubeDatabase.get(appContext),
+        legacyDirectory = File(appContext.cacheDir, "content-cache"),
+    )
+
+    private val local = ContentStore(MyTubeDatabase.get(appContext))
+
+    /** Refreshes stale pages without blocking the screen that is reading them. */
+    private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val refreshingKeys = ConcurrentHashMap.newKeySet<String>()
+    private val lastRefreshAt = ConcurrentHashMap<String, Long>()
 
     private val cacheJson = Json {
         ignoreUnknownKeys = true
@@ -66,19 +86,38 @@ class ContentRepository(context: Context) {
     }
 
     suspend fun trending(): List<VideoItem> = withContext(Dispatchers.IO) {
-        cached(
-            key = cacheKey("trending"),
-            ttlMillis = TTL_TRENDING,
-            decode = {
-                cacheJson.decodeFromString<List<VideoItem>>(it)
-                    .map { item -> item.withSimplifiedTitle() }
-            },
-            encode = { cacheJson.encodeToString(it) },
-        ) {
-            val extractor = Extractor.service.kioskList.defaultKioskExtractor
-            val info = KioskInfo.getInfo(extractor)
-            info.relatedItems.filterIsInstance<StreamInfoItem>().map(::toVideoItem)
+        val key = cacheKey("trending")
+        val localItems = local.feedVideos("trending").map { it.withSimplifiedTitle() }
+        if (localItems.isNotEmpty()) {
+            refreshIfStale(key) { fetchTrending(key) }
+            return@withContext localItems
         }
+        // Entries written before the relational tables existed are still read
+        // from the payload cache and promoted on first access.
+        readCache(key, allowStale = true)?.let { raw ->
+            val page = runCatching {
+                cacheJson.decodeFromString<List<VideoItem>>(raw)
+            }.getOrNull()
+            if (!page.isNullOrEmpty()) {
+                val items = page.map { it.withSimplifiedTitle() }
+                runCatching { local.replaceFeed("trending", items) }
+                refreshIfStale(key) { fetchTrending(key) }
+                return@withContext items
+            }
+        }
+        fetchTrending(key)
+    }
+
+    private suspend fun fetchTrending(key: String): List<VideoItem> {
+        val extractor = Extractor.service.kioskList.defaultKioskExtractor
+        val info = KioskInfo.getInfo(extractor)
+        val items = info.relatedItems
+            .filterIsInstance<StreamInfoItem>()
+            .map(::toVideoItem)
+            .map { it.withSimplifiedTitle() }
+        writeCache(key, cacheJson.encodeToString(items), TTL_TRENDING, "trending")
+        runCatching { local.replaceFeed("trending", items) }
+        return items
     }
 
     suspend fun search(query: String, filter: String? = null, page: Any? = null): PagedVideos =
@@ -88,26 +127,50 @@ class ContentRepository(context: Context) {
             val handler = service.searchQHFactory.fromQuery(query, filters, null)
             if (page is Page) {
                 val more = SearchInfo.getMoreItems(service, handler, page)
-                PagedVideos(
-                    items = more.items.filterIsInstance<StreamInfoItem>().map(::toVideoItem),
-                    nextPage = more.nextPage,
-                )
+                val items = more.items.filterIsInstance<StreamInfoItem>().map(::toVideoItem)
+                runCatching { local.appendSearchResults(query.trim(), filter, items) }
+                PagedVideos(items = items, nextPage = more.nextPage)
             } else {
-                cached(
-                    key = cacheKey("search", query.trim(), filter ?: "all"),
-                    ttlMillis = TTL_SEARCH,
-                    decode = { cacheJson.decodeFromString<CachedPagedVideos>(it).toModel() },
-                    encode = { cacheJson.encodeToString(it.toCached()) },
-                ) {
-                    val info = SearchInfo.getInfo(service, handler)
-                    PagedVideos(
-                        items = info.relatedItems.filterIsInstance<StreamInfoItem>()
-                            .map(::toVideoItem),
-                        nextPage = info.nextPage,
+                val key = cacheKey("search", query.trim(), filter ?: "all")
+                val cachedPage = readCache(key, allowStale = true)?.let { raw ->
+                    runCatching {
+                        cacheJson.decodeFromString<CachedPagedVideos>(raw)
+                    }.getOrNull()
+                }
+                val localItems = local.searchVideos(query.trim(), filter)
+                    .map { it.withSimplifiedTitle() }
+                if (localItems.isNotEmpty()) {
+                    refreshIfStale(key) { fetchSearch(key, query, filter) }
+                    return@withContext PagedVideos(
+                        items = localItems,
+                        nextPage = cachedPage?.nextPage?.toPage(),
                     )
                 }
+                if (cachedPage != null && cachedPage.items.isNotEmpty()) {
+                    val model = cachedPage.toModel()
+                    runCatching { local.replaceSearchResults(query.trim(), filter, model.items) }
+                    refreshIfStale(key) { fetchSearch(key, query, filter) }
+                    return@withContext model
+                }
+                fetchSearch(key, query, filter)
             }
         }
+
+    private suspend fun fetchSearch(key: String, query: String, filter: String?): PagedVideos {
+        val service = Extractor.service
+        val filters = listOfNotNull(filter?.takeIf { it.isNotBlank() && it != "all" })
+        val handler = service.searchQHFactory.fromQuery(query, filters, null)
+        val info = SearchInfo.getInfo(service, handler)
+        val page = PagedVideos(
+            items = info.relatedItems
+                .filterIsInstance<StreamInfoItem>()
+                .map(::toVideoItem),
+            nextPage = info.nextPage,
+        )
+        writeCache(key, cacheJson.encodeToString(page.toCached()), TTL_SEARCH, "search")
+        runCatching { local.replaceSearchResults(query.trim(), filter, page.items) }
+        return page
+    }
 
     suspend fun suggestions(query: String): List<String> = withContext(Dispatchers.IO) {
         if (query.isBlank()) {
@@ -116,6 +179,7 @@ class ContentRepository(context: Context) {
             cached(
                 key = cacheKey("suggestions", query.trim()),
                 ttlMillis = TTL_SUGGESTIONS,
+                kind = "suggestions",
                 decode = { cacheJson.decodeFromString<List<String>>(it) },
                 encode = { cacheJson.encodeToString(it) },
             ) {
@@ -125,9 +189,11 @@ class ContentRepository(context: Context) {
     }
 
     suspend fun video(videoId: String): VideoDetails = withContext(Dispatchers.IO) {
-        cached(
+        val details = cached(
             key = cacheKey("video", videoId),
             ttlMillis = TTL_VIDEO,
+            kind = "video",
+            entityId = videoId,
             // Stream URLs are signed and expire, so a cached copy is only
             // reused while every URL it contains still has time left.
             allowStale = false,
@@ -137,6 +203,10 @@ class ContentRepository(context: Context) {
         ) {
             loadVideo(videoId)
         }
+        // Mirror the metadata and related videos into the relational tables so
+        // search history, related lists and downloads all share one local copy.
+        runCatching { local.saveVideoDetails(details) }
+        details
     }
 
     private fun loadVideo(videoId: String): VideoDetails {
@@ -168,7 +238,14 @@ class ContentRepository(context: Context) {
     }
 
     suspend fun videoItem(videoId: String): VideoItem {
-        val details = video(videoId)
+        val details = try {
+            video(videoId)
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            // Searching a pasted link still works offline when the video was
+            // seen in a feed, channel or search result before.
+            return local.video(videoId) ?: throw error
+        }
         return VideoItem(
             videoId = details.videoId,
             title = details.title,
@@ -186,18 +263,83 @@ class ContentRepository(context: Context) {
 
     suspend fun channel(channelId: String, forceRefresh: Boolean = false): ChannelPage =
         withContext(Dispatchers.IO) {
-            cached(
-                key = cacheKey("channel", channelId),
-                ttlMillis = TTL_CHANNEL,
-                forceRefresh = forceRefresh,
-                decode = { cacheJson.decodeFromString<CachedChannelPage>(it).toModel() },
-                encode = { cacheJson.encodeToString(it.toCached()) },
-            ) {
-                loadChannel(channelId)
+            val key = cacheKey("channel-v2", channelId)
+            if (forceRefresh) {
+                return@withContext try {
+                    fetchChannel(key, channelId, forceRefresh = true)
+                } catch (error: Exception) {
+                    if (error is CancellationException) throw error
+                    // A failed refresh should not replace a usable offline copy
+                    // with an error screen.
+                    localChannelPage(channelId, key) ?: throw error
+                }
             }
+            localChannelPage(channelId, key)?.let { page ->
+                refreshIfStale(key) { fetchChannel(key, channelId, forceRefresh = false) }
+                return@withContext page
+            }
+            readCachedChannelPage(key)?.let { cached ->
+                val page = cached.toModel()
+                storeChannelPage(channelId, page)
+                refreshIfStale(key) { fetchChannel(key, channelId, forceRefresh = false) }
+                return@withContext page
+            }
+            fetchChannel(key, channelId, forceRefresh = true)
         }
 
-    private fun loadChannel(channelId: String): ChannelPage {
+    private suspend fun localChannelPage(channelId: String, key: String): ChannelPage? {
+        val details = local.channel(channelId)
+        val videos = local.channelVideos(channelId).map { it.withSimplifiedTitle() }
+        val cached = readCachedChannelPage(key)
+        // A channel row may only contain the uploader summary stored with a
+        // video. That is not a full channel page yet, so fall through to the
+        // network instead of showing an empty video list.
+        if (details == null && videos.isEmpty()) return null
+        if (videos.isEmpty() && cached == null) return null
+        return ChannelPage(
+            details = details ?: ChannelDetails(
+                channelId = channelId,
+                name = "",
+                avatarUrl = null,
+                bannerUrl = null,
+                subscriberCount = 0,
+                description = "",
+            ),
+            videos = videos,
+            nextPage = cached?.nextPage?.toPage(),
+        )
+    }
+
+    private suspend fun fetchChannel(
+        key: String,
+        channelId: String,
+        forceRefresh: Boolean,
+    ): ChannelPage {
+        val page = loadChannel(channelId, forceRefresh)
+        writeCache(
+            key = key,
+            payload = cacheJson.encodeToString(page.toCached()),
+            ttlMillis = TTL_CHANNEL,
+            kind = "channel",
+            entityId = channelId,
+        )
+        storeChannelPage(channelId, page)
+        return page
+    }
+
+    private fun storeChannelPage(channelId: String, page: ChannelPage) {
+        runCatching {
+            local.saveChannel(page.details)
+            local.replaceChannelVideos(channelId, page.videos)
+        }
+    }
+
+    private suspend fun readCachedChannelPage(key: String): CachedChannelPage? =
+        readCache(key, allowStale = true)?.let { raw ->
+            runCatching { cacheJson.decodeFromString<CachedChannelPage>(raw) }.getOrNull()
+        }
+
+    private suspend fun loadChannel(channelId: String, forceRefresh: Boolean): ChannelPage {
         val service = Extractor.service
         val url = YouTubeUrl.channelUrl(channelId)
         val info = ChannelInfo.getInfo(service, url)
@@ -221,7 +363,11 @@ class ContentRepository(context: Context) {
         val videos = ChannelTabInfo.getInfo(service, tab)
         return ChannelPage(
             details = details,
-            videos = videos.relatedItems.filterIsInstance<StreamInfoItem>().map(::toVideoItem),
+            videos = withOriginalTitles(
+                videos.relatedItems.filterIsInstance<StreamInfoItem>().map(::toVideoItem),
+                channelId,
+                forceRefresh,
+            ),
             nextPage = videos.nextPage,
         )
     }
@@ -243,8 +389,14 @@ class ContentRepository(context: Context) {
                     "",
                 )
                 val more = ChannelTabInfo.getMoreItems(service, handler, page)
+                val items = withOriginalTitles(
+                    more.items.filterIsInstance<StreamInfoItem>().map(::toVideoItem),
+                    channelId,
+                    forceRefresh,
+                )
+                runCatching { local.appendChannelVideos(channelId, items) }
                 PagedVideos(
-                    items = more.items.filterIsInstance<StreamInfoItem>().map(::toVideoItem),
+                    items = items,
                     nextPage = more.nextPage,
                 )
             } else {
@@ -258,66 +410,195 @@ class ContentRepository(context: Context) {
             }
         }
 
+    /**
+     * Channel listings are auto-translated into English because the extractor
+     * pins InnerTube requests to `en-GB`. The channel feed keeps the original
+     * title, which is what the player shows, so prefer it whenever the feed
+     * covers a listed video.
+     */
+    private suspend fun withOriginalTitles(
+        videos: List<VideoItem>,
+        channelId: String,
+        forceRefresh: Boolean,
+    ): List<VideoItem> {
+        if (videos.isEmpty()) return videos
+        val titles = runCatching { channelFeedTitles(channelId, forceRefresh) }
+            .onFailure { AppLog.w(TAG, "Channel feed failed for $channelId", it) }
+            .getOrDefault(emptyMap())
+        if (titles.isEmpty()) return videos
+        return videos.map { video ->
+            val original = titles[video.videoId]?.takeIf { it.isNotBlank() }
+            if (original == null) {
+                video
+            } else {
+                video.copy(title = ChineseText.toSimplified(original))
+            }
+        }
+    }
+
+    private suspend fun channelFeedTitles(
+        channelId: String,
+        forceRefresh: Boolean,
+    ): Map<String, String> = cached(
+        key = cacheKey("channel-feed", channelId),
+        ttlMillis = TTL_CHANNEL_FEED,
+        kind = "channel-feed",
+        entityId = channelId,
+        forceRefresh = forceRefresh,
+        decode = { cacheJson.decodeFromString<Map<String, String>>(it) },
+        encode = { cacheJson.encodeToString(it) },
+    ) {
+        val response = NewPipe.getDownloader().get(channelFeedUrl(channelId))
+        if (response.responseCode() == 200) {
+            parseChannelFeedTitles(response.responseBody())
+        } else {
+            emptyMap()
+        }
+    }
+
     suspend fun playlist(playlistId: String, page: Any? = null): PlaylistPage =
         withContext(Dispatchers.IO) {
+            val key = cacheKey("playlist", playlistId)
             val url = "https://www.youtube.com/playlist?list=$playlistId"
             if (page is Page) {
                 val more = PlaylistInfo.getMoreItems(Extractor.service, url, page)
+                val items = more.items.filterIsInstance<StreamInfoItem>().map(::toVideoItem)
+                runCatching { local.appendPlaylistVideos(playlistId, items) }
                 PlaylistPage(
-                    items = more.items.filterIsInstance<StreamInfoItem>().map(::toVideoItem),
+                    items = items,
                     nextPage = more.nextPage,
                 )
             } else {
-                cached(
-                    key = cacheKey("playlist", playlistId),
-                    ttlMillis = TTL_PLAYLIST,
-                    decode = { cacheJson.decodeFromString<CachedPlaylistPage>(it).toModel() },
-                    encode = { cacheJson.encodeToString(it.toCached()) },
-                ) {
-                    val info = PlaylistInfo.getInfo(Extractor.service, url)
-                    PlaylistPage(
-                        details = PlaylistDetails(
-                            playlistId = playlistId,
-                            name = info.name.orEmpty(),
-                            uploader = info.uploaderName,
-                            uploaderId = YouTubeUrl.channelId(info.uploaderUrl),
-                            thumbnailUrl = info.thumbnails.bestUrl(),
-                            streamCount = info.streamCount,
-                            description = info.description.content.orEmpty(),
-                        ),
-                        items = info.relatedItems.filterIsInstance<StreamInfoItem>()
-                            .map(::toVideoItem),
-                        nextPage = info.nextPage,
-                    )
+                localPlaylistPage(playlistId, key)?.let { localPage ->
+                    refreshIfStale(key) { fetchPlaylist(key, playlistId, url) }
+                    return@withContext localPage
                 }
+                readCachedPlaylistPage(key)?.let { cached ->
+                    val model = cached.toModel()
+                    storePlaylistPage(playlistId, model)
+                    refreshIfStale(key) { fetchPlaylist(key, playlistId, url) }
+                    return@withContext model
+                }
+                fetchPlaylist(key, playlistId, url)
             }
+        }
+
+    private suspend fun localPlaylistPage(playlistId: String, key: String): PlaylistPage? {
+        val details = local.playlist(playlistId)
+        val items = local.playlistVideos(playlistId).map { it.withSimplifiedTitle() }
+        if (details == null && items.isEmpty()) return null
+        return PlaylistPage(
+            details = details,
+            items = items,
+            nextPage = readCachedPlaylistPage(key)?.nextPage?.toPage(),
+        )
+    }
+
+    private suspend fun fetchPlaylist(
+        key: String,
+        playlistId: String,
+        url: String,
+    ): PlaylistPage {
+        val info = PlaylistInfo.getInfo(Extractor.service, url)
+        val page = PlaylistPage(
+            details = PlaylistDetails(
+                playlistId = playlistId,
+                name = info.name.orEmpty(),
+                uploader = info.uploaderName,
+                uploaderId = YouTubeUrl.channelId(info.uploaderUrl),
+                thumbnailUrl = info.thumbnails.bestUrl(),
+                streamCount = info.streamCount,
+                description = info.description.content.orEmpty(),
+            ),
+            items = info.relatedItems
+                .filterIsInstance<StreamInfoItem>()
+                .map(::toVideoItem),
+            nextPage = info.nextPage,
+        )
+        writeCache(
+            key = key,
+            payload = cacheJson.encodeToString(page.toCached()),
+            ttlMillis = TTL_PLAYLIST,
+            kind = "playlist",
+            entityId = playlistId,
+        )
+        storePlaylistPage(playlistId, page)
+        return page
+    }
+
+    private fun storePlaylistPage(playlistId: String, page: PlaylistPage) {
+        runCatching {
+            page.details?.let(local::savePlaylist)
+            local.replacePlaylistVideos(playlistId, page.items)
+        }
+    }
+
+    private suspend fun readCachedPlaylistPage(key: String): CachedPlaylistPage? =
+        readCache(key, allowStale = true)?.let { raw ->
+            runCatching { cacheJson.decodeFromString<CachedPlaylistPage>(raw) }.getOrNull()
         }
 
     suspend fun comments(videoId: String, page: Any? = null): PagedComments =
         withContext(Dispatchers.IO) {
             val url = YouTubeUrl.watchUrl(videoId)
+            val key = cacheKey("comments", videoId)
             if (page is Page) {
                 val more = CommentsInfo.getMoreItems(Extractor.service, url, page)
+                val items = more.items
+                    .filterIsInstance<CommentsInfoItem>()
+                    .map(::toCommentItem)
+                runCatching { local.appendComments(videoId, items) }
                 PagedComments(
-                    items = more.items.filterIsInstance<CommentsInfoItem>().map(::toCommentItem),
+                    items = items,
                     nextPage = more.nextPage,
                 )
             } else {
-                cached(
-                    key = cacheKey("comments", videoId),
-                    ttlMillis = TTL_COMMENTS,
-                    decode = { cacheJson.decodeFromString<CachedPagedComments>(it).toModel() },
-                    encode = { cacheJson.encodeToString(it.toCached()) },
-                ) {
-                    val info = CommentsInfo.getInfo(Extractor.service, url)
-                    PagedComments(
-                        items = info.relatedItems.filterIsInstance<CommentsInfoItem>()
-                            .map(::toCommentItem),
-                        nextPage = info.nextPage,
-                        commentsDisabled = info.isCommentsDisabled,
+                val commentsDisabled = local.commentsState(videoId)
+                if (commentsDisabled != null) {
+                    refreshIfStale(key) { fetchComments(key, videoId, url) }
+                    return@withContext PagedComments(
+                        items = local.comments(videoId),
+                        nextPage = readCachedComments(key)?.nextPage?.toPage(),
+                        commentsDisabled = commentsDisabled,
                     )
                 }
+                readCachedComments(key)?.let { cached ->
+                    val model = cached.toModel()
+                    runCatching { local.replaceComments(videoId, model.items, model.commentsDisabled) }
+                    refreshIfStale(key) { fetchComments(key, videoId, url) }
+                    return@withContext model
+                }
+                fetchComments(key, videoId, url)
             }
+        }
+
+    private suspend fun fetchComments(
+        key: String,
+        videoId: String,
+        url: String,
+    ): PagedComments {
+        val info = CommentsInfo.getInfo(Extractor.service, url)
+        val page = PagedComments(
+            items = info.relatedItems
+                .filterIsInstance<CommentsInfoItem>()
+                .map(::toCommentItem),
+            nextPage = info.nextPage,
+            commentsDisabled = info.isCommentsDisabled,
+        )
+        writeCache(
+            key = key,
+            payload = cacheJson.encodeToString(page.toCached()),
+            ttlMillis = TTL_COMMENTS,
+            kind = "comments",
+            entityId = videoId,
+        )
+        runCatching { local.replaceComments(videoId, page.items, page.commentsDisabled) }
+        return page
+    }
+
+    private suspend fun readCachedComments(key: String): CachedPagedComments? =
+        readCache(key, allowStale = true)?.let { raw ->
+            runCatching { cacheJson.decodeFromString<CachedPagedComments>(raw) }.getOrNull()
         }
 
     private fun toVideoItem(item: StreamInfoItem): VideoItem {
@@ -470,6 +751,8 @@ class ContentRepository(context: Context) {
     private suspend fun <T> cached(
         key: String,
         ttlMillis: Long,
+        kind: String,
+        entityId: String? = null,
         forceRefresh: Boolean = false,
         allowStale: Boolean = true,
         isUsable: (T) -> Boolean = { true },
@@ -486,7 +769,7 @@ class ContentRepository(context: Context) {
 
         return try {
             val fresh = load()
-            writeCache(key, encode(fresh), ttlMillis)
+            writeCache(key, encode(fresh), ttlMillis, kind, entityId)
             fresh
         } catch (error: Exception) {
             if (error is CancellationException) throw error
@@ -515,13 +798,152 @@ class ContentRepository(context: Context) {
             null
         }
 
-    private suspend fun writeCache(key: String, payload: String, ttlMillis: Long) {
+    /**
+     * When a local page is already on screen, a stale copy is refreshed in the
+     * background so the next visit (or the next app start) sees newer data
+     * without ever making the current screen wait for the network.
+     */
+    private suspend fun refreshIfStale(key: String, refresh: suspend () -> Unit) {
+        if (readCache(key) != null) return
+        val now = System.currentTimeMillis()
+        val last = lastRefreshAt[key] ?: 0L
+        if (now - last < REFRESH_COOLDOWN_MS) return
+        if (!refreshingKeys.add(key)) return
+        lastRefreshAt[key] = now
+        background.launch {
+            try {
+                refresh()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                AppLog.w(TAG, "Background refresh failed for $key", error)
+            } finally {
+                refreshingKeys.remove(key)
+            }
+        }
+    }
+
+    private suspend fun writeCache(
+        key: String,
+        payload: String,
+        ttlMillis: Long,
+        kind: String = "",
+        entityId: String? = null,
+        pinned: Boolean = false,
+    ) {
         try {
-            cache.write(key, payload, ttlMillis)
+            cache.write(key, payload, ttlMillis, kind, entityId, pinned)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
             AppLog.w(TAG, "Cache write failed for $key", error)
+        }
+    }
+
+    /**
+     * Keeps everything needed to watch [details] offline: the metadata
+     * (description, related videos, stream info) and the first page of
+     * comments. These rows are pinned, so clearing normal cached pages keeps
+     * them for downloaded videos.
+     */
+    suspend fun cacheForOffline(details: VideoDetails) = withContext(Dispatchers.IO) {
+        val normalized = details.withSimplifiedTitle()
+        val videoKey = cacheKey("video", details.videoId)
+        writeCache(
+            key = videoKey,
+            payload = cacheJson.encodeToString(normalized),
+            ttlMillis = TTL_VIDEO,
+            kind = "video",
+            entityId = details.videoId,
+            pinned = true,
+        )
+        runCatching { local.saveVideoDetails(normalized) }
+        pinKey(videoKey)
+        prefetchCommentsForOffline(details.videoId)
+    }
+
+    /**
+     * Makes sure a downloaded video still has pinned metadata and comments,
+     * for example after the queue was restored or the first prefetch failed.
+     */
+    suspend fun ensureOfflineData(videoId: String) = withContext(Dispatchers.IO) {
+        val videoKey = cacheKey("video", videoId)
+        if (readCache(videoKey, allowStale = true) == null) {
+            runCatching { video(videoId) }
+        }
+        pinKey(videoKey)
+        prefetchCommentsForOffline(videoId)
+    }
+
+    /**
+     * Pins whatever offline rows already exist for a downloaded video without
+     * asking the network. Used when the download queue is restored after an
+     * upgrade so migrated cache entries are protected from a manual clear.
+     */
+    suspend fun pinExistingOfflineData(videoId: String) = withContext(Dispatchers.IO) {
+        pinKey(cacheKey("video", videoId))
+        pinKey(cacheKey("comments", videoId))
+    }
+
+    private suspend fun prefetchCommentsForOffline(videoId: String) {
+        val commentsKey = cacheKey("comments", videoId)
+        runCatching { comments(videoId) }
+            .onFailure { error -> AppLog.w(TAG, "Could not cache comments for $videoId", error) }
+        pinKey(commentsKey)
+    }
+
+    private suspend fun pinKey(key: String, pinned: Boolean = true) {
+        runCatching {
+            if (pinned) cache.pin(key) else cache.unpin(key)
+        }.onFailure { error -> AppLog.w(TAG, "Could not update cache pin for $key", error) }
+    }
+
+    /**
+     * Returns cached video metadata even when its signed stream URLs expired.
+     * A downloaded file is played from local storage, so the stale stream URLs
+     * are harmless while the title, description, related videos and comments
+     * are still valuable offline.
+     */
+    suspend fun cachedVideo(videoId: String): VideoDetails? = withContext(Dispatchers.IO) {
+        val raw = readCache(cacheKey("video", videoId), allowStale = true)
+            ?: return@withContext null
+        runCatching { cacheJson.decodeFromString<VideoDetails>(raw).withSimplifiedTitle() }
+            .getOrNull()
+    }
+
+    /**
+     * Called when the last download of a video is removed. The data is kept on
+     * disk; it simply becomes eligible for a later manual cache clear.
+     */
+    suspend fun releaseOfflineData(videoId: String) = withContext(Dispatchers.IO) {
+        pinKey(cacheKey("video", videoId), pinned = false)
+        pinKey(cacheKey("comments", videoId), pinned = false)
+    }
+
+    suspend fun clearCache(includePinned: Boolean = false): Int = withContext(Dispatchers.IO) {
+        try {
+            val keep = if (includePinned) emptySet() else cache.pinnedEntityIds()
+            val deleted = cache.clear(includePinned)
+            // The relational copy is local data too; clear it with the pages,
+            // but keep what downloaded videos need for offline playback.
+            local.clear(keep)
+            deleted
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            AppLog.w(TAG, "Cache clear failed", error)
+            0
+        }
+    }
+
+    suspend fun cacheStats(): CacheStats = withContext(Dispatchers.IO) {
+        try {
+            cache.stats()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            AppLog.w(TAG, "Cache stats failed", error)
+            CacheStats()
         }
     }
 
@@ -557,9 +979,11 @@ class ContentRepository(context: Context) {
         const val TTL_SUGGESTIONS = 12 * 60 * 60_000L
         const val TTL_VIDEO = 15 * 60_000L
         const val TTL_CHANNEL = 30 * 60_000L
+        const val TTL_CHANNEL_FEED = 30 * 60_000L
         const val TTL_PLAYLIST = 30 * 60_000L
         const val TTL_COMMENTS = 10 * 60_000L
 
         const val URL_EXPIRY_MARGIN_MS = 60_000L
+        const val REFRESH_COOLDOWN_MS = 60_000L
     }
 }

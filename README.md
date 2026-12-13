@@ -75,7 +75,8 @@ builds the debug APK on pushes and pull requests.
 ## Architecture
 
 + `app/src/main/java/com/jiangood/mytube/data` — NewPipeExtractor bridge,
-  repositories, DataStore and download pipeline
+  repositories, the SQLite local database, DataStore settings and download
+  pipeline
 + `app/src/main/java/com/jiangood/mytube/playback` — Media3 session service,
   playback state, listen mode and sleep timer
 + `app/src/main/java/com/jiangood/mytube/cast` — DLNA discovery, local media

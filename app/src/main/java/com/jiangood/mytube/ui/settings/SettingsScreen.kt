@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.core.net.toUri
 import android.os.LocaleList
+import android.text.format.Formatter
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -35,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -51,11 +53,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jiangood.mytube.BuildConfig
 import com.jiangood.mytube.R
+import com.jiangood.mytube.data.cache.CacheStats
 import com.jiangood.mytube.data.local.AppSettings
 import com.jiangood.mytube.data.local.AppThemeMode
 import com.jiangood.mytube.data.local.BackupPayload
 import com.jiangood.mytube.data.local.LibraryData
 import com.jiangood.mytube.data.local.blocklistSize
+import com.jiangood.mytube.ui.rememberContentRepository
 import com.jiangood.mytube.ui.rememberDownloadRepository
 import com.jiangood.mytube.ui.rememberLibraryRepository
 import com.jiangood.mytube.ui.rememberSettingsRepository
@@ -79,6 +83,7 @@ fun SettingsScreen(
     val settingsRepository = rememberSettingsRepository()
     val libraryRepository = rememberLibraryRepository()
     val downloadRepository = rememberDownloadRepository()
+    val contentRepository = rememberContentRepository()
     val settings by settingsRepository.settings.collectAsStateWithLifecycle(
         initialValue = AppSettings(),
     )
@@ -96,9 +101,15 @@ fun SettingsScreen(
 
     var showThemeDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
+    var showClearCacheDialog by remember { mutableStateOf(false) }
+    var cacheStats by remember { mutableStateOf(CacheStats()) }
     var pendingRestore by remember { mutableStateOf<Uri?>(null) }
     var maxDownloads by remember(settings.maxConcurrentDownloads) {
         mutableFloatStateOf(settings.maxConcurrentDownloads.toFloat())
+    }
+
+    LaunchedEffect(Unit) {
+        cacheStats = contentRepository.cacheStats()
     }
 
     fun restoreFrom(uri: Uri) {
@@ -291,6 +302,26 @@ fun SettingsScreen(
                 )
             }
 
+            item { SectionTitle(stringResource(R.string.storage)) }
+            item {
+                SettingsClick(
+                    title = stringResource(R.string.cached_data),
+                    value = if (cacheStats.entries == 0) {
+                        stringResource(R.string.cached_data_empty)
+                    } else {
+                        stringResource(
+                            R.string.cached_data_summary,
+                            Formatter.formatShortFileSize(
+                                context,
+                                cacheStats.databaseBytes.takeIf { it > 0 } ?: cacheStats.bytes,
+                            ),
+                            cacheStats.entries,
+                        )
+                    },
+                    onClick = { showClearCacheDialog = true },
+                )
+            }
+
             item { SectionTitle(stringResource(R.string.backup_restore)) }
             item {
                 SettingsClick(
@@ -383,6 +414,37 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { pendingRestore = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
+    if (showClearCacheDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearCacheDialog = false },
+            title = { Text(stringResource(R.string.clear_cache_title)) },
+            text = { Text(stringResource(R.string.clear_cache_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showClearCacheDialog = false
+                        scope.launch {
+                            contentRepository.clearCache(includePinned = false)
+                            cacheStats = contentRepository.cacheStats()
+                            Toast.makeText(
+                                context,
+                                R.string.cache_cleared,
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    },
+                ) {
+                    Text(stringResource(R.string.clear_cache))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearCacheDialog = false }) {
                     Text(stringResource(R.string.cancel))
                 }
             },

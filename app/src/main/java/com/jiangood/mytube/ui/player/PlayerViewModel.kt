@@ -44,11 +44,17 @@ class PlayerViewModel(
         if (videoId.isBlank() && local == null) return
         viewModelScope.launch {
             // A downloaded file can be played offline, so start from the saved
-            // download metadata and only upgrade to the network details (view
-            // count, related videos and so on) when they are available.
-            val fallback = local?.let { uri ->
-                findDownload(uri)?.toVideoDetails()
+            // download metadata and the pinned offline copy (title, related
+            // videos, comments and so on). Only upgrade to the network details
+            // when they are available.
+            val download = local?.let { uri -> findDownload(uri) }
+            val downloadFallback = download?.toVideoDetails()
+            val cachedFallback = if (local != null) {
+                runCatching { repository.cachedVideo(videoId) }.getOrNull()
+            } else {
+                null
             }
+            val fallback = cachedFallback ?: downloadFallback
             _state.value = PlayerUiState(videoId = videoId, details = fallback, loading = true)
             runCatching { repository.video(videoId) }
                 .onSuccess { details ->
@@ -60,6 +66,12 @@ class PlayerViewModel(
                             errorReason = PlayerFailureReason.Unknown,
                             errorDetail = null,
                         )
+                    }
+                    // Opening a downloaded video refreshes and pins the offline
+                    // copy (including comments) for older downloads that were
+                    // created before the local database existed.
+                    if (local != null) {
+                        runCatching { repository.cacheForOffline(details) }
                     }
                 }
                 .onFailure { error ->
@@ -179,7 +191,8 @@ class PlayerViewModel(
         uploaderSubscriberCount = 0,
         viewCount = 0,
         likeCount = 0,
-        uploadDate = null,
+        uploadDate = uploadDate,
+        uploadedAt = uploadedAt,
         thumbnailUrl = thumbnailUrl,
         durationSeconds = 0,
         qualities = emptyList(),

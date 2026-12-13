@@ -112,6 +112,14 @@
     <string name="download_settings">Downloads</string>
     <string name="max_simultaneous_downloads">Maximum simultaneous downloads</string>
     <string name="in_app_updates">In-app updates</string>
+    <string name="storage">Storage</string>
+    <string name="cached_data">Cached data</string>
+    <string name="cached_data_empty">No cached data</string>
+    <string name="cached_data_summary">%1$s · %2$d entries</string>
+    <string name="clear_cache">Clear cache</string>
+    <string name="clear_cache_title">Clear cached data?</string>
+    <string name="clear_cache_message">This removes cached YouTube pages, comments and search results. Data saved for downloaded videos is kept so they still work offline.</string>
+    <string name="cache_cleared">Cache cleared</string>
     <string name="backup_restore">Backup and restore</string>
     <string name="backup">Back up</string>
     <string name="restore">Restore</string>

@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+### Storage
+- Cached YouTube data now lives in a local SQLite database instead of JSON
+  files in the cache directory. Expired entries are no longer deleted
+  automatically; they stay available as offline fallbacks, and only an explicit
+  clear removes them.
+- Fetched feed, channel, playlist, search, video and comment data is also
+  mirrored into relational tables. Screens render the local rows first and
+  refresh stale pages in the background, so navigation and app starts do not
+  wait for the network.
+- Videos under a channel, related videos and comments are now queryable rows in
+  the local database. The library (favorites, history, subscriptions, blocked
+  channels and playback progress) moved from a DataStore JSON blob to the same
+  database.
+- Downloading a video pins its metadata, related videos and the first page of
+  comments for offline playback. Removing the last download only unpins that
+  data; clearing the cache explicitly keeps it for videos that are still
+  downloaded.
+- Settings shows the cached data size and offers a manual clear that keeps the
+  offline data of downloaded videos.
+
 ## 2.17.0
 
 ### Player

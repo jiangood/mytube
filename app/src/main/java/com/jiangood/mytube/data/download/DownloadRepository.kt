@@ -69,6 +69,10 @@ data class DownloadTask(
     val title: String,
     val uploader: String? = null,
     val thumbnailUrl: String? = null,
+    /** Publish time of the video, so a download keeps it for offline playback. */
+    val uploadedAt: Long? = null,
+    /** Textual upload date from YouTube, used when [uploadedAt] is missing. */
+    val uploadDate: String? = null,
     val qualityLabel: String = "",
     val videoUrl: String,
     val audioUrl: String? = null,
@@ -235,6 +239,8 @@ class DownloadRepository(
             title = details.title,
             uploader = details.uploader,
             thumbnailUrl = details.thumbnailUrl,
+            uploadedAt = details.uploadedAt,
+            uploadDate = details.uploadDate,
             qualityLabel = quality.label,
             videoUrl = quality.videoUrl,
             audioUrl = quality.audioUrl,
@@ -263,6 +269,9 @@ class DownloadRepository(
         }
         if (skipped) return
         timeoutPaused = false
+        contentRepository?.let { content ->
+            scope.launch { runCatching { content.cacheForOffline(details) } }
+        }
         persist()
         start()
     }
@@ -385,6 +394,8 @@ class DownloadRepository(
                         title = details.title,
                         uploader = details.uploader,
                         thumbnailUrl = details.thumbnailUrl,
+                        uploadedAt = details.uploadedAt,
+                        uploadDate = details.uploadDate,
                         qualityLabel = quality.label,
                         videoUrl = quality.videoUrl,
                         audioUrl = quality.audioUrl,
@@ -470,6 +481,7 @@ class DownloadRepository(
         scope.launch {
             while (runningTasks.contains(id)) delay(50)
             clearTempFiles(id)
+            releaseOfflineDataIfUnused(task.videoId)
         }
     }
 
@@ -488,6 +500,20 @@ class DownloadRepository(
         }
         finished.forEach { clearTempFiles(it.id) }
         persist()
+        finished.map { it.videoId }.distinct().forEach(::releaseOfflineDataIfUnused)
+    }
+
+    /**
+     * Offline metadata is pinned while any copy of the video is downloaded.
+     * Removing the last copy only unpins it, so the user can still clear the
+     * cache explicitly later.
+     */
+    private fun releaseOfflineDataIfUnused(videoId: String) {
+        val content = contentRepository ?: return
+        if (_tasks.value.any { it.videoId == videoId && it.status == DownloadStatus.COMPLETED }) {
+            return
+        }
+        scope.launch { runCatching { content.releaseOfflineData(videoId) } }
     }
 
     fun start() {
@@ -600,6 +626,17 @@ class DownloadRepository(
             _tasks.update { current ->
                 val currentIds = current.mapTo(HashSet()) { it.id }
                 current + restored.filter { it.id !in currentIds }
+            }
+            contentRepository?.let { content ->
+                restored
+                    .filter { it.status == DownloadStatus.COMPLETED }
+                    .map { it.videoId }
+                    .distinct()
+                    .forEach { videoId ->
+                        scope.launch {
+                            runCatching { content.pinExistingOfflineData(videoId) }
+                        }
+                    }
             }
             _ready.value = true
             persist()
@@ -916,6 +953,12 @@ class DownloadRepository(
                 waitingForNetwork = false,
             )
         }
+        // A finished download is the best moment to store comments and other
+        // related data for offline playback, even if the first prefetch at
+        // enqueue time hit a rate limit.
+        contentRepository?.let { content ->
+            scope.launch { runCatching { content.ensureOfflineData(task.videoId) } }
+        }
     }
 
     private suspend fun downloadStream(
@@ -1190,6 +1233,8 @@ class DownloadRepository(
             audioUrl = audioUrl,
             qualityLabel = quality.label,
             itag = quality.itag,
+            uploadedAt = details.uploadedAt ?: task.uploadedAt,
+            uploadDate = details.uploadDate ?: task.uploadDate,
             urlsRefreshedAt = System.currentTimeMillis(),
         )
     }
@@ -1202,6 +1247,8 @@ class DownloadRepository(
                 qualityLabel = task.qualityLabel,
                 itag = task.itag,
                 audioTrackLabel = task.audioTrackLabel,
+                uploadedAt = task.uploadedAt,
+                uploadDate = task.uploadDate,
                 urlsRefreshedAt = task.urlsRefreshedAt,
             )
         }
