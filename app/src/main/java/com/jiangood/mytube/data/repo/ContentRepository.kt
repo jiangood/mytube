@@ -22,6 +22,8 @@ import com.jiangood.mytube.data.model.VideoDetails
 import com.jiangood.mytube.data.model.VideoItem
 import com.jiangood.mytube.data.model.VideoQuality
 import com.jiangood.mytube.util.AppLog
+import com.jiangood.mytube.util.ChineseText
+import com.jiangood.mytube.util.withSimplifiedTitle
 import com.jiangood.mytube.util.YouTubeUrl
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -67,7 +69,10 @@ class ContentRepository(context: Context) {
         cached(
             key = cacheKey("trending"),
             ttlMillis = TTL_TRENDING,
-            decode = { cacheJson.decodeFromString<List<VideoItem>>(it) },
+            decode = {
+                cacheJson.decodeFromString<List<VideoItem>>(it)
+                    .map { item -> item.withSimplifiedTitle() }
+            },
             encode = { cacheJson.encodeToString(it) },
         ) {
             val extractor = Extractor.service.kioskList.defaultKioskExtractor
@@ -127,7 +132,7 @@ class ContentRepository(context: Context) {
             // reused while every URL it contains still has time left.
             allowStale = false,
             isUsable = ::hasPlayableUrls,
-            decode = { cacheJson.decodeFromString<VideoDetails>(it) },
+            decode = { cacheJson.decodeFromString<VideoDetails>(it).withSimplifiedTitle() },
             encode = { cacheJson.encodeToString(it) },
         ) {
             loadVideo(videoId)
@@ -140,7 +145,7 @@ class ContentRepository(context: Context) {
         val qualities = buildQualities(info.videoStreams, info.videoOnlyStreams, audioTracks)
         return VideoDetails(
             videoId = videoId,
-            title = info.name.orEmpty(),
+            title = ChineseText.toSimplified(info.name.orEmpty()),
             description = info.description?.content.orEmpty(),
             uploader = info.uploaderName,
             uploaderId = YouTubeUrl.channelId(info.uploaderUrl),
@@ -319,7 +324,7 @@ class ContentRepository(context: Context) {
         val id = YouTubeUrl.videoId(item.url).orEmpty()
         return VideoItem(
             videoId = id,
-            title = item.name.orEmpty(),
+            title = ChineseText.toSimplified(item.name.orEmpty()),
             uploader = item.uploaderName,
             uploaderId = YouTubeUrl.channelId(item.uploaderUrl),
             uploaderAvatarUrl = item.uploaderAvatars.bestUrl(),

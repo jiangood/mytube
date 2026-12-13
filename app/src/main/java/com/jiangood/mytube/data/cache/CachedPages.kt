@@ -8,6 +8,7 @@ import com.jiangood.mytube.data.model.PagedVideos
 import com.jiangood.mytube.data.model.PlaylistDetails
 import com.jiangood.mytube.data.model.PlaylistPage
 import com.jiangood.mytube.data.model.VideoItem
+import com.jiangood.mytube.util.withSimplifiedTitle
 import kotlinx.serialization.Serializable
 import org.schabi.newpipe.extractor.Page
 import java.util.Base64
@@ -55,7 +56,8 @@ data class CachedPagedVideos(
 
 fun PagedVideos.toCached() = CachedPagedVideos(items, nextPage.toCachedPage())
 
-fun CachedPagedVideos.toModel() = PagedVideos(items, nextPage?.toPage())
+fun CachedPagedVideos.toModel() =
+    PagedVideos(items.map { it.withSimplifiedTitle() }, nextPage?.toPage())
 
 @Serializable
 data class CachedChannelPage(
@@ -66,7 +68,11 @@ data class CachedChannelPage(
 
 fun ChannelPage.toCached() = CachedChannelPage(details, videos, nextPage.toCachedPage())
 
-fun CachedChannelPage.toModel() = ChannelPage(details, videos, nextPage?.toPage())
+fun CachedChannelPage.toModel() = ChannelPage(
+    details,
+    videos.map { it.withSimplifiedTitle() },
+    nextPage?.toPage(),
+)
 
 @Serializable
 data class CachedPlaylistPage(
@@ -77,7 +83,11 @@ data class CachedPlaylistPage(
 
 fun PlaylistPage.toCached() = CachedPlaylistPage(details, items, nextPage.toCachedPage())
 
-fun CachedPlaylistPage.toModel() = PlaylistPage(details, items, nextPage?.toPage())
+fun CachedPlaylistPage.toModel() = PlaylistPage(
+    details,
+    items.map { it.withSimplifiedTitle() },
+    nextPage?.toPage(),
+)
 
 @Serializable
 data class CachedPagedComments(

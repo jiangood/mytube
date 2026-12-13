@@ -23,6 +23,7 @@ import com.jiangood.mytube.data.local.SettingsRepository
 import com.jiangood.mytube.data.model.VideoDetails
 import com.jiangood.mytube.data.model.VideoQuality
 import com.jiangood.mytube.data.repo.ContentRepository
+import com.jiangood.mytube.util.ChineseText
 import com.jiangood.mytube.util.MediaSelection
 import com.jiangood.mytube.util.YouTubeUrl
 import kotlinx.coroutines.CancellationException
@@ -145,7 +146,9 @@ class DownloadStore(private val context: Context) {
 
     suspend fun load(): List<DownloadTask> {
         val raw = context.downloadDataStore.data.first()[key] ?: return emptyList()
-        return runCatching { json.decodeFromString<List<DownloadTask>>(raw) }.getOrDefault(emptyList())
+        return runCatching { json.decodeFromString<List<DownloadTask>>(raw) }
+            .getOrDefault(emptyList())
+            .map { it.copy(title = ChineseText.toSimplified(it.title)) }
     }
 
     suspend fun save(tasks: List<DownloadTask>) {

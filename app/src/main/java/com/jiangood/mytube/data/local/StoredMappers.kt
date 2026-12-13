@@ -1,10 +1,11 @@
 package com.jiangood.mytube.data.local
 
 import com.jiangood.mytube.data.model.VideoItem
+import com.jiangood.mytube.util.ChineseText
 
 fun StoredVideo.toVideoItem() = VideoItem(
     videoId = videoId,
-    title = title,
+    title = ChineseText.toSimplified(title),
     uploader = uploader,
     uploaderId = uploaderId,
     uploaderAvatarUrl = uploaderAvatarUrl,
