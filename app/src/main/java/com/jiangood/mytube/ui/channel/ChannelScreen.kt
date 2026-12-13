@@ -26,10 +26,8 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -60,6 +58,7 @@ import com.jiangood.mytube.R
 import com.jiangood.mytube.data.local.LibraryData
 import com.jiangood.mytube.data.model.ChannelDetails
 import com.jiangood.mytube.ui.Feedback
+import com.jiangood.mytube.ui.components.CompactTabRow
 import com.jiangood.mytube.ui.components.ErrorView
 import com.jiangood.mytube.ui.components.LoadingView
 import com.jiangood.mytube.ui.components.VideoCard
@@ -213,19 +212,15 @@ fun ChannelScreen(
                     )
                 }
                 stickyHeader {
-                    Surface(tonalElevation = 2.dp) {
-                        PrimaryTabRow(selectedTabIndex = tab) {
-                            Tab(
-                                selected = tab == 0,
-                                onClick = { tab = 0 },
-                                text = { Text(stringResource(R.string.videos)) },
-                            )
-                            Tab(
-                                selected = tab == 1,
-                                onClick = { tab = 1 },
-                                text = { Text(stringResource(R.string.channel_about)) },
-                            )
-                        }
+                    Surface(tonalElevation = 1.dp) {
+                        CompactTabRow(
+                            titles = listOf(
+                                stringResource(R.string.videos),
+                                stringResource(R.string.channel_about),
+                            ),
+                            selectedIndex = tab,
+                            onSelected = { tab = it },
+                        )
                     }
                 }
                 if (tab == 0) {

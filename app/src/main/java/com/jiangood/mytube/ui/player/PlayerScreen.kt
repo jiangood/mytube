@@ -77,11 +77,9 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -164,6 +162,7 @@ import com.jiangood.mytube.playback.PlaybackService
 import com.jiangood.mytube.playback.PlaybackStateHolder
 import com.jiangood.mytube.playback.SleepTimer
 import com.jiangood.mytube.ui.cast.CastSheet
+import com.jiangood.mytube.ui.components.CompactTabRow
 import com.jiangood.mytube.ui.components.DownloadOptionsSheet
 import com.jiangood.mytube.ui.components.HtmlText
 import com.jiangood.mytube.ui.components.audioTrackDescription
@@ -849,19 +848,15 @@ private fun PlayerContent(
                     }
                 }
                 stickyHeader {
-                    Surface(tonalElevation = 2.dp) {
-                        PrimaryTabRow(selectedTabIndex = selectedTab) {
-                            Tab(
-                                selected = selectedTab == 0,
-                                onClick = { selectTab(0) },
-                                text = { Text(stringResource(R.string.comments)) },
-                            )
-                            Tab(
-                                selected = selectedTab == 1,
-                                onClick = { selectTab(1) },
-                                text = { Text(stringResource(R.string.related)) },
-                            )
-                        }
+                    Surface(tonalElevation = 1.dp) {
+                        CompactTabRow(
+                            titles = listOf(
+                                stringResource(R.string.comments),
+                                stringResource(R.string.related),
+                            ),
+                            selectedIndex = selectedTab,
+                            onSelected = ::selectTab,
+                        )
                     }
                 }
                 if (selectedTab == 0) {

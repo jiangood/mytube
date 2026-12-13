@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Home
+- Favorites is now the last home tab, after the feed, channels and downloads.
+
+### Changed
+- Tabs on second-level screens (channel videos/about, player comments/related
+  and the downloads active/completed split) are compact pill labels instead of
+  full-width tab bars, so they take less vertical space and leave more room for
+  content.
+
 ## 2.20.0
 
 ### Home

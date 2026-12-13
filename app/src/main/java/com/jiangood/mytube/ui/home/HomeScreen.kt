@@ -134,7 +134,7 @@ fun HomeScreen(
                             )
                         }
                     }
-                    if (tab == 3) {
+                    if (tab == 2) {
                         if (downloadsSubTab == 0) {
                             if (stoppableDownloads.isNotEmpty()) {
                                 IconButton(onClick = downloadRepository::pauseAll) {
@@ -195,17 +195,17 @@ fun HomeScreen(
                 Tab(
                     selected = tab == 1,
                     onClick = { tab = 1 },
-                    text = { HomeTabLabel(R.string.favorites) },
+                    text = { HomeTabLabel(R.string.subscriptions) },
                 )
                 Tab(
                     selected = tab == 2,
                     onClick = { tab = 2 },
-                    text = { HomeTabLabel(R.string.subscriptions) },
+                    text = { HomeTabLabel(R.string.nav_downloads) },
                 )
                 Tab(
                     selected = tab == 3,
                     onClick = { tab = 3 },
-                    text = { HomeTabLabel(R.string.nav_downloads) },
+                    text = { HomeTabLabel(R.string.favorites) },
                 )
             }
             when (tab) {
@@ -240,7 +240,18 @@ fun HomeScreen(
                         }
                     }
                 }
-                1 -> VideoList(
+                1 -> SubscriptionList(
+                    subscriptions = libraryData.subscriptions,
+                    onChannelClick = onChannelClick,
+                )
+                2 -> DownloadsTab(
+                    tasks = downloadTasks,
+                    repository = downloadRepository,
+                    subTab = downloadsSubTab,
+                    onSubTabChange = { downloadsSubTab = it },
+                    onOpen = onDownloadOpen,
+                )
+                3 -> VideoList(
                     videos = libraryData.favorites,
                     emptyText = stringResource(R.string.no_favorites),
                     progress = libraryData.progress,
@@ -253,17 +264,6 @@ fun HomeScreen(
                             libraryRepository.toggleFavorite(video.toVideoItem())
                         }
                     },
-                )
-                2 -> SubscriptionList(
-                    subscriptions = libraryData.subscriptions,
-                    onChannelClick = onChannelClick,
-                )
-                3 -> DownloadsTab(
-                    tasks = downloadTasks,
-                    repository = downloadRepository,
-                    subTab = downloadsSubTab,
-                    onSubTabChange = { downloadsSubTab = it },
-                    onOpen = onDownloadOpen,
                 )
             }
         }

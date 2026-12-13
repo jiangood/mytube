@@ -31,8 +31,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SecondaryTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -56,6 +54,7 @@ import com.jiangood.mytube.data.download.DownloadRepository
 import com.jiangood.mytube.data.download.DownloadStatus
 import com.jiangood.mytube.data.download.DownloadTask
 import com.jiangood.mytube.ui.cast.CastSheet
+import com.jiangood.mytube.ui.components.CompactTabRow
 import com.jiangood.mytube.ui.components.DownloadOptionsSheet
 import com.jiangood.mytube.ui.components.EmptyView
 import com.jiangood.mytube.ui.requestNotificationPermission
@@ -83,18 +82,14 @@ fun DownloadsTab(
     val completedLabel = stringResource(R.string.downloads_tab_completed)
 
     Column(modifier = modifier.fillMaxSize()) {
-        SecondaryTabRow(selectedTabIndex = subTab) {
-            Tab(
-                selected = subTab == 0,
-                onClick = { onSubTabChange(0) },
-                text = { Text("$activeLabel (${activeTasks.size})") },
-            )
-            Tab(
-                selected = subTab == 1,
-                onClick = { onSubTabChange(1) },
-                text = { Text("$completedLabel (${completedTasks.size})") },
-            )
-        }
+        CompactTabRow(
+            titles = listOf(
+                "$activeLabel (${activeTasks.size})",
+                "$completedLabel (${completedTasks.size})",
+            ),
+            selectedIndex = subTab,
+            onSelected = onSubTabChange,
+        )
         if (visibleTasks.isEmpty()) {
             EmptyView(
                 text = stringResource(
