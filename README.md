@@ -8,6 +8,8 @@ data.
 ## Features
 
 + Subscription feed with a chronological, adaptive video grid and pull-to-refresh
++ Home and library combined into one screen with top tabs for the feed,
+  favorites and subscriptions
 + Search with suggestions, filters, pagination and a clear action, including
   pasted YouTube video and playlist links
 + Channels with Videos/About tabs, and playlists with cover, author and count
@@ -17,7 +19,7 @@ data.
 + next and picture-in-picture
 + Background playback, picture-in-picture and a global mini player with progress
 + Listen mode with playback speed and a sleep timer (including end of video)
-+ Favorites, watch history, subscriptions, watched-progress indicators and resume
++ Favorites, subscriptions, watched-progress indicators and resume
 + Channel blacklist with quick blocking from the video menu; blocked channels
 + are hidden from search results and recommendations
 + Download queue with foreground notifications, video + audio muxing and

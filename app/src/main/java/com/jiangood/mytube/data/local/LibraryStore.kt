@@ -23,8 +23,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 // Kept only to migrate the JSON blob written by older versions. New data goes
-// into MyTubeDatabase, where favorites, history, subscriptions and blocked
-// channels are ordinary queryable rows.
+// into MyTubeDatabase, where favorites, subscriptions and blocked channels are
+// ordinary queryable rows.
 private val Context.libraryDataStore by preferencesDataStore(name = "mytube_library")
 
 @Serializable
@@ -55,7 +55,6 @@ data class StoredChannel(
 @Serializable
 data class LibraryData(
     val favorites: List<StoredVideo> = emptyList(),
-    val history: List<StoredVideo> = emptyList(),
     val subscriptions: List<StoredChannel> = emptyList(),
     val progress: Map<String, Long> = emptyMap(),
     val blockedChannels: List<StoredChannel> = emptyList(),
@@ -138,7 +137,6 @@ class LibraryStore(private val context: Context) {
         val db = database.readableDatabase
         return LibraryData(
             favorites = readVideos(db, KIND_FAVORITE),
-            history = readVideos(db, KIND_HISTORY),
             subscriptions = readChannels(db, KIND_SUBSCRIPTION),
             progress = readProgress(db),
             blockedChannels = readChannels(db, KIND_BLOCKED),
@@ -229,7 +227,6 @@ class LibraryStore(private val context: Context) {
         db.beginTransaction()
         try {
             syncVideos(db, KIND_FAVORITE, current.favorites, next.favorites)
-            syncVideos(db, KIND_HISTORY, current.history, next.history)
             syncChannels(db, KIND_SUBSCRIPTION, current.subscriptions, next.subscriptions)
             syncChannels(db, KIND_BLOCKED, current.blockedChannels, next.blockedChannels)
             syncProgress(db, current.progress, next.progress)
@@ -374,14 +371,12 @@ class LibraryStore(private val context: Context) {
 
     private fun LibraryData.isEmpty(): Boolean =
         favorites.isEmpty() &&
-            history.isEmpty() &&
             subscriptions.isEmpty() &&
             progress.isEmpty() &&
             blockedChannels.isEmpty()
 
     private companion object {
         const val KIND_FAVORITE = "favorite"
-        const val KIND_HISTORY = "history"
         const val KIND_SUBSCRIPTION = "subscription"
         const val KIND_BLOCKED = "blocked"
     }
@@ -410,24 +405,6 @@ class LibraryRepository(private val store: LibraryStore) {
                 )
             }
         }
-    }
-
-    suspend fun addHistory(details: VideoDetails) {
-        addHistory(details.toStoredVideo())
-    }
-
-    suspend fun addHistory(video: StoredVideo) {
-        store.update { current ->
-            val without = current.history.filterNot { it.videoId == video.videoId }
-            current.copy(
-                history = (listOf(video.copy(addedAt = System.currentTimeMillis())) + without)
-                    .take(200),
-            )
-        }
-    }
-
-    suspend fun clearHistory() {
-        store.update { it.copy(history = emptyList()) }
     }
 
     suspend fun removeFavorite(videoId: String) {

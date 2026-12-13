@@ -245,15 +245,6 @@ fun SettingsScreen(
 
             item { SectionTitle(stringResource(R.string.nav_library)) }
             item {
-                SettingsSwitch(
-                    title = stringResource(R.string.watch_history),
-                    checked = settings.watchHistory,
-                    onCheckedChange = {
-                        scope.launch { settingsRepository.setWatchHistory(it) }
-                    },
-                )
-            }
-            item {
                 SettingsClick(
                     title = stringResource(R.string.blacklist),
                     value = libraryData.blocklistSize().let { count ->

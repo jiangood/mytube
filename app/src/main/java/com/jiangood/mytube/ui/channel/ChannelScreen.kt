@@ -17,9 +17,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -36,6 +37,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -87,6 +90,7 @@ fun ChannelScreen(
     val isBlocked = libraryData.blockedChannels.any { it.channelId == channelId }
     val favoriteIds = libraryData.favorites.mapTo(mutableSetOf()) { it.videoId }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var menuExpanded by remember { mutableStateOf(false) }
     val blockedMessage = stringResource(R.string.blocked)
     val unblockedMessage = stringResource(R.string.unblocked)
     val undoLabel = stringResource(R.string.undo)
@@ -122,36 +126,52 @@ fun ChannelScreen(
                     )
                 },
                 actions = {
-                    IconButton(
-                        onClick = {
-                            Feedback.run {
-                                if (isBlocked) {
-                                    library.unblockChannel(channelId)
-                                    Feedback.show(unblockedMessage)
-                                } else {
-                                    library.blockChannel(
-                                        channelId,
-                                        state.name,
-                                        state.avatarUrl,
+                    Box {
+                        IconButton(onClick = { menuExpanded = true }) {
+                            Icon(
+                                imageVector = Icons.Outlined.MoreVert,
+                                contentDescription = stringResource(R.string.more),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false },
+                        ) {
+                            // Blocking is rare, so it lives in the overflow menu
+                            // instead of a permanent top bar action.
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        stringResource(
+                                            if (isBlocked) {
+                                                R.string.unblock_channel
+                                            } else {
+                                                R.string.block_channel
+                                            },
+                                        ),
                                     )
-                                    Feedback.show(blockedMessage, undoLabel) {
-                                        library.unblockChannel(channelId)
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    Feedback.run {
+                                        if (isBlocked) {
+                                            library.unblockChannel(channelId)
+                                            Feedback.show(unblockedMessage)
+                                        } else {
+                                            library.blockChannel(
+                                                channelId,
+                                                state.name,
+                                                state.avatarUrl,
+                                            )
+                                            Feedback.show(blockedMessage, undoLabel) {
+                                                library.unblockChannel(channelId)
+                                            }
+                                        }
                                     }
-                                }
-                            }
-                        },
-                    ) {
-                        Icon(
-                            imageVector = if (isBlocked) Icons.Filled.Block else Icons.Outlined.Block,
-                            contentDescription = stringResource(
-                                if (isBlocked) R.string.unblock_channel else R.string.block_channel,
-                            ),
-                            tint = if (isBlocked) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                        )
+                                },
+                            )
+                        }
                     }
                 },
             )

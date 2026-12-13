@@ -25,11 +25,8 @@
     <string name="show_more">展开</string>
     <string name="audio_track">音轨</string>
     <string name="unknown_uploader">未知</string>
-    <string name="history">观看历史</string>
     <string name="favorites">收藏</string>
     <string name="subscriptions">订阅</string>
-    <string name="clear_history">清空历史</string>
-    <string name="no_history">还没有观看历史</string>
     <string name="no_favorites">还没有收藏</string>
     <string name="no_subscriptions">还没有订阅</string>
     <string name="remove">移除</string>
@@ -97,7 +94,6 @@
     <string name="auto_picture_in_picture">自动画中画</string>
     <string name="autoplay_next">自动播放下一个</string>
     <string name="autoplay_next_description">当前视频结束后自动播放第一个相关视频</string>
-    <string name="watch_history">观看历史</string>
     <string name="blacklist">黑名单</string>
     <string name="blacklist_description">被屏蔽的频道不会出现在搜索结果和推荐中。</string>
     <string name="blacklist_empty">黑名单还是空的</string>
@@ -189,8 +185,6 @@
     <string name="clear_completed">清除已结束</string>
     <string name="clear_finished_title">清除已结束的下载？</string>
     <string name="clear_finished_message">这将从列表中移除已完成、已暂停和失败的下载，已下载的视频仍保留在设备上。</string>
-    <string name="confirm_clear_history_title">清空观看历史？</string>
-    <string name="confirm_clear_history_message">这将从本设备删除你的观看历史。</string>
     <string name="confirm_restore_title">恢复备份？</string>
     <string name="confirm_restore_message">这将用所选备份替换当前的资料库和下载列表。</string>
     <string name="fullscreen">全屏</string>

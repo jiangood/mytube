@@ -69,6 +69,10 @@ class HomeViewModel(
         loadFeed(_state.value.subscriptions, forceRefresh = true)
     }
 
+    fun removeFavorite(videoId: String) {
+        viewModelScope.launch { libraryRepository.removeFavorite(videoId) }
+    }
+
     private fun loadFeed(subscriptions: List<StoredChannel>, forceRefresh: Boolean = false) {
         feedJob?.cancel()
         if (subscriptions.isEmpty()) {

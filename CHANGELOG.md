@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Home
+- Home and the library are now a single screen with top tabs for the
+  subscription feed, favorites and subscriptions. Settings moved to the home
+  app bar, and the separate library tab in the bottom bar is gone.
+- The favorites tab lists saved videos and removes one with a snackbar that
+  offers an undo.
+
+### Changed
+- Channel blocking moved from a permanent top bar button into an overflow menu,
+  since it is used far less than the back and refresh actions.
+
+### Removed
+- Watch history was removed, including its setting, library list and clear
+  action. The local database now drops the history rows during upgrade so no
+  stale entries remain on disk.
+
 ## 2.18.0
 
 ### Storage

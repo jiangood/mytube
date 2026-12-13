@@ -20,7 +20,6 @@ data class AppSettings(
     val language: String = "system",
     val backgroundPlayback: Boolean = true,
     val autoPictureInPicture: Boolean = true,
-    val watchHistory: Boolean = true,
     val autoPlayNext: Boolean = true,
     val maxConcurrentDownloads: Int = 3,
     val inAppUpdates: Boolean = true,
@@ -34,7 +33,6 @@ class SettingsRepository(private val context: Context) {
     private val keyLanguage = stringPreferencesKey("language")
     private val keyBackground = booleanPreferencesKey("background_playback")
     private val keyAutoPip = booleanPreferencesKey("auto_pip")
-    private val keyHistory = booleanPreferencesKey("watch_history")
     private val keyAutoPlayNext = booleanPreferencesKey("auto_play_next")
     private val keyMaxDownloads = intPreferencesKey("max_downloads")
     private val keyInAppUpdates = booleanPreferencesKey("in_app_updates")
@@ -50,7 +48,6 @@ class SettingsRepository(private val context: Context) {
             language = preferences[keyLanguage] ?: "system",
             backgroundPlayback = preferences[keyBackground] ?: true,
             autoPictureInPicture = preferences[keyAutoPip] ?: true,
-            watchHistory = preferences[keyHistory] ?: true,
             autoPlayNext = preferences[keyAutoPlayNext] ?: true,
             maxConcurrentDownloads = (preferences[keyMaxDownloads] ?: 3).coerceIn(1, 6),
             inAppUpdates = preferences[keyInAppUpdates] ?: true,
@@ -76,10 +73,6 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAutoPictureInPicture(enabled: Boolean) {
         context.settingsDataStore.edit { it[keyAutoPip] = enabled }
-    }
-
-    suspend fun setWatchHistory(enabled: Boolean) {
-        context.settingsDataStore.edit { it[keyHistory] = enabled }
     }
 
     suspend fun setAutoPlayNext(enabled: Boolean) {

@@ -28,24 +28,21 @@ object FlutterDataImporter {
         }.getOrNull() ?: return@withContext
 
         val favoriteJson = preferences.getString("flutter.newFavoriteVideos", null)
-        val historyJson = preferences.getString("flutter.watchHistory", null)
         val subscriptionJson = preferences.getString("flutter.subscriptions", null)
 
-        if (favoriteJson == null && historyJson == null && subscriptionJson == null) {
+        if (favoriteJson == null && subscriptionJson == null) {
             settingsRepository.markLegacyImportDone()
             return@withContext
         }
 
         val favorites = parseFavoriteVideos(favoriteJson)
-        val history = parseVideoArray(historyJson)
         val subscriptions = parseSubscriptions(subscriptionJson)
 
-        if (favorites.isNotEmpty() || history.isNotEmpty() || subscriptions.isNotEmpty()) {
+        if (favorites.isNotEmpty() || subscriptions.isNotEmpty()) {
             val existing = libraryRepository.data.first()
             libraryRepository.replaceAll(
                 existing.copy(
                     favorites = favorites,
-                    history = history,
                     subscriptions = subscriptions,
                 ),
             )
@@ -73,11 +70,6 @@ object FlutterDataImporter {
                 }
             }
 
-        if (preferences.contains("flutter.enableWatchHistory")) {
-            settingsRepository.setWatchHistory(
-                preferences.getBoolean("flutter.enableWatchHistory", true),
-            )
-        }
         if (preferences.contains("flutter.enableBackgroundListening")) {
             settingsRepository.setBackgroundPlayback(
                 preferences.getBoolean("flutter.enableBackgroundListening", true),
@@ -101,11 +93,6 @@ object FlutterDataImporter {
             val root = JSONObject(raw)
             parseArray(root.optJSONArray("favoriteVideos"))
         }.getOrDefault(emptyList())
-    }
-
-    private fun parseVideoArray(raw: String?): List<StoredVideo> {
-        if (raw.isNullOrBlank()) return emptyList()
-        return runCatching { parseArray(JSONArray(raw)) }.getOrDefault(emptyList())
     }
 
     private fun parseArray(array: JSONArray?): List<StoredVideo> {

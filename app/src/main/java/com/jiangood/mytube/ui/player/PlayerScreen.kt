@@ -468,12 +468,6 @@ private fun PlayerContent(
         NowPlaying.set(details, localUri?.takeIf { it.isNotBlank() })
     }
 
-    LaunchedEffect(details.videoId, settings.watchHistory) {
-        if (settings.watchHistory) {
-            library.addHistory(details)
-        }
-    }
-
     LaunchedEffect(details.videoId, startSeconds) {
         val saved = runCatching {
             library.data.first().progress[details.videoId]

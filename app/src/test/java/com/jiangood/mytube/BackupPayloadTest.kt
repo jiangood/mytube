@@ -31,9 +31,6 @@ class BackupPayloadTest {
                         addedAt = 123L,
                     ),
                 ),
-                history = listOf(
-                    StoredVideo(videoId = "abc", title = "History", addedAt = 124L),
-                ),
                 subscriptions = listOf(
                     StoredChannel(channelId = "UC123", name = "Channel", subscribedAt = 125L),
                 ),
@@ -59,7 +56,6 @@ class BackupPayloadTest {
         val decoded = json.decodeFromString<BackupPayload>(encoded)
 
         assertEquals(payload.library.favorites, decoded.library.favorites)
-        assertEquals(payload.library.history, decoded.library.history)
         assertEquals(payload.library.subscriptions, decoded.library.subscriptions)
         assertEquals(payload.library.progress, decoded.library.progress)
         assertEquals(payload.downloads, decoded.downloads)

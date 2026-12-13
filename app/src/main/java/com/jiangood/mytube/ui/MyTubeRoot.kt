@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -58,7 +57,6 @@ import com.jiangood.mytube.ui.channel.ChannelScreen
 import com.jiangood.mytube.ui.downloads.DownloadsScreen
 import com.jiangood.mytube.ui.home.HomeScreen
 import com.jiangood.mytube.ui.intro.IntroScreen
-import com.jiangood.mytube.ui.library.LibraryScreen
 import com.jiangood.mytube.ui.player.ListenScreen
 import com.jiangood.mytube.ui.playlist.PlaylistScreen
 import com.jiangood.mytube.ui.components.MiniPlayer
@@ -83,7 +81,6 @@ private data class RootDestination(
 private val rootDestinations = listOf(
     RootDestination("home", R.string.nav_home, Icons.Outlined.Home),
     RootDestination("downloads", R.string.nav_downloads, Icons.Outlined.Download),
-    RootDestination("library", R.string.nav_library, Icons.Outlined.VideoLibrary),
 )
 
 private const val PLAYER_ROUTE =
@@ -363,6 +360,7 @@ fun MyTubeRoot() {
                     onChannelClick = { channelId ->
                         openChannel(channelId)
                     },
+                    onSettingsClick = { navController.navigate("settings") },
                     onSearchClick = { navController.navigate("search") },
                 )
             }
@@ -374,19 +372,6 @@ fun MyTubeRoot() {
                             navController.navigate(playerRoute(task.videoId, uri))
                         }
                     },
-                    onSearchClick = { navController.navigate("search") },
-                )
-            }
-            composable("library") {
-                LibraryScreen(
-                    onVideoClick = { videoId ->
-                        PlaybackQueue.clear()
-                        navController.navigate("player/$videoId")
-                    },
-                    onChannelClick = { channelId ->
-                        openChannel(channelId)
-                    },
-                    onSettingsClick = { navController.navigate("settings") },
                     onSearchClick = { navController.navigate("search") },
                 )
             }

@@ -1,25 +1,45 @@
 package com.jiangood.mytube.ui.home
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -27,20 +47,28 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import coil.compose.AsyncImage
 import com.jiangood.mytube.R
+import com.jiangood.mytube.data.local.StoredChannel
+import com.jiangood.mytube.data.local.StoredVideo
+import com.jiangood.mytube.data.local.toVideoItem
+import com.jiangood.mytube.ui.Feedback
 import com.jiangood.mytube.ui.components.EmptyView
 import com.jiangood.mytube.ui.components.ErrorView
 import com.jiangood.mytube.ui.components.LoadingView
+import com.jiangood.mytube.ui.components.VideoCard
 import com.jiangood.mytube.ui.components.VideoGridFeed
 import com.jiangood.mytube.ui.components.VideoGridSkeleton
 import com.jiangood.mytube.ui.rememberContentRepository
 import com.jiangood.mytube.ui.rememberLibraryRepository
+import com.jiangood.mytube.ui.subscriberLabel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     onVideoClick: (String) -> Unit,
     onChannelClick: (String) -> Unit,
+    onSettingsClick: () -> Unit,
     onSearchClick: () -> Unit,
 ) {
     val contentRepository = rememberContentRepository()
@@ -52,22 +80,34 @@ fun HomeScreen(
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
     val libraryData by viewModel.libraryData.collectAsStateWithLifecycle()
+    val favoriteIds = libraryData.favorites.mapTo(mutableSetOf()) { it.videoId }
+    val removedFromFavorites = stringResource(R.string.removed_from_favorites)
+    val undoLabel = stringResource(R.string.undo)
+    var tab by rememberSaveable { mutableIntStateOf(0) }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
                 actions = {
-                    IconButton(onClick = viewModel::refresh) {
-                        Icon(
-                            Icons.Outlined.Refresh,
-                            contentDescription = stringResource(R.string.refresh),
-                        )
+                    if (tab == 0) {
+                        IconButton(onClick = viewModel::refresh) {
+                            Icon(
+                                Icons.Outlined.Refresh,
+                                contentDescription = stringResource(R.string.refresh),
+                            )
+                        }
                     }
                     IconButton(onClick = onSearchClick) {
                         Icon(
                             Icons.Outlined.Search,
                             contentDescription = stringResource(R.string.search),
+                        )
+                    }
+                    IconButton(onClick = onSettingsClick) {
+                        Icon(
+                            Icons.Outlined.Settings,
+                            contentDescription = stringResource(R.string.settings),
                         )
                     }
                 },
@@ -79,35 +119,73 @@ fun HomeScreen(
                 .fillMaxSize()
                 .padding(padding),
         ) {
-            when {
-                !state.loaded -> LoadingView()
-                state.subscriptions.isEmpty() -> WelcomeView(onSearch = onSearchClick)
-                else -> {
-                    PullToRefreshBox(
-                        isRefreshing = state.loading && state.feed.isNotEmpty(),
-                        onRefresh = viewModel::refresh,
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        when {
-                            state.loading && state.feed.isEmpty() -> VideoGridSkeleton()
-                            state.error && state.feed.isEmpty() -> ErrorView(
-                                message = stringResource(R.string.error_generic),
-                                onRetry = viewModel::refresh,
-                            )
-                            state.feed.isEmpty() -> EmptyView(
-                                text = stringResource(R.string.home_subscriptions_empty),
-                            )
-                            else -> VideoGridFeed(
-                                videos = state.feed,
-                                onVideoClick = onVideoClick,
-                                onChannelClick = onChannelClick,
-                                progress = libraryData.progress,
-                                favorites = libraryData.favorites
-                                    .mapTo(mutableSetOf()) { it.videoId },
-                            )
+            PrimaryTabRow(selectedTabIndex = tab) {
+                Tab(
+                    selected = tab == 0,
+                    onClick = { tab = 0 },
+                    text = { Text(stringResource(R.string.nav_home)) },
+                )
+                Tab(
+                    selected = tab == 1,
+                    onClick = { tab = 1 },
+                    text = { Text(stringResource(R.string.favorites)) },
+                )
+                Tab(
+                    selected = tab == 2,
+                    onClick = { tab = 2 },
+                    text = { Text(stringResource(R.string.subscriptions)) },
+                )
+            }
+            when (tab) {
+                0 -> {
+                    when {
+                        !state.loaded -> LoadingView()
+                        state.subscriptions.isEmpty() -> WelcomeView(onSearch = onSearchClick)
+                        else -> {
+                            PullToRefreshBox(
+                                isRefreshing = state.loading && state.feed.isNotEmpty(),
+                                onRefresh = viewModel::refresh,
+                                modifier = Modifier.fillMaxSize(),
+                            ) {
+                                when {
+                                    state.loading && state.feed.isEmpty() -> VideoGridSkeleton()
+                                    state.error && state.feed.isEmpty() -> ErrorView(
+                                        message = stringResource(R.string.error_generic),
+                                        onRetry = viewModel::refresh,
+                                    )
+                                    state.feed.isEmpty() -> EmptyView(
+                                        text = stringResource(R.string.home_subscriptions_empty),
+                                    )
+                                    else -> VideoGridFeed(
+                                        videos = state.feed,
+                                        onVideoClick = onVideoClick,
+                                        onChannelClick = onChannelClick,
+                                        progress = libraryData.progress,
+                                        favorites = favoriteIds,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
+                1 -> VideoList(
+                    videos = libraryData.favorites,
+                    emptyText = stringResource(R.string.no_favorites),
+                    progress = libraryData.progress,
+                    favoriteIds = favoriteIds,
+                    onVideoClick = onVideoClick,
+                    onChannelClick = onChannelClick,
+                    onRemove = { video ->
+                        viewModel.removeFavorite(video.videoId)
+                        Feedback.show(removedFromFavorites, undoLabel) {
+                            libraryRepository.toggleFavorite(video.toVideoItem())
+                        }
+                    },
+                )
+                else -> SubscriptionList(
+                    subscriptions = libraryData.subscriptions,
+                    onChannelClick = onChannelClick,
+                )
             }
         }
     }
@@ -139,6 +217,87 @@ private fun WelcomeView(onSearch: () -> Unit) {
             modifier = Modifier.padding(top = 20.dp),
         ) {
             Text(stringResource(R.string.search_hint))
+        }
+    }
+}
+
+@Composable
+private fun VideoList(
+    videos: List<StoredVideo>,
+    emptyText: String,
+    progress: Map<String, Long>,
+    favoriteIds: Set<String> = emptySet(),
+    onVideoClick: (String) -> Unit,
+    onChannelClick: (String) -> Unit,
+    onRemove: ((StoredVideo) -> Unit)? = null,
+) {
+    if (videos.isEmpty()) {
+        EmptyView(text = emptyText)
+        return
+    }
+    LazyColumn(modifier = Modifier.fillMaxSize()) {
+        items(videos, key = { it.videoId }) { video ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(modifier = Modifier.weight(1f)) {
+                    val durationMs = video.durationSeconds * 1000L
+                    val watched = progress[video.videoId]
+                        ?.takeIf { durationMs > 0 }
+                        ?.let { (it.toFloat() / durationMs).coerceIn(0f, 1f) }
+                    VideoCard(
+                        item = video.toVideoItem(),
+                        onClick = { onVideoClick(video.videoId) },
+                        onChannelClick = onChannelClick,
+                        watchedFraction = watched,
+                        isFavorite = video.videoId in favoriteIds,
+                    )
+                }
+                if (onRemove != null) {
+                    IconButton(onClick = { onRemove(video) }) {
+                        Icon(
+                            Icons.Outlined.Close,
+                            contentDescription = stringResource(R.string.remove),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SubscriptionList(
+    subscriptions: List<StoredChannel>,
+    onChannelClick: (String) -> Unit,
+) {
+    if (subscriptions.isEmpty()) {
+        EmptyView(text = stringResource(R.string.no_subscriptions))
+        return
+    }
+    LazyColumn(modifier = Modifier.fillMaxSize()) {
+        items(subscriptions, key = { it.channelId }) { channel ->
+            ListItem(
+                headlineContent = { Text(channel.name) },
+                supportingContent = {
+                    if (channel.subscriberCount > 0) {
+                        Text(subscriberLabel(channel.subscriberCount))
+                    }
+                },
+                leadingContent = {
+                    AsyncImage(
+                        model = channel.avatarUrl,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                        contentScale = ContentScale.Crop,
+                    )
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onChannelClick(channel.channelId) },
+            )
+            HorizontalDivider()
         }
     }
 }

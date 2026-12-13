@@ -245,6 +245,11 @@ class MyTubeDatabase private constructor(context: Context) :
         // screens. The CREATE statements are idempotent, so running onCreate
         // creates only what an older database is missing.
         if (oldVersion < 2) onCreate(db)
+        // Version 3 drops the watch history feature; remove the rows older
+        // versions left behind.
+        if (oldVersion < 3) {
+            db.delete(TABLE_LIBRARY_VIDEOS, "kind = ?", arrayOf("history"))
+        }
     }
 
     companion object {
@@ -264,7 +269,7 @@ class MyTubeDatabase private constructor(context: Context) :
         const val TABLE_COMMENTS_STATE = "comments_state"
 
         private const val DATABASE_NAME = "mytube.db"
-        private const val DATABASE_VERSION = 2
+        private const val DATABASE_VERSION = 3
 
         @Volatile
         private var instance: MyTubeDatabase? = null

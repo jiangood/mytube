@@ -27,11 +27,8 @@
     <string name="show_more">Show more</string>
     <string name="audio_track">Audio track</string>
     <string name="unknown_uploader">Unknown</string>
-    <string name="history">History</string>
     <string name="favorites">Favorites</string>
     <string name="subscriptions">Subscriptions</string>
-    <string name="clear_history">Clear history</string>
-    <string name="no_history">No watch history</string>
     <string name="no_favorites">No favorites yet</string>
     <string name="no_subscriptions">No subscriptions yet</string>
     <string name="remove">Remove</string>
@@ -99,7 +96,6 @@
     <string name="auto_picture_in_picture">Automatic picture-in-picture</string>
     <string name="autoplay_next">Autoplay next video</string>
     <string name="autoplay_next_description">Play the first related video when the current one ends</string>
-    <string name="watch_history">Watch history</string>
     <string name="blacklist">Blacklist</string>
     <string name="blacklist_description">Blocked channels are hidden from search results and recommendations.</string>
     <string name="blacklist_empty">Nothing blocked yet</string>
@@ -190,8 +186,6 @@
     <string name="clear_completed">Clear finished</string>
     <string name="clear_finished_title">Clear finished downloads?</string>
     <string name="clear_finished_message">This removes finished, paused and failed downloads from the list. Downloaded videos stay on this device.</string>
-    <string name="confirm_clear_history_title">Clear watch history?</string>
-    <string name="confirm_clear_history_message">This removes your watch history from this device.</string>
     <string name="confirm_restore_title">Restore backup?</string>
     <string name="confirm_restore_message">This replaces your library and download list with the selected backup.</string>
     <string name="fullscreen">Fullscreen</string>
