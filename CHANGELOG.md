@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.19.0
 
 ### Home
 - Home and the library are now a single screen with top tabs for the
