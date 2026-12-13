@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.18.0
 
 ### Storage
 - Cached YouTube data now lives in a local SQLite database instead of JSON
