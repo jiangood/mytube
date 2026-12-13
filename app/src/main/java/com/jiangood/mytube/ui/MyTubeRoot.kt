@@ -3,21 +3,12 @@ package com.jiangood.mytube.ui
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -31,11 +22,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -43,7 +32,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.jiangood.mytube.R
-import com.jiangood.mytube.data.download.DownloadStatus
 import com.jiangood.mytube.link.IntentRouter
 import com.jiangood.mytube.link.LinkRequest
 import com.jiangood.mytube.link.LinkServer
@@ -54,7 +42,6 @@ import com.jiangood.mytube.util.AppLog
 import com.jiangood.mytube.util.MediaSelection
 import com.jiangood.mytube.util.YouTubeUrl
 import com.jiangood.mytube.ui.channel.ChannelScreen
-import com.jiangood.mytube.ui.downloads.DownloadsScreen
 import com.jiangood.mytube.ui.home.HomeScreen
 import com.jiangood.mytube.ui.intro.IntroScreen
 import com.jiangood.mytube.ui.player.ListenScreen
@@ -71,17 +58,6 @@ import com.jiangood.mytube.ui.update.UpdatePromptState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.max
-
-private data class RootDestination(
-    val route: String,
-    val labelRes: Int,
-    val icon: ImageVector,
-)
-
-private val rootDestinations = listOf(
-    RootDestination("home", R.string.nav_home, Icons.Outlined.Home),
-    RootDestination("downloads", R.string.nav_downloads, Icons.Outlined.Download),
-)
 
 private const val PLAYER_ROUTE =
     "player/{videoId}?localUri={localUri}&startSeconds={startSeconds}"
@@ -107,7 +83,6 @@ fun MyTubeRoot() {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    val showBottomBar = rootDestinations.any { it.route == currentRoute }
     val context = LocalContext.current
     val contentRepository = rememberContentRepository()
     val downloadRepository = rememberDownloadRepository()
@@ -251,13 +226,6 @@ fun MyTubeRoot() {
     }
 
     val nowPlaying by com.jiangood.mytube.playback.NowPlaying.details.collectAsStateWithLifecycle()
-    val downloadTasks by downloadRepository.tasks.collectAsStateWithLifecycle()
-    val activeDownloads = downloadTasks.count {
-        it.status == DownloadStatus.QUEUED ||
-            it.status == DownloadStatus.DOWNLOADING ||
-            it.status == DownloadStatus.MUXING ||
-            it.status == DownloadStatus.SAVING
-    }
     val showMiniPlayer = nowPlaying != null &&
         currentRoute?.startsWith("player") != true &&
         currentRoute?.startsWith("listen") != true
@@ -290,9 +258,9 @@ fun MyTubeRoot() {
         snackbarHost = {
             SnackbarHost(
                 hostState = snackbarHostState,
-                // The bottom bar already clears the navigation bar when it is
-                // present; otherwise the snackbar needs to do it itself.
-                modifier = if (showBottomBar || showMiniPlayer) {
+                // The mini player already sits above the navigation bar; on its
+                // own the snackbar needs to clear the inset itself.
+                modifier = if (showMiniPlayer) {
                     Modifier
                 } else {
                     Modifier.navigationBarsPadding()
@@ -300,49 +268,14 @@ fun MyTubeRoot() {
             )
         },
         bottomBar = {
-            Column {
-                if (showMiniPlayer) {
-                    MiniPlayer(
-                        onOpen = { videoId, localUri ->
-                            navController.navigate(playerRoute(videoId, localUri))
-                        },
-                        onClose = { },
-                        navigationBarInset = !showBottomBar,
-                    )
-                }
-                if (showBottomBar) {
-                    NavigationBar {
-                    rootDestinations.forEach { destination ->
-                        val selected = currentRoute == destination.route
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = {
-                                navController.navigate(destination.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            icon = {
-                                if (destination.route == "downloads" && activeDownloads > 0) {
-                                    BadgedBox(
-                                        badge = {
-                                            Badge { Text(activeDownloads.toString()) }
-                                        },
-                                    ) {
-                                        Icon(destination.icon, contentDescription = null)
-                                    }
-                                } else {
-                                    Icon(destination.icon, contentDescription = null)
-                                }
-                            },
-                            label = { Text(stringResource(destination.labelRes)) },
-                        )
-                    }
-                }
-            }
+            if (showMiniPlayer) {
+                MiniPlayer(
+                    onOpen = { videoId, localUri ->
+                        navController.navigate(playerRoute(videoId, localUri))
+                    },
+                    onClose = { },
+                    navigationBarInset = true,
+                )
             }
         },
     ) { padding ->
@@ -362,17 +295,12 @@ fun MyTubeRoot() {
                     },
                     onSettingsClick = { navController.navigate("settings") },
                     onSearchClick = { navController.navigate("search") },
-                )
-            }
-            composable("downloads") {
-                DownloadsScreen(
-                    onOpen = { task ->
+                    onDownloadOpen = { task ->
                         task.outputUri?.let { uri ->
                             PlaybackQueue.clear()
                             navController.navigate(playerRoute(task.videoId, uri))
                         }
                     },
-                    onSearchClick = { navController.navigate("search") },
                 )
             }
             composable("settings") {

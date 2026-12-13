@@ -20,10 +20,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Cast
-import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -33,19 +31,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,131 +49,74 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.jiangood.mytube.R
 import com.jiangood.mytube.cast.CastMedia
+import com.jiangood.mytube.data.download.DownloadRepository
 import com.jiangood.mytube.data.download.DownloadStatus
 import com.jiangood.mytube.data.download.DownloadTask
 import com.jiangood.mytube.ui.cast.CastSheet
 import com.jiangood.mytube.ui.components.DownloadOptionsSheet
 import com.jiangood.mytube.ui.components.EmptyView
-import com.jiangood.mytube.ui.rememberDownloadRepository
 import com.jiangood.mytube.ui.requestNotificationPermission
 import com.jiangood.mytube.util.Formats
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DownloadsScreen(
-    onOpen: (DownloadTask) -> Unit = {},
-    onSearchClick: () -> Unit = {},
+fun DownloadsTab(
+    tasks: List<DownloadTask>,
+    repository: DownloadRepository,
+    subTab: Int,
+    onSubTabChange: (Int) -> Unit,
+    onOpen: (DownloadTask) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val repository = rememberDownloadRepository()
-    val tasks by repository.tasks.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var tab by rememberSaveable { mutableIntStateOf(0) }
 
     var redownloadTask by remember { mutableStateOf<DownloadTask?>(null) }
     var castTask by remember { mutableStateOf<DownloadTask?>(null) }
-    var showClearFinished by remember { mutableStateOf(false) }
-
-    LaunchedEffect(Unit) { repository.resume() }
 
     val activeTasks = tasks.filter { it.status != DownloadStatus.COMPLETED }
     val completedTasks = tasks.filter { it.status == DownloadStatus.COMPLETED }
-    val visibleTasks = if (tab == 0) activeTasks else completedTasks
-    val stoppableTasks = activeTasks.filter {
-        it.status == DownloadStatus.QUEUED ||
-            it.status == DownloadStatus.DOWNLOADING ||
-            (it.status == DownloadStatus.ERROR && it.waitingForNetwork)
-    }
-    val resumableTasks = activeTasks.filter {
-        it.status == DownloadStatus.CANCELED || it.status == DownloadStatus.ERROR
-    }
+    val visibleTasks = if (subTab == 0) activeTasks else completedTasks
     val activeLabel = stringResource(R.string.downloads_tab_active)
     val completedLabel = stringResource(R.string.downloads_tab_completed)
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.nav_downloads)) },
-                actions = {
-                    if (tab == 0) {
-                        if (stoppableTasks.isNotEmpty()) {
-                            IconButton(onClick = { repository.pauseAll() }) {
-                                Icon(
-                                    Icons.Filled.Pause,
-                                    contentDescription = stringResource(R.string.downloads_pause_all),
-                                )
-                            }
-                        }
-                        if (resumableTasks.isNotEmpty()) {
-                            IconButton(onClick = { repository.resumeAll() }) {
-                                Icon(
-                                    Icons.Filled.PlayArrow,
-                                    contentDescription = stringResource(R.string.downloads_resume_all),
-                                )
-                            }
-                        }
-                    }
-                    if (tab == 1 && completedTasks.isNotEmpty()) {
-                        IconButton(onClick = { showClearFinished = true }) {
-                            Icon(
-                                Icons.Outlined.DeleteSweep,
-                                contentDescription = stringResource(R.string.clear_completed),
-                            )
-                        }
-                    }
-                    IconButton(onClick = onSearchClick) {
-                        Icon(
-                            Icons.Outlined.Search,
-                            contentDescription = stringResource(R.string.search),
-                        )
-                    }
-                },
+    Column(modifier = modifier.fillMaxSize()) {
+        SecondaryTabRow(selectedTabIndex = subTab) {
+            Tab(
+                selected = subTab == 0,
+                onClick = { onSubTabChange(0) },
+                text = { Text("$activeLabel (${activeTasks.size})") },
             )
-        },
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-        ) {
-            PrimaryTabRow(selectedTabIndex = tab) {
-                Tab(
-                    selected = tab == 0,
-                    onClick = { tab = 0 },
-                    text = { Text("$activeLabel (${activeTasks.size})") },
-                )
-                Tab(
-                    selected = tab == 1,
-                    onClick = { tab = 1 },
-                    text = { Text("$completedLabel (${completedTasks.size})") },
-                )
-            }
-            if (visibleTasks.isEmpty()) {
-                EmptyView(
-                    text = stringResource(
-                        if (tab == 0) {
-                            R.string.downloads_empty_active
-                        } else {
-                            R.string.downloads_empty_completed
-                        },
-                    ),
-                )
-            } else {
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    items(visibleTasks, key = { it.id }) { task ->
-                        DownloadRow(
-                            task = task,
-                            onOpen = { onOpen(task) },
-                            onCancel = { repository.cancel(task.id) },
-                            onContinue = { repository.continueDownload(task.id) },
-                            onRedownload = { redownloadTask = task },
-                            onCast = { castTask = task },
-                            onRemove = { repository.remove(task.id) },
-                        )
-                    }
+            Tab(
+                selected = subTab == 1,
+                onClick = { onSubTabChange(1) },
+                text = { Text("$completedLabel (${completedTasks.size})") },
+            )
+        }
+        if (visibleTasks.isEmpty()) {
+            EmptyView(
+                text = stringResource(
+                    if (subTab == 0) {
+                        R.string.downloads_empty_active
+                    } else {
+                        R.string.downloads_empty_completed
+                    },
+                ),
+            )
+        } else {
+            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                items(visibleTasks, key = { it.id }) { task ->
+                    DownloadRow(
+                        task = task,
+                        onOpen = { onOpen(task) },
+                        onCancel = { repository.cancel(task.id) },
+                        onContinue = { repository.continueDownload(task.id) },
+                        onRedownload = { redownloadTask = task },
+                        onCast = { castTask = task },
+                        onRemove = { repository.remove(task.id) },
+                    )
                 }
             }
         }
@@ -208,32 +144,6 @@ fun DownloadsScreen(
                 redownloadTask = null
             },
             onDismiss = { redownloadTask = null },
-        )
-    }
-
-    if (showClearFinished) {
-        AlertDialog(
-            onDismissRequest = { showClearFinished = false },
-            title = { Text(stringResource(R.string.clear_finished_title)) },
-            text = { Text(stringResource(R.string.clear_finished_message)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showClearFinished = false
-                        repository.clearFinished()
-                    },
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error,
-                    ),
-                ) {
-                    Text(stringResource(R.string.clear_completed))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showClearFinished = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
         )
     }
 }

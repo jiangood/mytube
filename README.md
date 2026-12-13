@@ -8,8 +8,8 @@ data.
 ## Features
 
 + Subscription feed with a chronological, adaptive video grid and pull-to-refresh
-+ Home and library combined into one screen with top tabs for the feed,
-  favorites and subscriptions
++ Home with top tabs for the feed, favorites, channels and downloads, so all
+  top-level navigation lives on one screen without a bottom bar
 + Search with suggestions, filters, pagination and a clear action, including
   pasted YouTube video and playlist links
 + Channels with Videos/About tabs, and playlists with cover, author and count

@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Home
+- Downloads joined the home tab row next to the feed, favorites and channels,
+  so the bottom navigation bar is gone and every top-level destination lives
+  on one screen.
+- The downloads tab keeps its active/completed split, with the pause, resume
+  and clear-finished actions in the home app bar.
+
+### Changed
+- The English subscription tab label is now "Channels", which fits the
+  four-tab row without shrinking.
+
 ## 2.19.0
 
 ### Home

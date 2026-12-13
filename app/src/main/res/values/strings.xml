@@ -28,9 +28,10 @@
     <string name="audio_track">Audio track</string>
     <string name="unknown_uploader">Unknown</string>
     <string name="favorites">Favorites</string>
-    <string name="subscriptions">Subscriptions</string>
+    <!-- Short label so all four home tabs fit on a phone in one row. -->
+    <string name="subscriptions">Channels</string>
     <string name="no_favorites">No favorites yet</string>
-    <string name="no_subscriptions">No subscriptions yet</string>
+    <string name="no_subscriptions">No channels yet</string>
     <string name="remove">Remove</string>
     <string name="download">Download</string>
     <string name="download_quality">Choose quality</string>
