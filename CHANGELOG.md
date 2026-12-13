@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.20.0
 
 ### Home
 - Downloads joined the home tab row next to the feed, favorites and channels,
