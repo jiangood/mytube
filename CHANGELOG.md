@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.21.0
 
 ### Home
 - Favorites is now the last home tab, after the feed, channels and downloads.
