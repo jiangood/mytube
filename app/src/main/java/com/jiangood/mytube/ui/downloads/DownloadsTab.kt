@@ -186,22 +186,34 @@ private fun DownloadRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                val uploadDate = Formats.uploadDate(
+                val details = listOfNotNull(
+                    task.qualityLabel.takeIf { it.isNotBlank() },
+                    task.uploader,
+                ).joinToString(" · ")
+                if (details.isNotEmpty()) {
+                    Text(
+                        text = details,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                // Keep the publish date on its own line so a long quality label
+                // or uploader name cannot push it out of view.
+                Formats.uploadDate(
                     epochMillis = task.uploadedAt,
                     fallback = task.uploadDate,
                     includeTime = task.uploadDate?.contains('T') == true,
-                )
-                Text(
-                    text = listOfNotNull(
-                        task.qualityLabel.takeIf { it.isNotBlank() },
-                        task.uploader,
-                        uploadDate,
-                    ).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                )?.let { uploadDate ->
+                    Text(
+                        text = uploadDate,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
         // A dedicated full-width row for progress, speed and actions.
