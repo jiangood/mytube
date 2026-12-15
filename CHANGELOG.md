@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.25.0
 
 ### Player
 - Added AI video summaries in a new player tab using an OpenCode Go API key.
