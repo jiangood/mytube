@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.27.1
 
 ### Player
 - Captions are read from a single mobile player response instead of
