@@ -14,6 +14,7 @@
     <string name="no_comments">没有评论</string>
     <string name="comments_disabled">评论已关闭</string>
     <string name="comments">评论</string>
+    <string name="comments_count">评论 (%1$s)</string>
     <string name="related">相关视频</string>
     <string name="play">播放</string>
     <string name="pause">暂停</string>

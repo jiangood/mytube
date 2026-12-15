@@ -16,6 +16,7 @@
     <string name="no_comments">No comments</string>
     <string name="comments_disabled">Comments are disabled</string>
     <string name="comments">Comments</string>
+    <string name="comments_count">Comments (%1$s)</string>
     <string name="related">Related</string>
     <string name="play">Play</string>
     <string name="pause">Pause</string>

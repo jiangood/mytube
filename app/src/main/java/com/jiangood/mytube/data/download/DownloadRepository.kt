@@ -610,7 +610,7 @@ class DownloadRepository(
             // files are leftovers from a process death right after publishing.
             saved.filter { it.status == DownloadStatus.COMPLETED }
                 .forEach { clearTempFiles(it.id) }
-            val restored = saved.map(::restoreTask)
+            val restored = saved.map(::restoreTask).map { hydrateUploadTime(it) }
             _tasks.update { current ->
                 val currentIds = current.mapTo(HashSet()) { it.id }
                 current + restored.filter { it.id !in currentIds }
@@ -636,6 +636,21 @@ class DownloadRepository(
             // not complete.
             _ready.value = true
         }
+    }
+
+    /**
+     * Tasks saved by older versions did not include the publish time. Fill it
+     * from the cached video metadata or the local database row when possible,
+     * so downloaded videos still show their date offline.
+     */
+    private suspend fun hydrateUploadTime(task: DownloadTask): DownloadTask {
+        if (task.uploadedAt != null && !task.uploadDate.isNullOrBlank()) return task
+        val content = contentRepository ?: return task
+        val time = runCatching { content.localUploadTime(task.videoId) }.getOrNull() ?: return task
+        val uploadedAt = task.uploadedAt ?: time.uploadedAt
+        val uploadDate = task.uploadDate?.takeIf { it.isNotBlank() } ?: time.uploadDate
+        if (uploadedAt == task.uploadedAt && uploadDate == task.uploadDate) return task
+        return task.copy(uploadedAt = uploadedAt, uploadDate = uploadDate)
     }
 
     /**

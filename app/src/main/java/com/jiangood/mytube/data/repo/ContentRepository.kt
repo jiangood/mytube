@@ -60,6 +60,11 @@ import java.io.File
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
+data class VideoUploadTime(
+    val uploadedAt: Long? = null,
+    val uploadDate: String? = null,
+)
+
 class ContentRepository(context: Context) {
 
     private val appContext = context.applicationContext
@@ -551,6 +556,7 @@ class ContentRepository(context: Context) {
                 PagedComments(
                     items = items,
                     nextPage = more.nextPage,
+                    commentsCount = local.commentsCount(videoId)?.takeIf { it > 0 },
                 )
             } else {
                 val commentsDisabled = local.commentsState(videoId)
@@ -560,11 +566,20 @@ class ContentRepository(context: Context) {
                         items = local.comments(videoId),
                         nextPage = readCachedComments(key)?.nextPage?.toPage(),
                         commentsDisabled = commentsDisabled,
+                        commentsCount = local.commentsCount(videoId)?.takeIf { it > 0 }
+                            ?: readCachedComments(key)?.commentsCount?.takeIf { it > 0 },
                     )
                 }
                 readCachedComments(key)?.let { cached ->
                     val model = cached.toModel()
-                    runCatching { local.replaceComments(videoId, model.items, model.commentsDisabled) }
+                    runCatching {
+                        local.replaceComments(
+                            videoId,
+                            model.items,
+                            model.commentsDisabled,
+                            model.commentsCount ?: 0,
+                        )
+                    }
                     refreshIfStale(key) { fetchComments(key, videoId, url) }
                     return@withContext model
                 }
@@ -584,6 +599,7 @@ class ContentRepository(context: Context) {
                 .map(::toCommentItem),
             nextPage = info.nextPage,
             commentsDisabled = info.isCommentsDisabled,
+            commentsCount = info.commentsCount.takeIf { it > 0 },
         )
         writeCache(
             key = key,
@@ -592,7 +608,14 @@ class ContentRepository(context: Context) {
             kind = "comments",
             entityId = videoId,
         )
-        runCatching { local.replaceComments(videoId, page.items, page.commentsDisabled) }
+        runCatching {
+            local.replaceComments(
+                videoId,
+                page.items,
+                page.commentsDisabled,
+                page.commentsCount ?: 0,
+            )
+        }
         return page
     }
 
@@ -909,6 +932,32 @@ class ContentRepository(context: Context) {
             ?: return@withContext null
         runCatching { cacheJson.decodeFromString<VideoDetails>(raw).withSimplifiedTitle() }
             .getOrNull()
+    }
+
+    /**
+     * Publish time for a video that is already on disk, without touching the
+     * network. Tries the cached video payload first and then the normalized
+     * `videos` row, so downloaded tasks restored from older app versions can
+     * recover the date stored by the local database.
+     */
+    suspend fun localUploadTime(videoId: String): VideoUploadTime? = withContext(Dispatchers.IO) {
+        cachedVideo(videoId)?.let { video ->
+            if (video.uploadedAt != null || !video.uploadDate.isNullOrBlank()) {
+                return@withContext VideoUploadTime(
+                    uploadedAt = video.uploadedAt,
+                    uploadDate = video.uploadDate?.takeIf { it.isNotBlank() },
+                )
+            }
+        }
+        local.video(videoId)?.let { video ->
+            if (video.uploadedAt != null || !video.uploaded.isNullOrBlank()) {
+                return@withContext VideoUploadTime(
+                    uploadedAt = video.uploadedAt,
+                    uploadDate = video.uploaded?.takeIf { it.isNotBlank() },
+                )
+            }
+        }
+        null
     }
 
     /**

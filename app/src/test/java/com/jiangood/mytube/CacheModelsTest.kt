@@ -113,6 +113,7 @@ class CacheModelsTest {
             ),
             nextPage = page,
             commentsDisabled = true,
+            commentsCount = 42,
         )
 
         val restored = json.decodeFromString<CachedPagedComments>(
@@ -121,6 +122,7 @@ class CacheModelsTest {
 
         assertEquals(original.items, restored.items)
         assertEquals(true, restored.commentsDisabled)
+        assertEquals(42, restored.commentsCount)
         assertEquals("token", (restored.nextPage as Page).id)
     }
 

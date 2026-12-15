@@ -159,6 +159,20 @@ class ContentStore(private val database: MyTubeDatabase) {
     fun commentsDisabled(videoId: String): Boolean =
         commentsState(videoId) ?: false
 
+    fun commentsCount(videoId: String): Int? = runCatching {
+        db.query(
+            MyTubeDatabase.TABLE_COMMENTS_STATE,
+            arrayOf("comments_count"),
+            "video_id = ?",
+            arrayOf(videoId),
+            null,
+            null,
+            null,
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) null else cursor.getInt(0)
+        }
+    }.getOrNull()
+
     /** Null when no comment page was stored yet, so an empty list is not
      * mistaken for "comments are disabled". */
     fun commentsState(videoId: String): Boolean? = runCatching {
@@ -411,7 +425,12 @@ class ContentStore(private val database: MyTubeDatabase) {
         }
     }
 
-    fun replaceComments(videoId: String, items: List<CommentItem>, disabled: Boolean) {
+    fun replaceComments(
+        videoId: String,
+        items: List<CommentItem>,
+        disabled: Boolean,
+        commentsCount: Int = 0,
+    ) {
         val now = System.currentTimeMillis()
         val db = database.writableDatabase
         db.beginTransaction()
@@ -431,6 +450,7 @@ class ContentStore(private val database: MyTubeDatabase) {
                 ContentValues().apply {
                     put("video_id", videoId)
                     put("comments_disabled", if (disabled) 1 else 0)
+                    put("comments_count", commentsCount)
                     put("updated_at", now)
                 },
                 SQLiteDatabase.CONFLICT_REPLACE,

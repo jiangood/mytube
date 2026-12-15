@@ -186,10 +186,16 @@ private fun DownloadRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                val uploadDate = Formats.uploadDate(
+                    epochMillis = task.uploadedAt,
+                    fallback = task.uploadDate,
+                    includeTime = task.uploadDate?.contains('T') == true,
+                )
                 Text(
                     text = listOfNotNull(
                         task.qualityLabel.takeIf { it.isNotBlank() },
                         task.uploader,
+                        uploadDate,
                     ).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -372,22 +378,14 @@ private fun progressText(task: DownloadTask, context: android.content.Context): 
 
         DownloadStatus.MUXING -> stringResource(R.string.download_muxing)
         DownloadStatus.SAVING -> stringResource(R.string.download_saving)
-        DownloadStatus.COMPLETED -> buildList {
-            if (task.totalBytes > 0) {
-                add(
-                    stringResource(
-                        R.string.download_total_size,
-                        Formatter.formatShortFileSize(context, task.totalBytes),
-                    ),
-                )
-            }
-            // Keep the video's publish time next to the finished file.
-            Formats.uploadDate(
-                epochMillis = task.uploadedAt,
-                fallback = task.uploadDate,
-                includeTime = task.uploadDate?.contains('T') == true,
-            )?.let(::add)
-        }.joinToString(" · ").ifEmpty { stringResource(R.string.download_completed) }
+        DownloadStatus.COMPLETED -> if (task.totalBytes > 0) {
+            stringResource(
+                R.string.download_total_size,
+                Formatter.formatShortFileSize(context, task.totalBytes),
+            )
+        } else {
+            stringResource(R.string.download_completed)
+        }
 
         DownloadStatus.CANCELED -> stringResource(R.string.download_canceled)
         DownloadStatus.ERROR -> if (task.waitingForNetwork) {

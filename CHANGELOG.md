@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Player
+- Comments now load the next page automatically as you scroll instead of
+  requiring the "Show more" button.
+- The comments tab shows the total comment count, cached locally for offline
+  use.
+- Comment author names are aligned to the right next to the publish time.
+
+### Downloads
+- Downloaded videos show their publish date alongside the quality and uploader,
+  and older downloads recover the date from cached metadata after upgrading.
+- Offline playback keeps the publish date when an older download restores its
+  metadata.
+
 ## 2.23.0
 
 ### Removed

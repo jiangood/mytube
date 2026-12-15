@@ -94,8 +94,19 @@ data class CachedPagedComments(
     val items: List<CommentItem> = emptyList(),
     val nextPage: CachedPage? = null,
     val commentsDisabled: Boolean = false,
+    val commentsCount: Int? = null,
 )
 
-fun PagedComments.toCached() = CachedPagedComments(items, nextPage.toCachedPage(), commentsDisabled)
+fun PagedComments.toCached() = CachedPagedComments(
+    items = items,
+    nextPage = nextPage.toCachedPage(),
+    commentsDisabled = commentsDisabled,
+    commentsCount = commentsCount,
+)
 
-fun CachedPagedComments.toModel() = PagedComments(items, nextPage?.toPage(), commentsDisabled)
+fun CachedPagedComments.toModel() = PagedComments(
+    items = items,
+    nextPage = nextPage?.toPage(),
+    commentsDisabled = commentsDisabled,
+    commentsCount = commentsCount,
+)

@@ -26,9 +26,11 @@ data class PlayerUiState(
     val comments: List<CommentItem> = emptyList(),
     val commentsLoading: Boolean = false,
     val commentsError: Boolean = false,
+    val commentsLoadMoreError: Boolean = false,
     val commentsRequested: Boolean = false,
     val commentsNextPage: Any? = null,
     val commentsDisabled: Boolean = false,
+    val commentsCount: Int? = null,
 )
 
 class PlayerViewModel(
@@ -54,13 +56,14 @@ class PlayerViewModel(
             } else {
                 null
             }
-            val fallback = cachedFallback ?: downloadFallback
+            val fallback = (cachedFallback ?: downloadFallback)
+                ?.withUploadTimeFallback(downloadFallback)
             _state.value = PlayerUiState(videoId = videoId, details = fallback, loading = true)
             runCatching { repository.video(videoId) }
                 .onSuccess { details ->
                     _state.update {
                         it.copy(
-                            details = details,
+                            details = details.withUploadTimeFallback(it.details ?: fallback),
                             loading = false,
                             error = false,
                             errorReason = PlayerFailureReason.Unknown,
@@ -101,7 +104,12 @@ class PlayerViewModel(
         viewModelScope.launch {
             _state.update {
                 if (it.videoId != videoId) return@update it
-                it.copy(commentsLoading = true, commentsError = false, commentsRequested = true)
+                it.copy(
+                    commentsLoading = true,
+                    commentsError = false,
+                    commentsLoadMoreError = false,
+                    commentsRequested = true,
+                )
             }
             runCatching { repository.comments(videoId) }
                 .onSuccess { page ->
@@ -111,7 +119,9 @@ class PlayerViewModel(
                             comments = page.items.distinctBy { comment -> comment.commentId },
                             commentsNextPage = page.nextPage,
                             commentsDisabled = page.commentsDisabled,
+                            commentsCount = page.commentsCount,
                             commentsLoading = false,
+                            commentsLoadMoreError = false,
                         )
                     }
                 }
@@ -141,7 +151,7 @@ class PlayerViewModel(
         viewModelScope.launch {
             _state.update {
                 if (it.videoId != videoId) return@update it
-                it.copy(commentsLoading = true)
+                it.copy(commentsLoading = true, commentsLoadMoreError = false)
             }
             runCatching {
                 repository.comments(videoId, current.commentsNextPage)
@@ -152,7 +162,9 @@ class PlayerViewModel(
                         comments = (it.comments + page.items)
                             .distinctBy { comment -> comment.commentId },
                         commentsNextPage = page.nextPage,
+                        commentsCount = page.commentsCount ?: it.commentsCount,
                         commentsLoading = false,
+                        commentsLoadMoreError = false,
                     )
                 }
             }.onFailure { error ->
@@ -163,7 +175,7 @@ class PlayerViewModel(
                 )
                 _state.update {
                     if (it.videoId != videoId) return@update it
-                    it.copy(commentsLoading = false)
+                    it.copy(commentsLoading = false, commentsLoadMoreError = true)
                 }
             }
         }
@@ -179,6 +191,19 @@ class PlayerViewModel(
             downloads?.tasks?.first { tasks -> tasks.any { it.outputUri == uri } }
                 ?.firstOrNull { it.outputUri == uri }
         }
+    }
+
+    /**
+     * Offline metadata cached before publish time was recorded can still lack
+     * the date, while the download task has it (or vice versa). Merge both so
+     * a downloaded video always shows the best available publish time.
+     */
+    private fun VideoDetails.withUploadTimeFallback(fallback: VideoDetails?): VideoDetails {
+        if (fallback == null) return this
+        val mergedUploadedAt = uploadedAt ?: fallback.uploadedAt
+        val mergedUploadDate = uploadDate?.takeIf { it.isNotBlank() } ?: fallback.uploadDate
+        if (mergedUploadedAt == uploadedAt && mergedUploadDate == uploadDate) return this
+        return copy(uploadedAt = mergedUploadedAt, uploadDate = mergedUploadDate)
     }
 
     private fun DownloadTask.toVideoDetails(): VideoDetails = VideoDetails(

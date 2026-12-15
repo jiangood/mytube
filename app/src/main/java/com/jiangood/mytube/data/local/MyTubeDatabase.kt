@@ -234,6 +234,7 @@ class MyTubeDatabase private constructor(context: Context) :
             CREATE TABLE IF NOT EXISTS $TABLE_COMMENTS_STATE (
                 video_id TEXT PRIMARY KEY NOT NULL,
                 comments_disabled INTEGER NOT NULL DEFAULT 0,
+                comments_count INTEGER NOT NULL DEFAULT 0,
                 updated_at INTEGER NOT NULL DEFAULT 0
             )
             """.trimIndent(),
@@ -255,6 +256,14 @@ class MyTubeDatabase private constructor(context: Context) :
         if (oldVersion < 4) {
             db.delete(TABLE_LIBRARY_CHANNELS, "kind = ?", arrayOf("blocked"))
         }
+        // Version 5 stores the total comment count next to the disabled flag
+        // so it can be shown without fetching a fresh comment page.
+        if (oldVersion in 2 until 5) {
+            db.execSQL(
+                "ALTER TABLE $TABLE_COMMENTS_STATE " +
+                    "ADD COLUMN comments_count INTEGER NOT NULL DEFAULT 0",
+            )
+        }
     }
 
     companion object {
@@ -274,7 +283,7 @@ class MyTubeDatabase private constructor(context: Context) :
         const val TABLE_COMMENTS_STATE = "comments_state"
 
         private const val DATABASE_NAME = "mytube.db"
-        private const val DATABASE_VERSION = 4
+        private const val DATABASE_VERSION = 5
 
         @Volatile
         private var instance: MyTubeDatabase? = null

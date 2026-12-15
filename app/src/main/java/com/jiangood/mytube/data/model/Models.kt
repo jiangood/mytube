@@ -115,6 +115,7 @@ data class PagedComments(
     val items: List<CommentItem>,
     val nextPage: Any?,
     val commentsDisabled: Boolean = false,
+    val commentsCount: Int? = null,
 )
 
 data class ChannelPage(

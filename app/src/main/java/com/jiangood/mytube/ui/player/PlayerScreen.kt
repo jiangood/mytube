@@ -834,9 +834,18 @@ private fun PlayerContent(
                 }
                 stickyHeader {
                     Surface(tonalElevation = 1.dp) {
+                        val commentsTitle = playerState.commentsCount
+                            ?.takeIf { it > 0 }
+                            ?.let { count ->
+                                stringResource(
+                                    R.string.comments_count,
+                                    Formats.compactCount(count.toLong()),
+                                )
+                            }
+                            ?: stringResource(R.string.comments)
                         CompactTabRow(
                             titles = listOf(
-                                stringResource(R.string.comments),
+                                commentsTitle,
                                 stringResource(R.string.related),
                             ),
                             selectedIndex = selectedTab,
@@ -886,14 +895,36 @@ private fun PlayerContent(
                             CommentRow(comment)
                         }
                         if (playerState.commentsNextPage != null) {
-                            item {
-                                TextButton(
-                                    onClick = viewModel::loadMoreComments,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(8.dp),
-                                ) {
-                                    Text(stringResource(R.string.show_more))
+                            item(key = "comments-more") {
+                                if (playerState.commentsLoadMoreError) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(8.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        TextButton(onClick = viewModel::loadMoreComments) {
+                                            Text(stringResource(R.string.comments_failed))
+                                        }
+                                    }
+                                } else {
+                                    LaunchedEffect(
+                                        playerState.commentsNextPage,
+                                        playerState.comments.size,
+                                    ) {
+                                        viewModel.loadMoreComments()
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(16.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(24.dp),
+                                            strokeWidth = 2.dp,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1685,6 +1716,7 @@ private fun CommentRow(comment: CommentItem) {
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -1692,6 +1724,7 @@ private fun CommentRow(comment: CommentItem) {
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.End,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
