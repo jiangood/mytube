@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.26.0
 
 ### Player
 - AI summaries now show stage progress (fetching captions, connecting to the
