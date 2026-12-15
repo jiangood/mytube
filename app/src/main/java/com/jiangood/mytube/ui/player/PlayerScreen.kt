@@ -1826,23 +1826,6 @@ private fun CommentRow(comment: CommentItem) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Formats.relativeTime(
-                    epochMillis = comment.publishedAt,
-                    fallback = comment.publishedTime,
-                    locale = locale,
-                )?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                    )
-                }
-            }
         }
         val commentText = remember(comment.text) {
             ChineseText.htmlToSimplified(comment.text)
@@ -1852,6 +1835,25 @@ private fun CommentRow(comment: CommentItem) {
             modifier = Modifier.padding(top = 2.dp),
             style = MaterialTheme.typography.bodySmall,
         )
+        Formats.relativeTime(
+            epochMillis = comment.publishedAt,
+            fallback = comment.publishedTime,
+            locale = locale,
+        )?.let {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 2.dp),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                    maxLines = 1,
+                )
+            }
+        }
     }
     HorizontalDivider()
 }
