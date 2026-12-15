@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Player
+- Captions are read from a single mobile player response instead of
+  extracting the watch page again. A failed timed-text request no longer opens
+  the YouTube verification dialog, and caption URLs that need a PO token are
+  skipped in favour of the iOS or visionOS client.
+
 ## 2.27.0
 
 ### Player
