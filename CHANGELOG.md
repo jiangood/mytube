@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Player
+- Captions and AI summaries now use YouTube's translated captions when a
+  video has no track in Simplified Chinese or English, falling back to the
+  source-language captions if translation fails.
+- Subtitle caches are stored per language so Chinese and English tracks do not
+  overwrite each other.
+
 ## 2.26.0
 
 ### Player
