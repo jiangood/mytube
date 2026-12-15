@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.24.0
 
 ### Player
 - Comments now load the next page automatically as you scroll instead of
