@@ -69,7 +69,7 @@ class MainActivity : ComponentActivity() {
                 PlaybackStateHolder.backgroundPlaybackEnabled = settings.backgroundPlayback
                 updatePipParams()
             }
-            MyTubeTheme(darkTheme = darkTheme, dynamicColor = settings.dynamicColor) {
+            MyTubeTheme(darkTheme = darkTheme) {
                 MyTubeRoot()
             }
         }

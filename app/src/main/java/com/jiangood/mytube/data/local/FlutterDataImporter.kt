@@ -80,11 +80,6 @@ object FlutterDataImporter {
                 preferences.getBoolean("flutter.enableAutoPictureInPictureMode", true),
             )
         }
-        if (preferences.contains("flutter.enableMaterialYouColors")) {
-            settingsRepository.setDynamicColor(
-                preferences.getBoolean("flutter.enableMaterialYouColors", false),
-            )
-        }
     }
 
     private fun parseFavoriteVideos(raw: String?): List<StoredVideo> {

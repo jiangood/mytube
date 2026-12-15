@@ -24,11 +24,9 @@ data.
 + MediaStore saving to `Movies/MyTube`
 + Cast downloaded videos to DLNA televisions and media receivers on the same
 + network, including play/pause, seeking and a foreground casting notification
-+ Full red/neutral Material 3 palette, splash screen, light/dark themes and
-+ optional Material You colors
++ Full red/neutral Material 3 palette, splash screen, light/dark themes
 + English and Simplified Chinese, with in-app language switching
-+ Backup and restore behind a confirmation, plus one-time import of the Flutter
-+ app's local data
++ One-time import of the Flutter app's local data
 + MyTube Link (port 1458), share/view intents and reCAPTCHA verification
 + In-app update check with APK download and install
 

@@ -87,7 +87,6 @@
     <string name="theme_system">System default</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
-    <string name="dynamic_color">Dynamic color</string>
     <string name="language">Language</string>
     <string name="language_system">System default</string>
     <string name="playback">Playback</string>
@@ -107,16 +106,9 @@
     <string name="clear_cache_title">Clear cached data?</string>
     <string name="clear_cache_message">This removes cached YouTube pages, comments and search results. Data saved for downloaded videos is kept so they still work offline.</string>
     <string name="cache_cleared">Cache cleared</string>
-    <string name="backup_restore">Backup and restore</string>
-    <string name="backup">Back up</string>
-    <string name="restore">Restore</string>
     <string name="about">About</string>
     <string name="version">Version</string>
     <string name="github">GitHub</string>
-    <string name="backup_success">Backup saved</string>
-    <string name="backup_failed">Could not save backup</string>
-    <string name="restore_success">Backup restored</string>
-    <string name="restore_failed">Could not restore backup</string>
     <string name="check_for_updates">Check for updates</string>
     <string name="up_to_date">You are on the latest version</string>
     <string name="update_available">Update available</string>
@@ -176,8 +168,6 @@
     <string name="clear_completed">Clear finished</string>
     <string name="clear_finished_title">Clear finished downloads?</string>
     <string name="clear_finished_message">This removes finished, paused and failed downloads from the list. Downloaded videos stay on this device.</string>
-    <string name="confirm_restore_title">Restore backup?</string>
-    <string name="confirm_restore_message">This replaces your library and download list with the selected backup.</string>
     <string name="fullscreen">Fullscreen</string>
     <string name="exit_fullscreen">Exit fullscreen</string>
     <string name="seek_back_10">-10s</string>

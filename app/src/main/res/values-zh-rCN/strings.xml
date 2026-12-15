@@ -84,7 +84,6 @@
     <string name="theme_system">跟随系统</string>
     <string name="theme_light">浅色</string>
     <string name="theme_dark">深色</string>
-    <string name="dynamic_color">动态取色</string>
     <string name="language">语言</string>
     <string name="language_system">跟随系统</string>
     <string name="playback">播放</string>
@@ -104,16 +103,9 @@
     <string name="clear_cache_title">清除缓存数据？</string>
     <string name="clear_cache_message">这将删除缓存的 YouTube 页面、评论和搜索结果；已下载视频保存的数据会保留，仍可离线查看。</string>
     <string name="cache_cleared">缓存已清除</string>
-    <string name="backup_restore">备份与恢复</string>
-    <string name="backup">备份</string>
-    <string name="restore">恢复</string>
     <string name="about">关于</string>
     <string name="version">版本</string>
     <string name="github">GitHub</string>
-    <string name="backup_success">备份已保存</string>
-    <string name="backup_failed">无法保存备份</string>
-    <string name="restore_success">备份已恢复</string>
-    <string name="restore_failed">无法恢复备份</string>
     <string name="check_for_updates">检查更新</string>
     <string name="up_to_date">已是最新版本</string>
     <string name="update_available">发现新版本</string>
@@ -174,8 +166,6 @@
     <string name="clear_completed">清除已结束</string>
     <string name="clear_finished_title">清除已结束的下载？</string>
     <string name="clear_finished_message">这将从列表中移除已完成、已暂停和失败的下载，已下载的视频仍保留在设备上。</string>
-    <string name="confirm_restore_title">恢复备份？</string>
-    <string name="confirm_restore_message">这将用所选备份替换当前的资料库和下载列表。</string>
     <string name="fullscreen">全屏</string>
     <string name="exit_fullscreen">退出全屏</string>
     <string name="seek_back_10">-10 秒</string>

@@ -2,13 +2,10 @@ package com.jiangood.mytube.ui.settings
 
 import android.app.LocaleManager
 import android.content.Intent
-import android.net.Uri
 import androidx.core.net.toUri
 import android.os.LocaleList
 import android.text.format.Formatter
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -22,7 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,19 +51,12 @@ import com.jiangood.mytube.R
 import com.jiangood.mytube.data.cache.CacheStats
 import com.jiangood.mytube.data.local.AppSettings
 import com.jiangood.mytube.data.local.AppThemeMode
-import com.jiangood.mytube.data.local.BackupPayload
 import com.jiangood.mytube.ui.rememberContentRepository
 import com.jiangood.mytube.ui.rememberDownloadRepository
-import com.jiangood.mytube.ui.rememberLibraryRepository
 import com.jiangood.mytube.ui.rememberSettingsRepository
 import com.jiangood.mytube.ui.requestNotificationPermission
 import com.jiangood.mytube.ui.update.UpdatePromptState
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -77,82 +66,23 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val settingsRepository = rememberSettingsRepository()
-    val libraryRepository = rememberLibraryRepository()
     val downloadRepository = rememberDownloadRepository()
     val contentRepository = rememberContentRepository()
     val settings by settingsRepository.settings.collectAsStateWithLifecycle(
         initialValue = AppSettings(),
     )
     val scope = rememberCoroutineScope()
-    val json = remember {
-        Json {
-            ignoreUnknownKeys = true
-            encodeDefaults = true
-            prettyPrint = true
-        }
-    }
 
     var showThemeDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showClearCacheDialog by remember { mutableStateOf(false) }
     var cacheStats by remember { mutableStateOf(CacheStats()) }
-    var pendingRestore by remember { mutableStateOf<Uri?>(null) }
     var maxDownloads by remember(settings.maxConcurrentDownloads) {
         mutableFloatStateOf(settings.maxConcurrentDownloads.toFloat())
     }
 
     LaunchedEffect(Unit) {
         cacheStats = contentRepository.cacheStats()
-    }
-
-    fun restoreFrom(uri: Uri) {
-        scope.launch {
-            runCatching {
-                val raw = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                        ?: error("Could not open backup file")
-                }
-                val payload = json.decodeFromString<BackupPayload>(raw)
-                libraryRepository.replaceAll(payload.library)
-                downloadRepository.replaceAll(payload.downloads)
-            }.onSuccess {
-                Toast.makeText(context, R.string.restore_success, Toast.LENGTH_SHORT).show()
-            }.onFailure {
-                Toast.makeText(context, R.string.restore_failed, Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
-    val backupLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/json"),
-    ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                runCatching {
-                    val payload = BackupPayload(
-                        library = libraryRepository.data.first(),
-                        downloads = downloadRepository.tasks.value,
-                    )
-                    withContext(Dispatchers.IO) {
-                        context.contentResolver.openOutputStream(uri)?.use { output ->
-                            output.write(json.encodeToString(payload).toByteArray())
-                        } ?: error("Could not open backup file")
-                    }
-                }.onSuccess {
-                    Toast.makeText(context, R.string.backup_success, Toast.LENGTH_SHORT).show()
-                }.onFailure {
-                    Toast.makeText(context, R.string.backup_failed, Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
-    }
-
-    val restoreLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri != null) {
-            pendingRestore = uri
-        }
     }
 
     Scaffold(
@@ -185,15 +115,6 @@ fun SettingsScreen(
                         AppThemeMode.DARK -> stringResource(R.string.theme_dark)
                     },
                     onClick = { showThemeDialog = true },
-                )
-            }
-            item {
-                SettingsSwitch(
-                    title = stringResource(R.string.dynamic_color),
-                    checked = settings.dynamicColor,
-                    onCheckedChange = {
-                        scope.launch { settingsRepository.setDynamicColor(it) }
-                    },
                 )
             }
             item {
@@ -291,22 +212,6 @@ fun SettingsScreen(
                 )
             }
 
-            item { SectionTitle(stringResource(R.string.backup_restore)) }
-            item {
-                SettingsClick(
-                    title = stringResource(R.string.backup),
-                    value = "",
-                    onClick = { backupLauncher.launch("mytube-backup.json") },
-                )
-            }
-            item {
-                SettingsClick(
-                    title = stringResource(R.string.restore),
-                    value = "",
-                    onClick = { restoreLauncher.launch(arrayOf("application/json")) },
-                )
-            }
-
             item { SectionTitle(stringResource(R.string.diagnostics)) }
             item {
                 SettingsClick(
@@ -361,32 +266,6 @@ fun SettingsScreen(
                 )
             }
         }
-    }
-
-    pendingRestore?.let { uri ->
-        AlertDialog(
-            onDismissRequest = { pendingRestore = null },
-            title = { Text(stringResource(R.string.confirm_restore_title)) },
-            text = { Text(stringResource(R.string.confirm_restore_message)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        pendingRestore = null
-                        restoreFrom(uri)
-                    },
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error,
-                    ),
-                ) {
-                    Text(stringResource(R.string.restore))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingRestore = null }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-        )
     }
 
     if (showClearCacheDialog) {

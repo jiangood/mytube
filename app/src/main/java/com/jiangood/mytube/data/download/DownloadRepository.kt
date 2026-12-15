@@ -528,18 +528,6 @@ class DownloadRepository(
         processQueue()
     }
 
-    suspend fun replaceAll(tasks: List<DownloadTask>) {
-        timeoutPaused = false
-        val restored = tasks.map(::restoreTask)
-        // Do not swap the state while an old worker can still write into the
-        // restored task ids. Cancelling and waiting keeps the queue consistent.
-        cancellations.values.forEach { it.cancel() }
-        while (runningTasks.isNotEmpty()) delay(50)
-        _tasks.value = restored
-        persistNow()
-        resume()
-    }
-
     fun setMaxConcurrent(count: Int) {
         maxConcurrent = count.coerceIn(1, 6)
         processQueue()
