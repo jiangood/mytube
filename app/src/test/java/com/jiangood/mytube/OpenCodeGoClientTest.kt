@@ -31,6 +31,38 @@ class OpenCodeGoClientTest {
     }
 
     @Test
+    fun extractsStreamingDeltas() {
+        assertEquals(
+            "Hello",
+            OpenCodeGoClient.parseStreamDelta(
+                """data: {"choices":[{"delta":{"content":"Hello"}}]}""",
+            ),
+        )
+        assertEquals(
+            " world",
+            OpenCodeGoClient.parseStreamDelta(
+                """data: {"choices":[{"delta":{"content":" world"},"finish_reason":null}]}""",
+            ),
+        )
+        assertEquals(
+            "Full text",
+            OpenCodeGoClient.parseStreamDelta(
+                """data: {"choices":[{"message":{"content":"Full text"}}]}""",
+            ),
+        )
+    }
+
+    @Test
+    fun ignoresNonContentStreamLines() {
+        assertNull(OpenCodeGoClient.parseStreamDelta("data: [DONE]"))
+        assertNull(OpenCodeGoClient.parseStreamDelta(""))
+        assertNull(OpenCodeGoClient.parseStreamDelta(": keep-alive"))
+        assertNull(OpenCodeGoClient.parseStreamDelta("""data: {"choices":[{"delta":{}}]}"""))
+        assertNull(OpenCodeGoClient.parseStreamDelta("""data: {"choices":[]}"""))
+        assertNull(OpenCodeGoClient.parseStreamDelta("data: not json"))
+    }
+
+    @Test
     fun readsBothErrorFormats() {
         assertEquals(
             "OpenCode Go requires an API key",

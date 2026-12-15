@@ -192,10 +192,16 @@
     <string name="playlist_by">By %1$s</string>
     <string name="play_all">Play all</string>
 
+    <string name="subtitles">Subtitles</string>
+    <string name="subtitles_loading">Loading subtitles…</string>
+    <string name="subtitles_empty">No subtitles available for this video.</string>
     <string name="ai_summary">AI summary</string>
     <string name="ai_summary_generate">Summarize with AI</string>
     <string name="ai_summary_regenerate">Regenerate</string>
     <string name="ai_summary_loading">Summarizing video…</string>
+    <string name="ai_summary_stage_transcript">Fetching captions…</string>
+    <string name="ai_summary_stage_request">Connecting to the AI service…</string>
+    <string name="ai_summary_stage_streaming">AI is writing the summary…</string>
     <string name="ai_summary_hint">Summarizes the title, description and captions of this video.</string>
     <string name="ai_summary_not_configured">Add your OpenCode Go API key in Settings to use AI summaries.</string>
     <string name="ai_summary_error_auth">OpenCode Go rejected the API key. Check it in Settings.</string>

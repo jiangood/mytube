@@ -24,6 +24,7 @@ import com.jiangood.mytube.data.model.PagedComments
 import com.jiangood.mytube.data.model.PagedVideos
 import com.jiangood.mytube.data.model.PlaylistDetails
 import com.jiangood.mytube.data.model.PlaylistPage
+import com.jiangood.mytube.data.model.SubtitleCue
 import com.jiangood.mytube.data.model.VideoDetails
 import com.jiangood.mytube.data.model.VideoItem
 import com.jiangood.mytube.data.model.VideoQuality
@@ -885,6 +886,7 @@ class ContentRepository(context: Context) {
         runCatching { local.saveVideoDetails(normalized) }
         pinKey(videoKey)
         prefetchCommentsForOffline(details.videoId)
+        prefetchSubtitlesForOffline(details.videoId)
     }
 
     /**
@@ -898,6 +900,7 @@ class ContentRepository(context: Context) {
         }
         pinKey(videoKey)
         prefetchCommentsForOffline(videoId)
+        prefetchSubtitlesForOffline(videoId)
     }
 
     /**
@@ -908,6 +911,7 @@ class ContentRepository(context: Context) {
     suspend fun pinExistingOfflineData(videoId: String) = withContext(Dispatchers.IO) {
         pinKey(cacheKey("video", videoId))
         pinKey(cacheKey("comments", videoId))
+        pinKey(subtitleKey(videoId))
     }
 
     private suspend fun prefetchCommentsForOffline(videoId: String) {
@@ -916,6 +920,14 @@ class ContentRepository(context: Context) {
             .onFailure { error -> AppLog.w(TAG, "Could not cache comments for $videoId", error) }
         pinKey(commentsKey)
     }
+
+    private suspend fun prefetchSubtitlesForOffline(videoId: String) {
+        runCatching { subtitles(videoId) }
+            .onFailure { error -> AppLog.w(TAG, "Could not cache subtitles for $videoId", error) }
+        pinKey(subtitleKey(videoId))
+    }
+
+    private fun subtitleKey(videoId: String): String = cacheKey("subtitles-v1", videoId)
 
     private suspend fun pinKey(key: String, pinned: Boolean = true) {
         runCatching {
@@ -937,11 +949,17 @@ class ContentRepository(context: Context) {
     }
 
     /**
-     * Downloads and normalizes one caption track for [videoId]. Returns `null`
-     * when the video has no captions or YouTube cannot serve them; summaries
-     * still work from the title and description in that case.
+     * Downloads and caches the timed caption cues for [videoId], falling back
+     * to a plain transcript when only untimed text is available. Returns an
+     * empty list when the video has no captions or YouTube cannot serve them.
      */
-    suspend fun transcript(videoId: String): String? = withContext(Dispatchers.IO) {
+    suspend fun subtitles(videoId: String): List<SubtitleCue> = withContext(Dispatchers.IO) {
+        val key = subtitleKey(videoId)
+        readCache(key, allowStale = true)?.let { cached ->
+            runCatching { cacheJson.decodeFromString<List<SubtitleCue>>(cached) }
+                .getOrNull()
+                ?.let { return@withContext it }
+        }
         try {
             val extractor = Extractor.service.getStreamExtractor(YouTubeUrl.watchUrl(videoId))
             extractor.fetchPage()
@@ -954,15 +972,37 @@ class ContentRepository(context: Context) {
                 val tracks = extractor.getSubtitles(MediaFormat.TTML)
                 selectTranscriptTrack(tracks, language)
             }
-            val fromVtt = vtt?.let(::downloadTranscript)
-            fromVtt?.takeIf { it.isNotBlank() } ?: fallbackTtml?.let(::downloadTranscript)
+            val fromVtt = vtt?.let(::downloadSubtitles)
+            val cues = fromVtt?.takeIf { it.isNotEmpty() }
+                ?: fallbackTtml?.let(::downloadSubtitles).orEmpty()
+            if (cues.isNotEmpty()) {
+                writeCache(
+                    key = key,
+                    payload = cacheJson.encodeToString(cues),
+                    ttlMillis = TTL_TRANSCRIPT,
+                    kind = "subtitle",
+                    entityId = videoId,
+                )
+            }
+            cues
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            AppLog.w(TAG, "Could not load transcript for $videoId", error)
-            null
+            AppLog.w(TAG, "Could not load subtitles for $videoId", error)
+            emptyList()
         }
     }
+
+    /**
+     * Plain caption text for [videoId]. Returns `null` when the video has no
+     * captions or YouTube cannot serve them; summaries still work from the
+     * title and description in that case.
+     */
+    suspend fun transcript(videoId: String): String? =
+        subtitles(videoId)
+            .joinToString(" ") { it.text }
+            .trim()
+            .takeIf { it.isNotEmpty() }
 
     private fun selectTranscriptTrack(
         tracks: List<SubtitlesStream>,
@@ -981,12 +1021,12 @@ class ContentRepository(context: Context) {
         return tracks.maxByOrNull(::score)
     }
 
-    private fun downloadTranscript(track: SubtitlesStream): String {
+    private fun downloadSubtitles(track: SubtitlesStream): List<SubtitleCue> {
         val content = track.content
-        if (content.isBlank()) return ""
+        if (content.isBlank()) return emptyList()
         val response = NewPipe.getDownloader().get(content)
-        if (response.responseCode() != 200) return ""
-        return TranscriptParser.parse(response.responseBody())
+        if (response.responseCode() != 200) return emptyList()
+        return TranscriptParser.parseCues(response.responseBody())
     }
 
     suspend fun cachedSummary(videoId: String, model: String): String? =
@@ -1039,6 +1079,7 @@ class ContentRepository(context: Context) {
     suspend fun releaseOfflineData(videoId: String) = withContext(Dispatchers.IO) {
         pinKey(cacheKey("video", videoId), pinned = false)
         pinKey(cacheKey("comments", videoId), pinned = false)
+        pinKey(subtitleKey(videoId), pinned = false)
     }
 
     suspend fun clearCache(includePinned: Boolean = false): Int = withContext(Dispatchers.IO) {
@@ -1104,6 +1145,7 @@ class ContentRepository(context: Context) {
         const val TTL_PLAYLIST = 30 * 60_000L
         const val TTL_COMMENTS = 10 * 60_000L
         const val TTL_SUMMARY = 30 * 24 * 60 * 60_000L
+        const val TTL_TRANSCRIPT = 30 * 24 * 60 * 60_000L
 
         const val URL_EXPIRY_MARGIN_MS = 60_000L
         const val REFRESH_COOLDOWN_MS = 60_000L

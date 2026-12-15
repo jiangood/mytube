@@ -188,6 +188,10 @@ import kotlin.math.abs
 import kotlin.math.max
 
 private const val SEEK_STEP_MS = 10_000L
+private const val PLAYER_TAB_COMMENTS = 0
+private const val PLAYER_TAB_SUBTITLES = 1
+private const val PLAYER_TAB_RELATED = 2
+private const val PLAYER_TAB_AI_SUMMARY = 3
 
 @Composable
 fun PlayerScreen(
@@ -472,11 +476,12 @@ private fun PlayerContent(
 
     LaunchedEffect(details.videoId) {
         viewModel.loadComments()
+        viewModel.loadSubtitles()
     }
 
     LaunchedEffect(selectedTab, details.videoId, settings.openCodeGoApiKey) {
         if (
-            selectedTab == 2 &&
+            selectedTab == PLAYER_TAB_AI_SUMMARY &&
             settings.openCodeGoApiKey.isNotBlank() &&
             !playerState.summaryRequested &&
             !playerState.summaryLoading
@@ -859,6 +864,7 @@ private fun PlayerContent(
                         CompactTabRow(
                             titles = listOf(
                                 commentsTitle,
+                                stringResource(R.string.subtitles),
                                 stringResource(R.string.related),
                                 stringResource(R.string.ai_summary),
                             ),
@@ -867,7 +873,7 @@ private fun PlayerContent(
                         )
                     }
                 }
-                if (selectedTab == 0) {
+                if (selectedTab == PLAYER_TAB_COMMENTS) {
                     if (playerState.commentsLoading && playerState.comments.isEmpty()) {
                         item {
                             Box(
@@ -943,7 +949,72 @@ private fun PlayerContent(
                             }
                         }
                     }
-                } else if (selectedTab == 2) {
+                } else if (selectedTab == PLAYER_TAB_SUBTITLES) {
+                    when {
+                        playerState.subtitlesLoading && playerState.subtitles.isEmpty() -> {
+                            item(key = "subtitles-loading") {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(24.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    CircularProgressIndicator()
+                                }
+                            }
+                        }
+
+                        playerState.subtitles.isEmpty() -> {
+                            item(key = "subtitles-empty") {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(24.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(
+                                            if (playerState.subtitlesLoading) {
+                                                R.string.subtitles_loading
+                                            } else {
+                                                R.string.subtitles_empty
+                                            },
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                    if (playerState.subtitlesLoaded) {
+                                        TextButton(
+                                            onClick = {
+                                                viewModel.loadSubtitles(force = true)
+                                            },
+                                        ) {
+                                            Text(stringResource(R.string.retry))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        else -> {
+                            itemsIndexed(
+                                playerState.subtitles,
+                                key = { index, cue -> "${cue.startMs}-$index" },
+                            ) { index, cue ->
+                                SubtitleCueRow(
+                                    cue = cue,
+                                    active = isActiveSubtitleCue(
+                                        cues = playerState.subtitles,
+                                        index = index,
+                                        positionMs = position,
+                                    ),
+                                    onClick = { controller?.seekTo(cue.startMs) },
+                                )
+                            }
+                        }
+                    }
+                } else if (selectedTab == PLAYER_TAB_AI_SUMMARY) {
                     item(key = "ai-summary") {
                         AiSummaryPanel(
                             summary = playerState.summary,
@@ -951,6 +1022,8 @@ private fun PlayerContent(
                             error = playerState.summaryError,
                             configured = settings.openCodeGoApiKey.isNotBlank(),
                             requested = playerState.summaryRequested,
+                            stage = playerState.summaryStage,
+                            partial = playerState.summaryPartial,
                             onGenerate = { force -> viewModel.generateSummary(force) },
                         )
                     }

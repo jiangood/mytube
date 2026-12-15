@@ -5,9 +5,11 @@ import androidx.lifecycle.viewModelScope
 import com.jiangood.mytube.ai.SummaryException
 import com.jiangood.mytube.ai.SummaryFailure
 import com.jiangood.mytube.ai.SummaryRepository
+import com.jiangood.mytube.ai.SummaryStage
 import com.jiangood.mytube.data.download.DownloadRepository
 import com.jiangood.mytube.data.download.DownloadTask
 import com.jiangood.mytube.data.model.CommentItem
+import com.jiangood.mytube.data.model.SubtitleCue
 import com.jiangood.mytube.data.model.VideoDetails
 import com.jiangood.mytube.data.repo.ContentRepository
 import com.jiangood.mytube.util.AppLog
@@ -39,6 +41,11 @@ data class PlayerUiState(
     val summaryLoading: Boolean = false,
     val summaryError: SummaryFailure? = null,
     val summaryRequested: Boolean = false,
+    val summaryStage: SummaryStage? = null,
+    val summaryPartial: String = "",
+    val subtitles: List<SubtitleCue> = emptyList(),
+    val subtitlesLoading: Boolean = false,
+    val subtitlesLoaded: Boolean = false,
 )
 
 class PlayerViewModel(
@@ -102,6 +109,39 @@ class PlayerViewModel(
                         )
                     }
                 }
+        }
+    }
+
+    fun loadSubtitles(force: Boolean = false) {
+        val current = _state.value
+        if (current.videoId.isBlank()) return
+        if (!force && (current.subtitlesLoading || current.subtitlesLoaded)) return
+        val videoId = current.videoId
+        viewModelScope.launch {
+            _state.update {
+                if (it.videoId != videoId) return@update it
+                it.copy(subtitlesLoading = true)
+            }
+            val cues = try {
+                repository.subtitles(videoId)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                AppLog.w(
+                    "Player",
+                    "Could not load subtitles for $videoId: ${error.message}",
+                    error,
+                )
+                emptyList()
+            }
+            _state.update {
+                if (it.videoId != videoId) return@update it
+                it.copy(
+                    subtitles = cues,
+                    subtitlesLoading = false,
+                    subtitlesLoaded = true,
+                )
+            }
         }
     }
 
@@ -204,16 +244,38 @@ class PlayerViewModel(
                     summaryLoading = true,
                     summaryError = null,
                     summaryRequested = true,
+                    summaryStage = SummaryStage.FETCHING_TRANSCRIPT,
+                    summaryPartial = "",
                 )
             }
             try {
-                val summary = summaryRepository.summarize(details, force = force)
+                val summary = summaryRepository.summarize(
+                    details = details,
+                    force = force,
+                    onStage = { stage ->
+                        _state.update {
+                            if (it.videoId != videoId) return@update it
+                            it.copy(summaryStage = stage)
+                        }
+                    },
+                    onPartial = { partial ->
+                        _state.update {
+                            if (it.videoId != videoId) return@update it
+                            it.copy(
+                                summaryStage = SummaryStage.STREAMING,
+                                summaryPartial = partial,
+                            )
+                        }
+                    },
+                )
                 _state.update {
                     if (it.videoId != videoId) return@update it
                     it.copy(
                         summary = summary,
                         summaryLoading = false,
                         summaryError = null,
+                        summaryStage = null,
+                        summaryPartial = "",
                     )
                 }
             } catch (error: CancellationException) {
@@ -229,6 +291,8 @@ class PlayerViewModel(
                     it.copy(
                         summaryLoading = false,
                         summaryError = error.failure,
+                        summaryStage = null,
+                        summaryPartial = "",
                     )
                 }
             } catch (error: Exception) {
@@ -242,6 +306,8 @@ class PlayerViewModel(
                     it.copy(
                         summaryLoading = false,
                         summaryError = SummaryFailure.UNKNOWN,
+                        summaryStage = null,
+                        summaryPartial = "",
                     )
                 }
             }

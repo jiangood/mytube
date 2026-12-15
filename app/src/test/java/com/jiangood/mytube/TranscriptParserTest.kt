@@ -47,6 +47,51 @@ class TranscriptParserTest {
     }
 
     @Test
+    fun parsesTimedVttCues() {
+        val raw = """
+            WEBVTT
+
+            00:00:01.000 --> 00:00:03.500
+            Hello &amp; welcome
+
+            00:01:02,000 --> 00:01:04,000
+            Next line
+        """.trimIndent()
+
+        val cues = TranscriptParser.parseCues(raw)
+        assertEquals(2, cues.size)
+        assertEquals(1_000L, cues[0].startMs)
+        assertEquals(3_500L, cues[0].endMs)
+        assertEquals("Hello & welcome", cues[0].text)
+        assertEquals(62_000L, cues[1].startMs)
+        assertEquals(64_000L, cues[1].endMs)
+        assertEquals("Next line", cues[1].text)
+    }
+
+    @Test
+    fun parsesTimedTtmlAndYoutubeAttributes() {
+        val raw = """
+            <tt xml:lang="en">
+              <body>
+                <div>
+                  <p begin="00:00:02.000" dur="3.5s">First<br/>line</p>
+                  <p t="10000" d="2500">Second</p>
+                </div>
+              </body>
+            </tt>
+        """.trimIndent()
+
+        val cues = TranscriptParser.parseCues(raw)
+        assertEquals(2, cues.size)
+        assertEquals(2_000L, cues[0].startMs)
+        assertEquals(5_500L, cues[0].endMs)
+        assertEquals("First line", cues[0].text)
+        assertEquals(10_000L, cues[1].startMs)
+        assertEquals(12_500L, cues[1].endMs)
+        assertEquals("Second", cues[1].text)
+    }
+
+    @Test
     fun parsesSrtWithoutNumbering() {
         val raw = """
             1

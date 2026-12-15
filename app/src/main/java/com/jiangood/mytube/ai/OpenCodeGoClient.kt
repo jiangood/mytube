@@ -3,6 +3,7 @@ package com.jiangood.mytube.ai
 import com.jiangood.mytube.util.AppLog
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -51,16 +52,18 @@ class OpenCodeGoClient(
         config: AiSummaryConfig,
         messages: List<ChatMessage>,
         sessionId: String = UUID.randomUUID().toString(),
+        onDelta: ((partial: String) -> Unit)? = null,
     ): String {
         if (!config.isConfigured) {
             throw SummaryException(SummaryFailure.NOT_CONFIGURED, "OpenCode Go API key is missing")
         }
-        val payload = buildPayload(config.model, messages)
+        val streaming = onDelta != null
+        val payload = buildPayload(config.model, messages, stream = streaming)
         val request = Request.Builder()
             .url(endpoint)
             .header("Authorization", "Bearer ${config.apiKey}")
             .header("Content-Type", "application/json")
-            .header("Accept", "application/json")
+            .header("Accept", if (streaming) "text/event-stream" else "application/json")
             .header("User-Agent", userAgent)
             .header("x-opencode-session", sessionId)
             .post(payload.toRequestBody(JSON_MEDIA_TYPE))
@@ -75,25 +78,79 @@ class OpenCodeGoClient(
                 error,
             )
         }
-        response.use {
-            val body = it.body?.string().orEmpty()
-            if (!it.isSuccessful) {
-                val serverMessage = parseErrorMessage(body)
-                AppLog.w(TAG, "OpenCode Go request failed (${it.code}): $serverMessage")
-                throw SummaryException(
-                    failureForStatus(it.code),
-                    "OpenCode Go returned HTTP ${it.code}: $serverMessage",
-                )
+        try {
+            response.use {
+                if (!it.isSuccessful) {
+                    val body = it.body?.string().orEmpty()
+                    val serverMessage = parseErrorMessage(body)
+                    AppLog.w(TAG, "OpenCode Go request failed (${it.code}): $serverMessage")
+                    throw SummaryException(
+                        failureForStatus(it.code),
+                        "OpenCode Go returned HTTP ${it.code}: $serverMessage",
+                    )
+                }
+                return readSummaryBody(it, onDelta)
+                    ?: throw SummaryException(
+                        SummaryFailure.EMPTY,
+                        "OpenCode Go returned no summary",
+                    )
             }
-            return parseSummaryResponse(body)
-                ?: throw SummaryException(SummaryFailure.EMPTY, "OpenCode Go returned no summary")
+        } catch (error: IOException) {
+            throw SummaryException(
+                SummaryFailure.NETWORK,
+                "Lost connection to OpenCode Go",
+                error,
+            )
         }
     }
 
-    private fun buildPayload(model: String, messages: List<ChatMessage>): String =
+    /**
+     * Reads either a streamed SSE response (emitting each accumulated partial
+     * text through [onDelta]) or a plain JSON response when the server does not
+     * stream. Returns `null` when no summary text could be extracted.
+     */
+    private fun readSummaryBody(
+        response: okhttp3.Response,
+        onDelta: ((String) -> Unit)?,
+    ): String? {
+        val source = response.body?.source() ?: return null
+        val raw = StringBuilder()
+        val streamed = StringBuilder()
+        var sse: Boolean? = null
+        while (true) {
+            val line = source.readUtf8Line() ?: break
+            if (sse == null) {
+                val trimmed = line.trim()
+                if (trimmed.isEmpty()) continue
+                sse = trimmed.startsWith("data:")
+            }
+            if (sse == true) {
+                val trimmed = line.trim()
+                if (trimmed == "data: [DONE]" || trimmed == "data:[DONE]") break
+                val delta = parseStreamDelta(line) ?: continue
+                streamed.append(delta)
+                onDelta?.invoke(streamed.toString())
+            } else {
+                if (raw.isNotEmpty()) raw.append('\n')
+                raw.append(line)
+            }
+        }
+        if (sse == true) {
+            return streamed.toString().trim().takeIf { it.isNotEmpty() }
+        }
+        val parsed = parseSummaryResponse(raw.toString()) ?: return null
+        onDelta?.invoke(parsed)
+        return parsed
+    }
+
+    private fun buildPayload(
+        model: String,
+        messages: List<ChatMessage>,
+        stream: Boolean,
+    ): String =
         buildJsonObject {
             put("model", model)
-            put("stream", false)
+            put("stream", stream)
             put("temperature", 0.2)
             put(
                 "messages",
@@ -142,6 +199,29 @@ class OpenCodeGoClient(
             val content = (message["content"] as? JsonPrimitive)?.contentOrNull
                 ?: return null
             return content.trim().takeIf { it.isNotEmpty() }
+        }
+
+        /**
+         * Extracts a streamed `choices[0].delta.content` (or a full
+         * `choices[0].message.content`) from one SSE `data:` line.
+         */
+        fun parseStreamDelta(line: String): String? {
+            val trimmed = line.trim()
+            if (!trimmed.startsWith("data:")) return null
+            val data = trimmed.removePrefix("data:").trim()
+            if (data.isEmpty() || data == "[DONE]") return null
+            val parsed = runCatching {
+                Json.parseToJsonElement(data).jsonObject
+            }.getOrNull() ?: return null
+            val choices = parsed["choices"] as? JsonArray ?: return null
+            val choice = choices.firstOrNull()?.jsonObject ?: return null
+            val delta = choice["delta"] as? JsonObject
+            val content = (delta?.get("content") as? JsonPrimitive)?.contentOrNull
+                ?: (choice["message"] as? JsonObject)
+                    ?.get("content")
+                    ?.let { it as? JsonPrimitive }
+                    ?.contentOrNull
+            return content?.takeIf { it.isNotEmpty() }
         }
 
         /** Reads both OpenAI-style `{error: {message}}` and plain `{message}` errors. */

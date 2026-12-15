@@ -24,6 +24,8 @@ class SummaryRepository(
     suspend fun summarize(
         details: VideoDetails,
         force: Boolean = false,
+        onStage: (SummaryStage) -> Unit = {},
+        onPartial: (String) -> Unit = {},
     ): String = withContext(Dispatchers.IO) {
         val current = settings.settings.first()
         val config = AiSummaryConfig(
@@ -36,6 +38,7 @@ class SummaryRepository(
         if (!force) {
             content.cachedSummary(details.videoId, config.model)?.let { return@withContext it }
         }
+        onStage(SummaryStage.FETCHING_TRANSCRIPT)
         val transcript = try {
             content.transcript(details.videoId)
         } catch (error: CancellationException) {
@@ -49,7 +52,15 @@ class SummaryRepository(
             transcript = transcript,
             languageTag = currentLanguage(),
         )
-        val summary = client.summarize(config, messages)
+        onStage(SummaryStage.GENERATING)
+        var sawPartial = false
+        val summary = client.summarize(config, messages) { partial ->
+            if (!sawPartial) {
+                sawPartial = true
+                onStage(SummaryStage.STREAMING)
+            }
+            onPartial(partial)
+        }
         content.saveSummary(details.videoId, config.model, summary)
         summary
     }

@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.jiangood.mytube.R
 import com.jiangood.mytube.ai.SummaryFailure
+import com.jiangood.mytube.ai.SummaryStage
 
 @Composable
 fun AiSummaryPanel(
@@ -33,6 +34,8 @@ fun AiSummaryPanel(
     error: SummaryFailure?,
     configured: Boolean,
     requested: Boolean,
+    stage: SummaryStage?,
+    partial: String,
     onGenerate: (force: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -76,23 +79,43 @@ fun AiSummaryPanel(
             }
 
             loading -> {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 16.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(24.dp),
-                        strokeWidth = 2.dp,
-                    )
-                    Text(
-                        text = stringResource(R.string.ai_summary_loading),
-                        modifier = Modifier.padding(start = 12.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                        )
+                        Text(
+                            text = stringResource(summaryStageText(stage)),
+                            modifier = Modifier.padding(start = 12.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    if (partial.isNotBlank()) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            SelectionContainer {
+                                Text(
+                                    text = partial,
+                                    modifier = Modifier.padding(16.dp),
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -151,6 +174,14 @@ fun AiSummaryPanel(
             }
         }
     }
+}
+
+@Composable
+private fun summaryStageText(stage: SummaryStage?): Int = when (stage) {
+    SummaryStage.FETCHING_TRANSCRIPT -> R.string.ai_summary_stage_transcript
+    SummaryStage.GENERATING -> R.string.ai_summary_stage_request
+    SummaryStage.STREAMING -> R.string.ai_summary_stage_streaming
+    null -> R.string.ai_summary_loading
 }
 
 @Composable

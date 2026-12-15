@@ -16,6 +16,12 @@ enum class SummaryFailure {
     UNKNOWN,
 }
 
+enum class SummaryStage {
+    FETCHING_TRANSCRIPT,
+    GENERATING,
+    STREAMING,
+}
+
 class SummaryException(
     val failure: SummaryFailure,
     message: String,

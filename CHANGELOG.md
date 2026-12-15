@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Player
+- AI summaries now show stage progress (fetching captions, connecting to the
+  AI service, writing the summary) and stream the generated text as it arrives.
+- Added a Subtitles tab that lists timed captions, highlights the active cue
+  and seeks to a cue when it is tapped.
+- Subtitles are fetched and cached when a video starts playing and when it is
+  downloaded, so AI summaries reuse them instead of waiting again.
+
+### Downloads
+- Downloaded videos keep their subtitles cached for offline use, and removing
+  the last download releases them with the other offline data.
+
 ## 2.25.0
 
 ### Player
