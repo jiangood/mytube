@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.27.0
 
 ### Player
 - Captions and AI summaries now use YouTube's translated captions when a
