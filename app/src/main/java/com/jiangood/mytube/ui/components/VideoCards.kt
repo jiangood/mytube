@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -55,65 +54,11 @@ import com.jiangood.mytube.ui.rememberLibraryRepository
 import com.jiangood.mytube.ui.requestNotificationPermission
 import com.jiangood.mytube.ui.theme.MyTubeLive
 import com.jiangood.mytube.ui.viewCountLabel
+import com.jiangood.mytube.util.Formats
 import com.jiangood.mytube.util.YouTubeUrl
 
 @Composable
 fun VideoCard(
-    item: VideoItem,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    onChannelClick: ((String) -> Unit)? = null,
-    watchedFraction: Float? = null,
-    isFavorite: Boolean = false,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(
-                onClickLabel = stringResource(R.string.play),
-                onClick = onClick,
-            )
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-    ) {
-        Thumbnail(
-            url = item.thumbnailUrl,
-            durationSeconds = item.durationSeconds,
-            isLive = item.isLive,
-            watchedFraction = watchedFraction,
-            modifier = Modifier
-                .width(164.dp)
-                .aspectRatio(16f / 9f),
-        )
-        Column(
-            modifier = Modifier
-                .padding(start = 12.dp)
-                .weight(1f),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            Text(
-                text = item.title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            UploaderRow(item)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = Modifier.weight(1f)) {
-                    VideoMeta(item)
-                }
-                VideoMenu(
-                    item = item,
-                    onChannelClick = onChannelClick,
-                    isFavorite = isFavorite,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun VideoGridCard(
     item: VideoItem,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -181,7 +126,7 @@ fun VideoGridFeed(
             val watched = progress[item.videoId]
                 ?.takeIf { durationMs > 0 }
                 ?.let { (it.toFloat() / durationMs).coerceIn(0f, 1f) }
-            VideoGridCard(
+            VideoCard(
                 item = item,
                 onClick = { onVideoClick(item.videoId) },
                 onChannelClick = onChannelClick,
@@ -195,6 +140,7 @@ fun VideoGridFeed(
 @Composable
 private fun UploaderRow(item: VideoItem) {
     Row(
+        modifier = Modifier.padding(top = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -332,16 +278,21 @@ private fun VideoMenu(
 
 @Composable
 private fun VideoMeta(item: VideoItem) {
+    val uploadDate = Formats.uploadDate(
+        epochMillis = item.uploadedAt,
+        fallback = item.uploaded,
+    )
     val parts = buildList {
         if (item.viewCount > 0) add(viewCountLabel(item.viewCount))
-        item.uploaded?.takeIf { it.isNotBlank() }?.let(::add)
+        uploadDate?.takeIf { it.isNotBlank() }?.let(::add)
     }
     if (parts.isNotEmpty()) {
         Text(
             text = parts.joinToString(" · "),
+            modifier = Modifier.padding(top = 2.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -389,7 +340,7 @@ fun Thumbnail(
             )
         } else if (durationSeconds > 0) {
             Text(
-                text = com.jiangood.mytube.util.Formats.duration(durationSeconds),
+                text = Formats.duration(durationSeconds),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(6.dp)
