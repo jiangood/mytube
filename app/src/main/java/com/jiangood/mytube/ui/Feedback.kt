@@ -10,8 +10,7 @@ import kotlinx.coroutines.launch
 /**
  * One-shot user feedback rendered by the app-level snackbar host in
  * [MyTubeRoot]. Kept process-wide so an undo action still runs when the
- * component that triggered it has already left the composition (for example a
- * blocked video card being removed from the feed).
+ * component that triggered it has already left the composition.
  */
 object Feedback {
 
@@ -33,7 +32,7 @@ object Feedback {
         _events.tryEmit(Event(message, actionLabel, onAction))
     }
 
-    /** Runs work that must survive the triggering composable, e.g. blocking. */
+    /** Runs work that must survive the triggering composable, e.g. toggling a favorite. */
     fun run(action: suspend () -> Unit) {
         scope.launch { action() }
     }

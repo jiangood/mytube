@@ -78,7 +78,7 @@ fun SearchScreen(
     }
     val viewModel: SearchViewModel = viewModel(
         factory = viewModelFactory {
-            initializer { SearchViewModel(repository, libraryRepository) }
+            initializer { SearchViewModel(repository) }
         },
     )
     val state by viewModel.state.collectAsStateWithLifecycle()

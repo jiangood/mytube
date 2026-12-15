@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Player
+- The listen page now sizes its artwork to the leftover height instead of
+  making the page scrollable, so the sparse screen no longer shows a vertical
+  scroll bar.
+
+### Removed
+- Playback speed controls were removed from the player and listen page.
+- Channel blacklisting was removed, including its settings entry, channel and
+  video menu actions, and feed/search filtering. The local database now drops
+  blocked rows during upgrade.
+
 ## 2.21.0
 
 ### Home

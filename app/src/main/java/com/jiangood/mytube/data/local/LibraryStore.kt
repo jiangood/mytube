@@ -23,8 +23,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 // Kept only to migrate the JSON blob written by older versions. New data goes
-// into MyTubeDatabase, where favorites, subscriptions and blocked channels are
-// ordinary queryable rows.
+// into MyTubeDatabase, where favorites and subscriptions are ordinary
+// queryable rows.
 private val Context.libraryDataStore by preferencesDataStore(name = "mytube_library")
 
 @Serializable
@@ -57,16 +57,15 @@ data class LibraryData(
     val favorites: List<StoredVideo> = emptyList(),
     val subscriptions: List<StoredChannel> = emptyList(),
     val progress: Map<String, Long> = emptyMap(),
-    val blockedChannels: List<StoredChannel> = emptyList(),
 )
 
 /**
  * SQLite-backed library store.
  *
  * The in-memory [MutableStateFlow] is the observable copy, while every update
- * is written to typed tables. Channels (and blocked channels) are stored as
- * rows with their name, avatar and subscriber count, so channel information can
- * be read directly from the database instead of decoding a JSON document.
+ * is written to typed tables. Channels are stored as rows with their name,
+ * avatar and subscriber count, so channel information can be read directly
+ * from the database instead of decoding a JSON document.
  */
 class LibraryStore(private val context: Context) {
 
@@ -139,7 +138,6 @@ class LibraryStore(private val context: Context) {
             favorites = readVideos(db, KIND_FAVORITE),
             subscriptions = readChannels(db, KIND_SUBSCRIPTION),
             progress = readProgress(db),
-            blockedChannels = readChannels(db, KIND_BLOCKED),
         )
     }
 
@@ -228,7 +226,6 @@ class LibraryStore(private val context: Context) {
         try {
             syncVideos(db, KIND_FAVORITE, current.favorites, next.favorites)
             syncChannels(db, KIND_SUBSCRIPTION, current.subscriptions, next.subscriptions)
-            syncChannels(db, KIND_BLOCKED, current.blockedChannels, next.blockedChannels)
             syncProgress(db, current.progress, next.progress)
             db.setTransactionSuccessful()
         } finally {
@@ -372,13 +369,11 @@ class LibraryStore(private val context: Context) {
     private fun LibraryData.isEmpty(): Boolean =
         favorites.isEmpty() &&
             subscriptions.isEmpty() &&
-            progress.isEmpty() &&
-            blockedChannels.isEmpty()
+            progress.isEmpty()
 
     private companion object {
         const val KIND_FAVORITE = "favorite"
         const val KIND_SUBSCRIPTION = "subscription"
-        const val KIND_BLOCKED = "blocked"
     }
 }
 
@@ -464,54 +459,6 @@ class LibraryRepository(private val store: LibraryStore) {
         }
     }
 
-    suspend fun blockChannel(video: VideoItem) {
-        val channelId = video.uploaderId?.takeIf { it.isNotBlank() } ?: return
-        blockChannel(channelId, video.uploader.orEmpty(), video.uploaderAvatarUrl)
-    }
-
-    suspend fun blockChannel(channel: ChannelDetails) {
-        if (channel.channelId.isBlank()) return
-        blockChannel(channel.channelId, channel.name, channel.avatarUrl)
-    }
-
-    suspend fun blockChannel(channelId: String, name: String, avatarUrl: String? = null) {
-        if (channelId.isBlank()) return
-        store.update { current ->
-            if (current.blockedChannels.any { it.channelId == channelId }) {
-                current
-            } else {
-                current.copy(
-                    blockedChannels = listOf(
-                        StoredChannel(
-                            channelId = channelId,
-                            name = name,
-                            avatarUrl = avatarUrl,
-                            subscribedAt = System.currentTimeMillis(),
-                        ),
-                    ) + current.blockedChannels,
-                )
-            }
-        }
-    }
-
-    suspend fun unblockChannel(channelId: String) {
-        if (channelId.isBlank()) return
-        store.update { current ->
-            if (current.blockedChannels.none { it.channelId == channelId }) {
-                current
-            } else {
-                current.copy(
-                    blockedChannels = current.blockedChannels.filterNot {
-                        it.channelId == channelId
-                    },
-                )
-            }
-        }
-    }
-
-    suspend fun clearBlocklist() {
-        store.update { it.copy(blockedChannels = emptyList()) }
-    }
 }
 
 private fun VideoItem.toStored() = StoredVideo(

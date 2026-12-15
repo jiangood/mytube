@@ -2,7 +2,6 @@
 <resources>
     <string name="nav_home">首页</string>
     <string name="nav_downloads">下载</string>
-    <string name="nav_library">资料库</string>
     <string name="search_hint">搜索 YouTube 或粘贴链接</string>
     <string name="search">搜索</string>
     <string name="back">返回</string>
@@ -94,15 +93,6 @@
     <string name="auto_picture_in_picture">自动画中画</string>
     <string name="autoplay_next">自动播放下一个</string>
     <string name="autoplay_next_description">当前视频结束后自动播放第一个相关视频</string>
-    <string name="blacklist">黑名单</string>
-    <string name="blacklist_description">被屏蔽的频道不会出现在搜索结果和推荐中。</string>
-    <string name="blacklist_empty">黑名单还是空的</string>
-    <string name="blacklist_summary_empty">未屏蔽任何频道</string>
-    <string name="blacklist_channels">屏蔽的频道</string>
-    <string name="block_channel">屏蔽此频道</string>
-    <string name="blocked">已屏蔽</string>
-    <string name="unblock_channel">取消屏蔽此频道</string>
-    <string name="unblocked">已取消屏蔽</string>
     <string name="download_settings">下载</string>
     <string name="max_simultaneous_downloads">最大同时下载数</string>
     <string name="in_app_updates">应用内更新</string>
@@ -136,7 +126,6 @@
     <string name="home_welcome_body">搜索视频并订阅频道，频道的最新视频会显示在这里。</string>
     <string name="home_subscriptions_empty">订阅频道最近没有新视频。</string>
     <string name="listen_mode">听视频</string>
-    <string name="speed">播放速度</string>
     <string name="sleep_timer">睡眠定时</string>
     <string name="sleep_timer_remaining">睡眠定时：%1$s</string>
     <string name="sleep_timer_off">关闭</string>
@@ -193,8 +182,6 @@
     <string name="seek_forward_10">+10 秒</string>
     <string name="seek_back_10_desc">后退 10 秒</string>
     <string name="seek_forward_10_desc">前进 10 秒</string>
-    <string name="playback_speed">播放速度</string>
-    <string name="playback_speed_with_value">播放速度（%1$sx）</string>
     <string name="quality_audio">清晰度与音轨</string>
     <string name="quality_auto">自动</string>
     <string name="quality_auto_description">根据网速自动调整</string>
@@ -211,7 +198,6 @@
     <string name="channel_about">简介</string>
     <string name="playlist_by">作者：%1$s</string>
     <string name="play_all">全部播放</string>
-    <string name="speed_value">%1$sx</string>
 
     <plurals name="view_count">
         <item quantity="other">%1$s 次观看</item>
@@ -224,8 +210,5 @@
     </plurals>
     <plurals name="playlist_video_count">
         <item quantity="other">%1$s 个视频</item>
-    </plurals>
-    <plurals name="blacklist_count">
-        <item quantity="other">已屏蔽 %1$d 个频道</item>
     </plurals>
 </resources>

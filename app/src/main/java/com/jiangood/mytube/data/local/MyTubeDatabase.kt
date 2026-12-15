@@ -250,6 +250,11 @@ class MyTubeDatabase private constructor(context: Context) :
         if (oldVersion < 3) {
             db.delete(TABLE_LIBRARY_VIDEOS, "kind = ?", arrayOf("history"))
         }
+        // Version 4 drops the channel blacklist; remove the rows older versions
+        // left behind.
+        if (oldVersion < 4) {
+            db.delete(TABLE_LIBRARY_CHANNELS, "kind = ?", arrayOf("blocked"))
+        }
     }
 
     companion object {
@@ -269,7 +274,7 @@ class MyTubeDatabase private constructor(context: Context) :
         const val TABLE_COMMENTS_STATE = "comments_state"
 
         private const val DATABASE_NAME = "mytube.db"
-        private const val DATABASE_VERSION = 3
+        private const val DATABASE_VERSION = 4
 
         @Volatile
         private var instance: MyTubeDatabase? = null

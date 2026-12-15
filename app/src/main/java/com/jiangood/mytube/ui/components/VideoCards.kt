@@ -230,7 +230,6 @@ private fun VideoMenu(
     val downloadRepository = rememberDownloadRepository()
     val shareTitle = stringResource(R.string.share)
     val downloadStarted = stringResource(R.string.download_started)
-    val blocked = stringResource(R.string.blocked)
     val undoLabel = stringResource(R.string.undo)
     val savedToFavorites = stringResource(R.string.saved_to_favorites)
     val removedFromFavorites = stringResource(R.string.removed_from_favorites)
@@ -310,22 +309,6 @@ private fun VideoMenu(
                     onClick = {
                         expanded = false
                         onChannelClick(channelId)
-                    },
-                )
-            }
-            // Blocking is rare, so it stays at the bottom of the overflow menu.
-            if (!channelId.isNullOrBlank()) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.block_channel)) },
-                    onClick = {
-                        expanded = false
-                        val id = channelId
-                        Feedback.run {
-                            library.blockChannel(item)
-                            Feedback.show(blocked, undoLabel) {
-                                library.unblockChannel(id)
-                            }
-                        }
                     },
                 )
             }

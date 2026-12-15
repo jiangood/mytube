@@ -4,7 +4,6 @@
 
     <string name="nav_home">Home</string>
     <string name="nav_downloads">Downloads</string>
-    <string name="nav_library">Library</string>
     <string name="search_hint">Search YouTube or paste a link</string>
     <string name="search">Search</string>
     <string name="back">Back</string>
@@ -97,15 +96,6 @@
     <string name="auto_picture_in_picture">Automatic picture-in-picture</string>
     <string name="autoplay_next">Autoplay next video</string>
     <string name="autoplay_next_description">Play the first related video when the current one ends</string>
-    <string name="blacklist">Blacklist</string>
-    <string name="blacklist_description">Blocked channels are hidden from search results and recommendations.</string>
-    <string name="blacklist_empty">Nothing blocked yet</string>
-    <string name="blacklist_summary_empty">No channels blocked</string>
-    <string name="blacklist_channels">Blocked channels</string>
-    <string name="block_channel">Block this channel</string>
-    <string name="blocked">Blocked</string>
-    <string name="unblock_channel">Unblock this channel</string>
-    <string name="unblocked">Unblocked</string>
     <string name="download_settings">Downloads</string>
     <string name="max_simultaneous_downloads">Maximum simultaneous downloads</string>
     <string name="in_app_updates">In-app updates</string>
@@ -139,7 +129,6 @@
     <string name="home_welcome_body">Search for videos and subscribe to channels. Their latest videos will appear here.</string>
     <string name="home_subscriptions_empty">No recent videos from your subscriptions.</string>
     <string name="listen_mode">Listen</string>
-    <string name="speed">Playback speed</string>
     <string name="sleep_timer">Sleep timer</string>
     <string name="sleep_timer_remaining">Sleep timer: %1$s</string>
     <string name="sleep_timer_off">Turn off</string>
@@ -195,8 +184,6 @@
     <string name="seek_forward_10">+10s</string>
     <string name="seek_back_10_desc">Rewind 10 seconds</string>
     <string name="seek_forward_10_desc">Forward 10 seconds</string>
-    <string name="playback_speed">Playback speed</string>
-    <string name="playback_speed_with_value">Playback speed (%1$sx)</string>
     <string name="quality_audio">Quality and audio</string>
     <string name="quality_auto">Auto</string>
     <string name="quality_auto_description">Adjusts to network speed</string>
@@ -213,7 +200,6 @@
     <string name="channel_about">About</string>
     <string name="playlist_by">By %1$s</string>
     <string name="play_all">Play all</string>
-    <string name="speed_value">%1$sx</string>
 
     <plurals name="view_count">
         <item quantity="one">%1$s view</item>
@@ -230,9 +216,5 @@
     <plurals name="playlist_video_count">
         <item quantity="one">%1$s video</item>
         <item quantity="other">%1$s videos</item>
-    </plurals>
-    <plurals name="blacklist_count">
-        <item quantity="one">%1$d channel blocked</item>
-        <item quantity="other">%1$d channels blocked</item>
     </plurals>
 </resources>

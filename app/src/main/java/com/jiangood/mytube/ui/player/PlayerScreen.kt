@@ -61,7 +61,6 @@ import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -69,7 +68,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -150,7 +148,6 @@ import com.jiangood.mytube.R
 import com.jiangood.mytube.cast.CastMedia
 import com.jiangood.mytube.data.local.AppSettings
 import com.jiangood.mytube.data.local.LibraryData
-import com.jiangood.mytube.data.local.filterBlocked
 import com.jiangood.mytube.data.model.AudioTrack
 import com.jiangood.mytube.data.model.ChannelDetails
 import com.jiangood.mytube.data.model.CommentItem
@@ -368,9 +365,7 @@ private fun PlayerContent(
     val videoAspect by PlaybackStateHolder.aspectRatio.collectAsStateWithLifecycle()
     val library = rememberLibraryRepository()
     val libraryData by library.data.collectAsStateWithLifecycle(initialValue = LibraryData())
-    val relatedVideos = remember(details.related, libraryData) {
-        libraryData.filterBlocked(details.related)
-    }
+    val relatedVideos = details.related
     val favoriteIds = remember(libraryData.favorites) {
         libraryData.favorites.mapTo(mutableSetOf()) { it.videoId }
     }
@@ -445,11 +440,9 @@ private fun PlayerContent(
     var isPlaying by remember { mutableStateOf(false) }
     var isBuffering by remember { mutableStateOf(true) }
     var playWhenReadyState by remember { mutableStateOf(true) }
-    var speed by remember { mutableFloatStateOf(1f) }
     var controlsVisible by remember { mutableStateOf(true) }
     var showQualitySheet by remember { mutableStateOf(false) }
     var showDownloadSheet by remember { mutableStateOf(false) }
-    var showSpeedSheet by remember { mutableStateOf(false) }
     var showCastSheet by remember { mutableStateOf(false) }
     var playbackFailure by remember { mutableStateOf<PlaybackFailure?>(null) }
     val downloadStarted = stringResource(R.string.download_started)
@@ -539,7 +532,6 @@ private fun PlayerContent(
             player.addListener(listener)
             isPlaying = player.isPlaying
             playWhenReadyState = player.playWhenReady
-            speed = player.playbackParameters.speed
             onDispose { player.removeListener(listener) }
         }
     }
@@ -641,7 +633,6 @@ private fun PlayerContent(
                 val playerDuration = player.duration
                 if (playerDuration > 0) duration = playerDuration
                 isPlaying = player.isPlaying
-                speed = player.playbackParameters.speed
                 val total = player.duration
                 if (isNearEnd(current, total)) {
                     if (!cleared) {
@@ -733,14 +724,12 @@ private fun PlayerContent(
                 controlsVisible = controlsVisible,
                 isPlaying = isPlaying,
                 posterUrl = posterUrl,
-                speed = speed,
                 qualitiesAvailable = !localPlayback && details.qualities.isNotEmpty(),
                 pipSupported = pipSupported,
                 onBack = onBack,
                 onToggleControls = { controlsVisible = !controlsVisible },
                 onFullscreen = ::toggleFullscreen,
                 onQuality = { showQualitySheet = true },
-                onSpeed = { showSpeedSheet = true },
                 onListen = { onListenClick(details.videoId) },
                 onDownload = { showDownloadSheet = true },
                 onPip = { (context.findActivity() as? MainActivity)?.enterPipMode() },
@@ -774,14 +763,12 @@ private fun PlayerContent(
                 controlsVisible = controlsVisible,
                 isPlaying = isPlaying,
                 posterUrl = posterUrl,
-                speed = speed,
                 qualitiesAvailable = !localPlayback && details.qualities.isNotEmpty(),
                 pipSupported = pipSupported,
                 onBack = onBack,
                 onToggleControls = { controlsVisible = !controlsVisible },
                 onFullscreen = ::toggleFullscreen,
                 onQuality = { showQualitySheet = true },
-                onSpeed = { showSpeedSheet = true },
                 onListen = { onListenClick(details.videoId) },
                 onDownload = { showDownloadSheet = true },
                 onPip = { (context.findActivity() as? MainActivity)?.enterPipMode() },
@@ -806,11 +793,9 @@ private fun PlayerContent(
                         details = details,
                         localPlayback = localPlayback,
                         isFavorite = isFavorite,
-                        speed = speed,
                         pipSupported = pipSupported,
                         onToggleFavorite = { scope.launch { library.toggleFavorite(details) } },
                         onQuality = { showQualitySheet = true },
-                        onSpeed = { showSpeedSheet = true },
                         onDownload = { showDownloadSheet = true },
                         onListen = { onListenClick(details.videoId) },
                         onPip = { (context.findActivity() as? MainActivity)?.enterPipMode() },
@@ -992,18 +977,6 @@ private fun PlayerContent(
         )
     }
 
-    if (showSpeedSheet) {
-        SpeedSheet(
-            speed = speed,
-            onSelect = { value ->
-                speed = value
-                controller?.setPlaybackSpeed(value)
-                showSpeedSheet = false
-            },
-            onDismiss = { showSpeedSheet = false },
-        )
-    }
-
     if (showCastSheet && !localUri.isNullOrBlank()) {
         CastSheet(
             media = CastMedia(
@@ -1028,14 +1001,12 @@ private fun PlayerSurface(
     controlsVisible: Boolean,
     isPlaying: Boolean,
     posterUrl: String?,
-    speed: Float,
     qualitiesAvailable: Boolean,
     pipSupported: Boolean,
     onBack: () -> Unit,
     onToggleControls: () -> Unit,
     onFullscreen: () -> Unit,
     onQuality: () -> Unit,
-    onSpeed: () -> Unit,
     onListen: () -> Unit,
     onDownload: () -> Unit,
     onPip: () -> Unit,
@@ -1235,20 +1206,6 @@ private fun PlayerSurface(
                                                 },
                                             )
                                         }
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(
-                                                    stringResource(
-                                                        R.string.speed_value,
-                                                        formatSpeed(speed),
-                                                    ),
-                                                )
-                                            },
-                                            onClick = {
-                                                showMenu = false
-                                                onSpeed()
-                                            },
-                                        )
                                         DropdownMenuItem(
                                             text = { Text(stringResource(R.string.listen_mode)) },
                                             onClick = {
@@ -1520,11 +1477,9 @@ private fun VideoInfoHeader(
     details: VideoDetails,
     localPlayback: Boolean,
     isFavorite: Boolean,
-    speed: Float,
     pipSupported: Boolean,
     onToggleFavorite: () -> Unit,
     onQuality: () -> Unit,
-    onSpeed: () -> Unit,
     onDownload: () -> Unit,
     onListen: () -> Unit,
     onPip: () -> Unit,
@@ -1586,15 +1541,6 @@ private fun VideoInfoHeader(
                     onClick = onQuality,
                 )
             }
-            InfoActionButton(
-                icon = Icons.Outlined.Speed,
-                label = stringResource(R.string.speed_value, formatSpeed(speed)),
-                contentDescription = stringResource(
-                    R.string.playback_speed_with_value,
-                    formatSpeed(speed),
-                ),
-                onClick = onSpeed,
-            )
             if (!localPlayback && details.qualities.isNotEmpty()) {
                 InfoActionButton(
                     icon = Icons.Outlined.Download,
@@ -1894,55 +1840,11 @@ private fun QualitySheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SpeedSheet(
-    speed: Float,
-    onSelect: (Float) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(bottom = 24.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.playback_speed),
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f).forEach { value ->
-                    FilterChip(
-                        selected = abs(speed - value) < 0.01f,
-                        onClick = { onSelect(value) },
-                        label = {
-                            Text(stringResource(R.string.speed_value, formatSpeed(value)))
-                        },
-                    )
-                }
-            }
-        }
-    }
-}
-
 private fun isNearEnd(positionMs: Long, durationMs: Long): Boolean {
     if (durationMs <= 0) return false
     val threshold = max(3_000L, (durationMs * 0.05).toLong())
     return positionMs >= durationMs - threshold
 }
-
-private fun formatSpeed(value: Float): String =
-    if (value % 1f == 0f) value.toInt().toString() else value.toString()
 
 private fun shareVideo(context: Context, videoId: String) {
     val send = Intent(Intent.ACTION_SEND).apply {

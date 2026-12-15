@@ -15,13 +15,11 @@ data.
 + Channels with Videos/About tabs, and playlists with cover, author and count
 + Portrait player with inline title, actions, channel, comments and related
   videos; landscape or tap enters immersive fullscreen
-+ Player controls with 10-second skip, speed, quality, audio tracks, auto-play
++ Player controls with 10-second skip, quality, audio tracks, auto-play
 + next and picture-in-picture
 + Background playback, picture-in-picture and a global mini player with progress
-+ Listen mode with playback speed and a sleep timer (including end of video)
++ Listen mode with a sleep timer (including end of video)
 + Favorites, subscriptions, watched-progress indicators and resume
-+ Channel blacklist with quick blocking from the video menu; blocked channels
-+ are hidden from search results and recommendations
 + Download queue with foreground notifications, video + audio muxing and
 + MediaStore saving to `Movies/MyTube`
 + Cast downloaded videos to DLNA televisions and media receivers on the same

@@ -45,7 +45,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -57,8 +56,6 @@ import com.jiangood.mytube.data.cache.CacheStats
 import com.jiangood.mytube.data.local.AppSettings
 import com.jiangood.mytube.data.local.AppThemeMode
 import com.jiangood.mytube.data.local.BackupPayload
-import com.jiangood.mytube.data.local.LibraryData
-import com.jiangood.mytube.data.local.blocklistSize
 import com.jiangood.mytube.ui.rememberContentRepository
 import com.jiangood.mytube.ui.rememberDownloadRepository
 import com.jiangood.mytube.ui.rememberLibraryRepository
@@ -77,7 +74,6 @@ import kotlinx.serialization.json.Json
 fun SettingsScreen(
     onBack: () -> Unit,
     onLogsClick: () -> Unit,
-    onBlacklistClick: () -> Unit,
 ) {
     val context = LocalContext.current
     val settingsRepository = rememberSettingsRepository()
@@ -86,9 +82,6 @@ fun SettingsScreen(
     val contentRepository = rememberContentRepository()
     val settings by settingsRepository.settings.collectAsStateWithLifecycle(
         initialValue = AppSettings(),
-    )
-    val libraryData by libraryRepository.data.collectAsStateWithLifecycle(
-        initialValue = LibraryData(),
     )
     val scope = rememberCoroutineScope()
     val json = remember {
@@ -240,21 +233,6 @@ fun SettingsScreen(
                     onCheckedChange = {
                         scope.launch { settingsRepository.setAutoPlayNext(it) }
                     },
-                )
-            }
-
-            item { SectionTitle(stringResource(R.string.nav_library)) }
-            item {
-                SettingsClick(
-                    title = stringResource(R.string.blacklist),
-                    value = libraryData.blocklistSize().let { count ->
-                        if (count == 0) {
-                            stringResource(R.string.blacklist_summary_empty)
-                        } else {
-                            pluralStringResource(R.plurals.blacklist_count, count, count)
-                        }
-                    },
-                    onClick = onBlacklistClick,
                 )
             }
 

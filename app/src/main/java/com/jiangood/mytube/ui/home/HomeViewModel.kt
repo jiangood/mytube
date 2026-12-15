@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.jiangood.mytube.data.local.LibraryData
 import com.jiangood.mytube.data.local.LibraryRepository
 import com.jiangood.mytube.data.local.StoredChannel
-import com.jiangood.mytube.data.local.filterBlocked
 import com.jiangood.mytube.data.model.VideoItem
 import com.jiangood.mytube.data.repo.ContentRepository
 import com.jiangood.mytube.util.AppLog
@@ -56,7 +55,7 @@ class HomeViewModel(
                 _state.update {
                     it.copy(
                         subscriptions = data.subscriptions,
-                        feed = data.filterBlocked(rawFeed),
+                        feed = rawFeed,
                         loaded = true,
                     )
                 }
@@ -123,7 +122,7 @@ class HomeViewModel(
             rawFeed = videos
             _state.update {
                 it.copy(
-                    feed = libraryData.value.filterBlocked(videos),
+                    feed = videos,
                     loading = false,
                     error = !anySuccess,
                 )

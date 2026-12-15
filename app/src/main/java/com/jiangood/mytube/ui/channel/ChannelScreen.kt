@@ -17,10 +17,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -35,8 +32,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -57,7 +52,6 @@ import coil.compose.AsyncImage
 import com.jiangood.mytube.R
 import com.jiangood.mytube.data.local.LibraryData
 import com.jiangood.mytube.data.model.ChannelDetails
-import com.jiangood.mytube.ui.Feedback
 import com.jiangood.mytube.ui.components.CompactTabRow
 import com.jiangood.mytube.ui.components.ErrorView
 import com.jiangood.mytube.ui.components.LoadingView
@@ -86,13 +80,8 @@ fun ChannelScreen(
     val libraryData by library.data.collectAsStateWithLifecycle(initialValue = LibraryData())
     val scope = rememberCoroutineScope()
     val isSubscribed = libraryData.subscriptions.any { it.channelId == channelId }
-    val isBlocked = libraryData.blockedChannels.any { it.channelId == channelId }
     val favoriteIds = libraryData.favorites.mapTo(mutableSetOf()) { it.videoId }
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    var menuExpanded by remember { mutableStateOf(false) }
-    val blockedMessage = stringResource(R.string.blocked)
-    val unblockedMessage = stringResource(R.string.unblocked)
-    val undoLabel = stringResource(R.string.undo)
 
     LaunchedEffect(channelId) { viewModel.load(channelId) }
 
@@ -123,55 +112,6 @@ fun ChannelScreen(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                },
-                actions = {
-                    Box {
-                        IconButton(onClick = { menuExpanded = true }) {
-                            Icon(
-                                imageVector = Icons.Outlined.MoreVert,
-                                contentDescription = stringResource(R.string.more),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false },
-                        ) {
-                            // Blocking is rare, so it lives in the overflow menu
-                            // instead of a permanent top bar action.
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        stringResource(
-                                            if (isBlocked) {
-                                                R.string.unblock_channel
-                                            } else {
-                                                R.string.block_channel
-                                            },
-                                        ),
-                                    )
-                                },
-                                onClick = {
-                                    menuExpanded = false
-                                    Feedback.run {
-                                        if (isBlocked) {
-                                            library.unblockChannel(channelId)
-                                            Feedback.show(unblockedMessage)
-                                        } else {
-                                            library.blockChannel(
-                                                channelId,
-                                                state.name,
-                                                state.avatarUrl,
-                                            )
-                                            Feedback.show(blockedMessage, undoLabel) {
-                                                library.unblockChannel(channelId)
-                                            }
-                                        }
-                                    }
-                                },
-                            )
-                        }
-                    }
                 },
             )
         },

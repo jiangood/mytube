@@ -2,9 +2,6 @@ package com.jiangood.mytube.ui.search
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.jiangood.mytube.data.local.LibraryData
-import com.jiangood.mytube.data.local.LibraryRepository
-import com.jiangood.mytube.data.local.filterBlocked
 import com.jiangood.mytube.data.model.VideoItem
 import com.jiangood.mytube.data.repo.ContentRepository
 import com.jiangood.mytube.util.YouTubeUrl
@@ -33,7 +30,6 @@ data class SearchUiState(
 
 class SearchViewModel(
     private val repository: ContentRepository,
-    libraryRepository: LibraryRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SearchUiState())
@@ -42,20 +38,10 @@ class SearchViewModel(
     private var suggestJob: Job? = null
     private var searchJob: Job? = null
     private var rawResults: List<VideoItem> = emptyList()
-    private var blocklist = LibraryData()
-
-    init {
-        viewModelScope.launch {
-            libraryRepository.data.collect { data ->
-                blocklist = data
-                _state.update { it.copy(results = data.filterBlocked(rawResults)) }
-            }
-        }
-    }
 
     private fun updateResults(items: List<VideoItem>) {
         rawResults = items
-        _state.update { it.copy(results = blocklist.filterBlocked(items)) }
+        _state.update { it.copy(results = items) }
     }
 
     fun onQueryChange(query: String) {
