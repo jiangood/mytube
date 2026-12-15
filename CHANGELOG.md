@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.22.0
 
 ### Player
 - The listen page now sizes its artwork to the leftover height instead of
