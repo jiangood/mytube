@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.23.0
+
+### Removed
+- Dynamic color (Material You) was removed, along with its settings toggle and
+  legacy import. The app now always uses its built-in light and dark palettes.
+- Backup and restore were removed from settings, along with the backup model,
+  download-repository restore support and related tests.
+
 ## 2.22.0
 
 ### Player
