@@ -2,12 +2,16 @@ package com.jiangood.mytube.ui.player
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.jiangood.mytube.ai.SummaryException
+import com.jiangood.mytube.ai.SummaryFailure
+import com.jiangood.mytube.ai.SummaryRepository
 import com.jiangood.mytube.data.download.DownloadRepository
 import com.jiangood.mytube.data.download.DownloadTask
 import com.jiangood.mytube.data.model.CommentItem
 import com.jiangood.mytube.data.model.VideoDetails
 import com.jiangood.mytube.data.repo.ContentRepository
 import com.jiangood.mytube.util.AppLog
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,11 +35,16 @@ data class PlayerUiState(
     val commentsNextPage: Any? = null,
     val commentsDisabled: Boolean = false,
     val commentsCount: Int? = null,
+    val summary: String? = null,
+    val summaryLoading: Boolean = false,
+    val summaryError: SummaryFailure? = null,
+    val summaryRequested: Boolean = false,
 )
 
 class PlayerViewModel(
     private val repository: ContentRepository,
     private val downloads: DownloadRepository? = null,
+    private val summaries: SummaryRepository? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(PlayerUiState())
@@ -176,6 +185,64 @@ class PlayerViewModel(
                 _state.update {
                     if (it.videoId != videoId) return@update it
                     it.copy(commentsLoading = false, commentsLoadMoreError = true)
+                }
+            }
+        }
+    }
+
+    fun generateSummary(force: Boolean = false) {
+        val current = _state.value
+        val details = current.details ?: return
+        val summaryRepository = summaries ?: return
+        if (current.summaryLoading) return
+        val videoId = details.videoId
+        viewModelScope.launch {
+            _state.update {
+                if (it.videoId != videoId) return@update it
+                it.copy(
+                    summary = if (force) null else it.summary,
+                    summaryLoading = true,
+                    summaryError = null,
+                    summaryRequested = true,
+                )
+            }
+            try {
+                val summary = summaryRepository.summarize(details, force = force)
+                _state.update {
+                    if (it.videoId != videoId) return@update it
+                    it.copy(
+                        summary = summary,
+                        summaryLoading = false,
+                        summaryError = null,
+                    )
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: SummaryException) {
+                AppLog.w(
+                    "Player",
+                    "Could not summarize $videoId: ${error.message}",
+                    error,
+                )
+                _state.update {
+                    if (it.videoId != videoId) return@update it
+                    it.copy(
+                        summaryLoading = false,
+                        summaryError = error.failure,
+                    )
+                }
+            } catch (error: Exception) {
+                AppLog.w(
+                    "Player",
+                    "Could not summarize $videoId: ${error.message}",
+                    error,
+                )
+                _state.update {
+                    if (it.videoId != videoId) return@update it
+                    it.copy(
+                        summaryLoading = false,
+                        summaryError = SummaryFailure.UNKNOWN,
+                    )
                 }
             }
         }

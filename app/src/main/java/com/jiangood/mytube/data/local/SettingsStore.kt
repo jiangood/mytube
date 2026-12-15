@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.jiangood.mytube.ai.DEFAULT_OPENCODE_GO_MODEL
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -23,6 +24,8 @@ data class AppSettings(
     val maxConcurrentDownloads: Int = 3,
     val inAppUpdates: Boolean = true,
     val firstRun: Boolean = true,
+    val openCodeGoApiKey: String = "",
+    val openCodeGoModel: String = DEFAULT_OPENCODE_GO_MODEL,
 )
 
 class SettingsRepository(private val context: Context) {
@@ -36,6 +39,8 @@ class SettingsRepository(private val context: Context) {
     private val keyInAppUpdates = booleanPreferencesKey("in_app_updates")
     private val keyLegacyImport = booleanPreferencesKey("legacy_import_done")
     private val keyFirstRun = booleanPreferencesKey("first_run")
+    private val keyOpenCodeGoApiKey = stringPreferencesKey("opencode_go_api_key")
+    private val keyOpenCodeGoModel = stringPreferencesKey("opencode_go_model")
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data.map { preferences ->
         AppSettings(
@@ -49,6 +54,10 @@ class SettingsRepository(private val context: Context) {
             maxConcurrentDownloads = (preferences[keyMaxDownloads] ?: 3).coerceIn(1, 6),
             inAppUpdates = preferences[keyInAppUpdates] ?: true,
             firstRun = preferences[keyFirstRun] ?: true,
+            openCodeGoApiKey = preferences[keyOpenCodeGoApiKey] ?: "",
+            openCodeGoModel = preferences[keyOpenCodeGoModel]
+                ?.takeIf { it.isNotBlank() }
+                ?: DEFAULT_OPENCODE_GO_MODEL,
         )
     }
 
@@ -89,5 +98,14 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setFirstRun(firstRun: Boolean) {
         context.settingsDataStore.edit { it[keyFirstRun] = firstRun }
+    }
+
+    suspend fun setOpenCodeGoApiKey(key: String) {
+        context.settingsDataStore.edit { it[keyOpenCodeGoApiKey] = key.trim() }
+    }
+
+    suspend fun setOpenCodeGoModel(model: String) {
+        val normalized = model.trim().ifBlank { DEFAULT_OPENCODE_GO_MODEL }
+        context.settingsDataStore.edit { it[keyOpenCodeGoModel] = normalized }
     }
 }

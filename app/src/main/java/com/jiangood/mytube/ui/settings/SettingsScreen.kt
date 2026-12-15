@@ -24,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -44,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jiangood.mytube.BuildConfig
@@ -76,6 +78,8 @@ fun SettingsScreen(
     var showThemeDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showClearCacheDialog by remember { mutableStateOf(false) }
+    var showApiKeyDialog by remember { mutableStateOf(false) }
+    var showModelDialog by remember { mutableStateOf(false) }
     var cacheStats by remember { mutableStateOf(CacheStats()) }
     var maxDownloads by remember(settings.maxConcurrentDownloads) {
         mutableFloatStateOf(settings.maxConcurrentDownloads.toFloat())
@@ -189,6 +193,32 @@ fun SettingsScreen(
                     onCheckedChange = {
                         scope.launch { settingsRepository.setInAppUpdates(it) }
                     },
+                )
+            }
+
+            item { SectionTitle(stringResource(R.string.ai_summary_settings)) }
+            item {
+                SettingsClick(
+                    title = stringResource(R.string.ai_api_key),
+                    value = maskedApiKey(settings.openCodeGoApiKey).ifBlank {
+                        stringResource(R.string.ai_api_key_not_set)
+                    },
+                    onClick = { showApiKeyDialog = true },
+                )
+            }
+            item {
+                SettingsClick(
+                    title = stringResource(R.string.ai_model),
+                    value = settings.openCodeGoModel,
+                    onClick = { showModelDialog = true },
+                )
+            }
+            item {
+                Text(
+                    text = stringResource(R.string.ai_summary_settings_description),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
@@ -336,6 +366,89 @@ fun SettingsScreen(
         )
     }
 
+    if (showApiKeyDialog) {
+        TextInputDialog(
+            title = stringResource(R.string.ai_api_key_dialog_title),
+            initialValue = settings.openCodeGoApiKey,
+            placeholder = stringResource(R.string.ai_api_key_hint),
+            helper = stringResource(R.string.ai_api_key_help),
+            secret = true,
+            onSave = { value ->
+                scope.launch { settingsRepository.setOpenCodeGoApiKey(value) }
+                showApiKeyDialog = false
+            },
+            onDismiss = { showApiKeyDialog = false },
+        )
+    }
+
+    if (showModelDialog) {
+        TextInputDialog(
+            title = stringResource(R.string.ai_model_dialog_title),
+            initialValue = settings.openCodeGoModel,
+            placeholder = "deepseek-v4.1-flash",
+            helper = stringResource(R.string.ai_model_help),
+            secret = false,
+            onSave = { value ->
+                scope.launch { settingsRepository.setOpenCodeGoModel(value) }
+                showModelDialog = false
+            },
+            onDismiss = { showModelDialog = false },
+        )
+    }
+
+}
+
+private fun maskedApiKey(key: String): String = key.takeIf { it.isNotBlank() }?.let {
+    "••••" + it.takeLast(4)
+}.orEmpty()
+
+@Composable
+private fun TextInputDialog(
+    title: String,
+    initialValue: String,
+    placeholder: String,
+    helper: String,
+    secret: Boolean,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var value by remember { mutableStateOf(initialValue) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = { value = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = { Text(placeholder) },
+                    visualTransformation = if (secret) {
+                        PasswordVisualTransformation()
+                    } else {
+                        androidx.compose.ui.text.input.VisualTransformation.None
+                    },
+                )
+                Text(
+                    text = helper,
+                    modifier = Modifier.padding(top = 8.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(value) }) {
+                Text(stringResource(R.string.save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
+    )
 }
 
 @Composable

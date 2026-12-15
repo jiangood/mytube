@@ -192,6 +192,31 @@
     <string name="playlist_by">By %1$s</string>
     <string name="play_all">Play all</string>
 
+    <string name="ai_summary">AI summary</string>
+    <string name="ai_summary_generate">Summarize with AI</string>
+    <string name="ai_summary_regenerate">Regenerate</string>
+    <string name="ai_summary_loading">Summarizing video…</string>
+    <string name="ai_summary_hint">Summarizes the title, description and captions of this video.</string>
+    <string name="ai_summary_not_configured">Add your OpenCode Go API key in Settings to use AI summaries.</string>
+    <string name="ai_summary_error_auth">OpenCode Go rejected the API key. Check it in Settings.</string>
+    <string name="ai_summary_error_forbidden">OpenCode Go requires an active subscription or does not allow this model for your workspace.</string>
+    <string name="ai_summary_error_rate_limited">OpenCode Go usage limit reached. Try again later.</string>
+    <string name="ai_summary_error_network">Network error. Check your connection and try again.</string>
+    <string name="ai_summary_error_service">The AI service is unavailable right now. Please try again.</string>
+    <string name="ai_summary_error_empty">The AI returned an empty summary. Please try again.</string>
+    <string name="ai_summary_error_unknown">Couldn\'t generate the summary. Please try again.</string>
+    <string name="ai_summary_error_not_configured">Add your OpenCode Go API key in Settings first.</string>
+    <string name="ai_summary_settings">AI summary</string>
+    <string name="ai_summary_settings_description">Uses your OpenCode Go plan to summarize the title, description and captions of a video.</string>
+    <string name="ai_api_key">OpenCode Go API key</string>
+    <string name="ai_api_key_not_set">Not set</string>
+    <string name="ai_api_key_dialog_title">OpenCode Go API key</string>
+    <string name="ai_api_key_hint">oc_sk_…</string>
+    <string name="ai_api_key_help">Create a personal API key at opencode.ai/console under Account → Personal API keys. The key is stored only on this device.</string>
+    <string name="ai_model">Model</string>
+    <string name="ai_model_dialog_title">OpenCode Go model</string>
+    <string name="ai_model_help">Use a model ID from the OpenCode Go model list, for example deepseek-v4.1-flash.</string>
+
     <plurals name="view_count">
         <item quantity="one">%1$s view</item>
         <item quantity="other">%1$s views</item>

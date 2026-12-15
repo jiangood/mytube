@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Player
+- Added AI video summaries in a new player tab using an OpenCode Go API key.
+  Summaries use the video title, description and captions, are cached per
+  model, and can be regenerated on demand.
+- Added OpenCode Go API key and model settings, with the key stored only on
+  the device.
+
+### AI summary
+- Added an OpenCode Go chat client, caption transcript selection and parsing,
+  and localized prompts for English and Simplified Chinese.
+- Added unit tests for the client, prompt builder and transcript parser.
+
+### Downloads
+- Keeps the publish date visible in the downloads list.
+
 ## 2.24.0
 
 ### Player

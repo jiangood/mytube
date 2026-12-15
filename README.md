@@ -17,6 +17,8 @@ data.
   videos; landscape or tap enters immersive fullscreen
 + Player controls with 10-second skip, quality, audio tracks, auto-play
 + next and picture-in-picture
++ AI video summaries in the player using an OpenCode Go API key, powered by
+  the video title, description and captions
 + Background playback, picture-in-picture and a global mini player with progress
 + Listen mode with a sleep timer (including end of video)
 + Favorites, subscriptions, watched-progress indicators and resume
@@ -82,6 +84,8 @@ builds the debug APK on pushes and pull requests.
 + `app/src/main/java/com/jiangood/mytube/ui` — Compose screens and components
 + `app/src/main/java/com/jiangood/mytube/link` — MyTube Link server, intents and
   reCAPTCHA WebView
++ `app/src/main/java/com/jiangood/mytube/ai` — OpenCode Go summary client,
+  transcript parsing and prompt building
 
 ## Credits
 

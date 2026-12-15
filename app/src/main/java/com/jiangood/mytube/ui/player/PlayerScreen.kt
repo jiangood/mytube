@@ -169,6 +169,7 @@ import com.jiangood.mytube.ui.rememberContentRepository
 import com.jiangood.mytube.ui.rememberDownloadRepository
 import com.jiangood.mytube.ui.rememberLibraryRepository
 import com.jiangood.mytube.ui.rememberSettingsRepository
+import com.jiangood.mytube.ui.rememberSummaryRepository
 import com.jiangood.mytube.ui.requestNotificationPermission
 import com.jiangood.mytube.ui.subscriberLabel
 import com.jiangood.mytube.ui.viewCountLabel
@@ -200,9 +201,10 @@ fun PlayerScreen(
 ) {
     val repository = rememberContentRepository()
     val downloadRepository = rememberDownloadRepository()
+    val summaryRepository = rememberSummaryRepository()
     val viewModel: PlayerViewModel = viewModel(
         factory = viewModelFactory {
-            initializer { PlayerViewModel(repository, downloadRepository) }
+            initializer { PlayerViewModel(repository, downloadRepository, summaryRepository) }
         },
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -470,6 +472,17 @@ private fun PlayerContent(
 
     LaunchedEffect(details.videoId) {
         viewModel.loadComments()
+    }
+
+    LaunchedEffect(selectedTab, details.videoId, settings.openCodeGoApiKey) {
+        if (
+            selectedTab == 2 &&
+            settings.openCodeGoApiKey.isNotBlank() &&
+            !playerState.summaryRequested &&
+            !playerState.summaryLoading
+        ) {
+            viewModel.generateSummary()
+        }
     }
 
     LaunchedEffect(controller, details.videoId) {
@@ -847,6 +860,7 @@ private fun PlayerContent(
                             titles = listOf(
                                 commentsTitle,
                                 stringResource(R.string.related),
+                                stringResource(R.string.ai_summary),
                             ),
                             selectedIndex = selectedTab,
                             onSelected = ::selectTab,
@@ -928,6 +942,17 @@ private fun PlayerContent(
                                 }
                             }
                         }
+                    }
+                } else if (selectedTab == 2) {
+                    item(key = "ai-summary") {
+                        AiSummaryPanel(
+                            summary = playerState.summary,
+                            loading = playerState.summaryLoading,
+                            error = playerState.summaryError,
+                            configured = settings.openCodeGoApiKey.isNotBlank(),
+                            requested = playerState.summaryRequested,
+                            onGenerate = { force -> viewModel.generateSummary(force) },
+                        )
                     }
                 } else if (relatedVideos.isEmpty()) {
                     item {
