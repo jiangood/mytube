@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Bundle
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -44,6 +45,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -116,7 +118,9 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -1147,8 +1151,48 @@ private fun PlayerSurface(
     var seekHint by remember { mutableIntStateOf(0) } // -1 rewind, 1 forward, 0 hidden
     var seekHintToken by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val accessibilityManager = remember(context) {
+        context.getSystemService(AccessibilityManager::class.java)
+    }
+    var accessibilityActive by remember(accessibilityManager) {
+        mutableStateOf(
+            accessibilityManager?.let { it.isEnabled || it.isTouchExplorationEnabled } == true,
+        )
+    }
+    DisposableEffect(accessibilityManager) {
+        val manager = accessibilityManager
+        if (manager == null) {
+            onDispose { }
+        } else {
+            val stateListener = object : AccessibilityManager.AccessibilityStateChangeListener {
+                override fun onAccessibilityStateChanged(enabled: Boolean) {
+                    accessibilityActive = manager.isEnabled || manager.isTouchExplorationEnabled
+                }
+            }
+            val touchListener =
+                object : AccessibilityManager.TouchExplorationStateChangeListener {
+                    override fun onTouchExplorationStateChanged(enabled: Boolean) {
+                        accessibilityActive =
+                            manager.isEnabled || manager.isTouchExplorationEnabled
+                    }
+                }
+            manager.addAccessibilityStateChangeListener(stateListener)
+            manager.addTouchExplorationStateChangeListener(touchListener)
+            onDispose {
+                manager.removeAccessibilityStateChangeListener(stateListener)
+                manager.removeTouchExplorationStateChangeListener(touchListener)
+            }
+        }
+    }
     val rewindLabel = stringResource(R.string.seek_back_10_desc)
     val forwardLabel = stringResource(R.string.seek_forward_10_desc)
+    val playLabel = stringResource(R.string.play)
+    val pauseLabel = stringResource(R.string.pause)
+    val playPauseLabel = if (isPlaying) pauseLabel else playLabel
+    val showControlsLabel = stringResource(R.string.show_controls)
+    val playingLabel = stringResource(R.string.playback_playing)
+    val pausedLabel = stringResource(R.string.playback_paused)
     val showControls = controlsVisible && !inPip
 
     fun flashSeekHint(direction: Int) {
@@ -1175,9 +1219,16 @@ private fun PlayerSurface(
     }
 
     // Keep the controls on screen while paused, while the overflow menu is
-    // open, or while the user is dragging the progress slider.
-    LaunchedEffect(showControls, isPlaying, showMenu, isScrubbing) {
-        if (showControls && isPlaying && !showMenu && !isScrubbing) {
+    // open, while the user is dragging the progress slider, or while an
+    // accessibility service is active.
+    LaunchedEffect(showControls, isPlaying, showMenu, isScrubbing, accessibilityActive) {
+        if (
+            showControls &&
+            isPlaying &&
+            !showMenu &&
+            !isScrubbing &&
+            !accessibilityActive
+        ) {
             delay(4_000)
             onToggleControls()
         }
@@ -1187,16 +1238,40 @@ private fun PlayerSurface(
         modifier = modifier
             .background(Color.Black)
             .semantics {
+                stateDescription = if (isPlaying) playingLabel else pausedLabel
                 customActions = listOf(
+                    CustomAccessibilityAction(playPauseLabel) {
+                        val player = controller
+                        if (player == null) {
+                            false
+                        } else {
+                            if (player.isPlaying) player.pause() else player.play()
+                            true
+                        }
+                    },
                     CustomAccessibilityAction(rewindLabel) {
-                        seekBy(-SEEK_STEP_MS)
-                        true
+                        if (controller == null) {
+                            false
+                        } else {
+                            seekBy(-SEEK_STEP_MS)
+                            true
+                        }
                     },
                     CustomAccessibilityAction(forwardLabel) {
-                        seekBy(SEEK_STEP_MS)
-                        true
+                        if (controller == null) {
+                            false
+                        } else {
+                            seekBy(SEEK_STEP_MS)
+                            true
+                        }
                     },
                 )
+                if (!showControls) {
+                    onClick(label = showControlsLabel) {
+                        onToggleControls()
+                        true
+                    }
+                }
             }
             .pointerInput(inPip, controller) {
                 if (!inPip) {
@@ -1786,7 +1861,6 @@ private fun ChannelRow(
         }
         Button(
             onClick = onToggleSubscription,
-            modifier = Modifier.height(32.dp),
             contentPadding = PaddingValues(horizontal = 12.dp),
             colors = if (isSubscribed) {
                 ButtonDefaults.filledTonalButtonColors()
@@ -1836,7 +1910,7 @@ private fun CommentRow(comment: CommentItem) {
                 Text(
                     text = time,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                 )
             }
@@ -1844,7 +1918,7 @@ private fun CommentRow(comment: CommentItem) {
                 text = comment.author,
                 modifier = Modifier.weight(1f, fill = false),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.End,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1907,7 +1981,11 @@ private fun QualitySheet(
                             Icon(Icons.Outlined.Check, contentDescription = null)
                         }
                     },
-                    modifier = Modifier.clickable(onClick = onSelectAuto),
+                    modifier = Modifier.selectable(
+                        selected = autoQuality,
+                        onClick = onSelectAuto,
+                        role = Role.RadioButton,
+                    ),
                 )
             }
             items(qualityIndices, key = { "quality-$it" }) { index ->
@@ -1934,7 +2012,11 @@ private fun QualitySheet(
                             Icon(Icons.Outlined.Check, contentDescription = null)
                         }
                     },
-                    modifier = Modifier.clickable { onSelectQuality(index) },
+                    modifier = Modifier.selectable(
+                        selected = !autoQuality && index == selectedQualityIndex,
+                        onClick = { onSelectQuality(index) },
+                        role = Role.RadioButton,
+                    ),
                 )
             }
             if (audioIndices.size > 1 &&
@@ -1961,7 +2043,11 @@ private fun QualitySheet(
                                 Icon(Icons.Outlined.Check, contentDescription = null)
                             }
                         },
-                        modifier = Modifier.clickable { onSelectAudio(index) },
+                        modifier = Modifier.selectable(
+                            selected = index == selectedAudioIndex,
+                            onClick = { onSelectAudio(index) },
+                            role = Role.RadioButton,
+                        ),
                     )
                 }
             }

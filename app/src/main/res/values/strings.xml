@@ -178,6 +178,9 @@
     <string name="picture_in_picture">画中画</string>
     <string name="action_pip">画中画</string>
     <string name="playback_failed">无法播放此视频，请重试。</string>
+    <string name="show_controls">显示播放控制栏</string>
+    <string name="playback_playing">正在播放</string>
+    <string name="playback_paused">已暂停</string>
     <string name="comments_failed">无法加载评论</string>
     <string name="quality_video_only">视频 + 音频</string>
     <string name="quality_muxed">已封装</string>
