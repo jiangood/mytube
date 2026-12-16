@@ -22,7 +22,8 @@ data.
 + AI video summaries in the player using an OpenCode Go API key, powered by
   the video title, description and captions
 + Background playback, picture-in-picture and a global mini player with progress
-+ Listen mode with a sleep timer (including end of video)
++ Immersive listen mode with a sleep-timer sheet (preset durations and end of
+  video), 15-second skip, playback speed, audio tracks and favorites
 + Favorites, subscriptions, watched-progress indicators and resume
 + Download queue with foreground notifications, video + audio muxing and
 + MediaStore saving to `Movies/MyTube`
