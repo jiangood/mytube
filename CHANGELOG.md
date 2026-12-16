@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.32.0
+
+### Listen page
+- Redesigned the listen page with an immersive dark layout: blurred artwork
+  backdrop, centered cover art, title and uploader, quick actions, a progress
+  bar with 15-second skip buttons and a play/pause button.
+- Added a sleep-timer bottom sheet with preset durations (15, 30, 45, 60 and 90
+  minutes), a live countdown in the heading and an end-of-video option.
+- Added playback speed, audio track selection and favorite actions to the
+  listen page.
+
 ## 2.31.0
 
 ### AI summary
