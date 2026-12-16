@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.30.0
+
+### UI
+- Video cards now show view counts in Chinese units such as "1.2万"
+  instead of "1.2M 次观看".
+- Publish dates are shown as Chinese relative times such as "1年前" across
+  video cards, the player and downloads.
+- Video listings now request Simplified Chinese localization so titles are
+  Chinese whenever YouTube provides a Chinese version or auto-translation.
+- Localized remaining English fallbacks for audio tracks and resolutions.
+
 ## 2.29.0
 
 ### UI
