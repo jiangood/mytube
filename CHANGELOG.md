@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.31.0
+
+### AI summary
+- The OpenCode Go model setting now fetches the available chat models and
+  lets you pick one from a list instead of typing a model ID manually.
+
 ## 2.30.0
 
 ### UI
