@@ -66,7 +66,7 @@ class AppContainer(private val application: Application) {
         SettingsRepository(appContext)
     }
     val summaryRepository: SummaryRepository by lazy {
-        SummaryRepository(appContext, contentRepository, settingsRepository)
+        SummaryRepository(contentRepository, settingsRepository)
     }
 }
 

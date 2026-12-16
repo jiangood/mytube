@@ -1,6 +1,5 @@
 package com.jiangood.mytube.ai
 
-import android.content.Context
 import com.jiangood.mytube.data.local.SettingsRepository
 import com.jiangood.mytube.data.model.VideoDetails
 import com.jiangood.mytube.data.repo.ContentRepository
@@ -14,7 +13,6 @@ import kotlinx.coroutines.withContext
  * Generates and caches video summaries with the user's OpenCode Go plan.
  */
 class SummaryRepository(
-    context: Context,
     private val content: ContentRepository,
     private val settings: SettingsRepository,
     private val client: OpenCodeGoClient = OpenCodeGoClient(),
