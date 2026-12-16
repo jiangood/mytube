@@ -18,6 +18,10 @@ class SummaryRepository(
     private val client: OpenCodeGoClient = OpenCodeGoClient(),
 ) {
 
+    suspend fun listModels(): List<OpenCodeModel> = withContext(Dispatchers.IO) {
+        client.listModels()
+    }
+
     suspend fun summarize(
         details: VideoDetails,
         force: Boolean = false,

@@ -1,11 +1,44 @@
 package com.jiangood.mytube
 
 import com.jiangood.mytube.ai.OpenCodeGoClient
+import com.jiangood.mytube.ai.OpenCodeModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class OpenCodeGoClientTest {
+
+    @Test
+    fun parsesChatModelsFromModelList() {
+        val body = """
+            {
+              "object": "list",
+              "data": [
+                { "id": "deepseek-v4.1-flash", "type": "chat", "name": "DeepSeek V4.1 Flash 1214" },
+                { "id": "jev-1.14", "type": "decision", "name": "Jev 1.14" },
+                { "id": "text-embedding-3-small", "type": "embedding", "name": "Embedding" },
+                { "id": "hy4" }
+              ]
+            }
+        """.trimIndent()
+        assertEquals(
+            listOf(
+                OpenCodeModel("deepseek-v4.1-flash", "DeepSeek V4.1 Flash 1214"),
+                OpenCodeModel("hy4", "hy4"),
+            ),
+            OpenCodeGoClient.parseModelsResponse(body),
+        )
+    }
+
+    @Test
+    fun rejectsMalformedModelLists() {
+        assertNull(OpenCodeGoClient.parseModelsResponse("not json"))
+        assertNull(OpenCodeGoClient.parseModelsResponse("""{"object":"list"}"""))
+        assertEquals(
+            emptyList<OpenCodeModel>(),
+            OpenCodeGoClient.parseModelsResponse("""{"data":[]}"""),
+        )
+    }
 
     @Test
     fun extractsSummaryContent() {

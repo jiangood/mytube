@@ -11,12 +11,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,10 +38,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -48,12 +54,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jiangood.mytube.BuildConfig
 import com.jiangood.mytube.R
+import com.jiangood.mytube.ai.OpenCodeModel
 import com.jiangood.mytube.data.cache.CacheStats
 import com.jiangood.mytube.data.local.AppSettings
 import com.jiangood.mytube.data.local.AppThemeMode
 import com.jiangood.mytube.ui.rememberContentRepository
 import com.jiangood.mytube.ui.rememberDownloadRepository
 import com.jiangood.mytube.ui.rememberSettingsRepository
+import com.jiangood.mytube.ui.rememberSummaryRepository
 import com.jiangood.mytube.ui.requestNotificationPermission
 import com.jiangood.mytube.ui.update.UpdatePromptState
 import kotlinx.coroutines.launch
@@ -68,6 +76,7 @@ fun SettingsScreen(
     val settingsRepository = rememberSettingsRepository()
     val downloadRepository = rememberDownloadRepository()
     val contentRepository = rememberContentRepository()
+    val summaryRepository = rememberSummaryRepository()
     val settings by settingsRepository.settings.collectAsStateWithLifecycle(
         initialValue = AppSettings(),
     )
@@ -351,20 +360,119 @@ fun SettingsScreen(
     }
 
     if (showModelDialog) {
-        TextInputDialog(
-            title = stringResource(R.string.ai_model_dialog_title),
-            initialValue = settings.openCodeGoModel,
-            placeholder = "deepseek-v4.1-flash",
-            helper = stringResource(R.string.ai_model_help),
-            secret = false,
-            onSave = { value ->
-                scope.launch { settingsRepository.setOpenCodeGoModel(value) }
+        ModelChoiceDialog(
+            selectedId = settings.openCodeGoModel,
+            loadModels = summaryRepository::listModels,
+            onSelect = { model ->
+                scope.launch { settingsRepository.setOpenCodeGoModel(model.id) }
                 showModelDialog = false
             },
             onDismiss = { showModelDialog = false },
         )
     }
 
+}
+
+@Composable
+private fun ModelChoiceDialog(
+    selectedId: String,
+    loadModels: suspend () -> List<OpenCodeModel>,
+    onSelect: (OpenCodeModel) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var models by remember { mutableStateOf<List<OpenCodeModel>?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var failed by remember { mutableStateOf(false) }
+    var reloadKey by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(reloadKey) {
+        loading = true
+        failed = false
+        runCatching { loadModels() }
+            .onSuccess {
+                models = it
+                loading = false
+            }
+            .onFailure {
+                failed = true
+                loading = false
+            }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.ai_model_dialog_title)) },
+        text = {
+            when {
+                loading -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                        strokeWidth = 2.dp,
+                    )
+                    Text(
+                        text = stringResource(R.string.ai_model_loading),
+                        modifier = Modifier.padding(start = 12.dp),
+                    )
+                }
+                failed -> Column {
+                    Text(stringResource(R.string.ai_model_load_failed))
+                    TextButton(onClick = { reloadKey++ }) {
+                        Text(stringResource(R.string.ai_model_retry))
+                    }
+                }
+                else -> {
+                    val options = remember(models, selectedId) {
+                        val loaded = models.orEmpty()
+                        if (selectedId.isBlank() || loaded.any { it.id == selectedId }) {
+                            loaded
+                        } else {
+                            listOf(OpenCodeModel(selectedId, selectedId)) + loaded
+                        }
+                    }
+                    if (options.isEmpty()) {
+                        Text(stringResource(R.string.ai_model_empty))
+                    } else {
+                        LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
+                            items(options, key = { it.id }) { model ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .selectable(
+                                            selected = model.id == selectedId,
+                                            onClick = { onSelect(model) },
+                                            role = Role.RadioButton,
+                                        )
+                                        .padding(vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    RadioButton(
+                                        selected = model.id == selectedId,
+                                        onClick = null,
+                                    )
+                                    Column(modifier = Modifier.padding(start = 8.dp)) {
+                                        Text(
+                                            text = model.displayName,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                        )
+                                        if (model.name.isNotBlank() && model.name != model.id) {
+                                            Text(
+                                                text = model.id,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        },
+    )
 }
 
 private fun maskedApiKey(key: String): String = key.takeIf { it.isNotBlank() }?.let {

@@ -41,11 +41,56 @@ data class ChatMessage(
 class OpenCodeGoClient(
     private val client: OkHttpClient = defaultHttpClient(),
     private val endpoint: String = OPENCODE_GO_CHAT_ENDPOINT,
+    private val modelsEndpoint: String = OPENCODE_GO_MODELS_ENDPOINT,
     private val userAgent: String = defaultUserAgent(),
 ) {
     private val json = Json {
         ignoreUnknownKeys = true
         isLenient = true
+    }
+
+    /** Fetches the chat models offered by OpenCode Go. */
+    fun listModels(): List<OpenCodeModel> {
+        val request = Request.Builder()
+            .url(modelsEndpoint)
+            .header("Accept", "application/json")
+            .header("User-Agent", userAgent)
+            .get()
+            .build()
+        val response = try {
+            client.newCall(request).execute()
+        } catch (error: IOException) {
+            throw SummaryException(
+                SummaryFailure.NETWORK,
+                "Could not reach OpenCode Go",
+                error,
+            )
+        }
+        try {
+            response.use {
+                if (!it.isSuccessful) {
+                    val body = it.body?.string().orEmpty()
+                    val serverMessage = parseErrorMessage(body)
+                    AppLog.w(TAG, "OpenCode Go models request failed (${it.code}): $serverMessage")
+                    throw SummaryException(
+                        failureForStatus(it.code),
+                        "OpenCode Go returned HTTP ${it.code}: $serverMessage",
+                    )
+                }
+                val body = it.body?.string().orEmpty()
+                return parseModelsResponse(body)
+                    ?: throw SummaryException(
+                        SummaryFailure.SERVICE,
+                        "OpenCode Go returned an invalid model list",
+                    )
+            }
+        } catch (error: IOException) {
+            throw SummaryException(
+                SummaryFailure.NETWORK,
+                "Lost connection to OpenCode Go",
+                error,
+            )
+        }
     }
 
     fun summarize(
@@ -187,6 +232,24 @@ class OpenCodeGoClient(
 
         private fun defaultUserAgent(): String =
             "MyTube/${com.jiangood.mytube.BuildConfig.VERSION_NAME} (Android)"
+
+        /** Extracts chat models from the `/v1/models` response. */
+        fun parseModelsResponse(body: String): List<OpenCodeModel>? {
+            val parsed = runCatching {
+                Json.parseToJsonElement(body).jsonObject
+            }.getOrNull() ?: return null
+            val data = parsed["data"] as? JsonArray ?: return null
+            return data.mapNotNull { element ->
+                val model = element as? JsonObject ?: return@mapNotNull null
+                val id = (model["id"] as? JsonPrimitive)?.contentOrNull
+                    ?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                val type = (model["type"] as? JsonPrimitive)?.contentOrNull
+                if (type != null && type != "chat") return@mapNotNull null
+                val name = (model["name"] as? JsonPrimitive)?.contentOrNull
+                    ?.takeIf { it.isNotBlank() } ?: id
+                OpenCodeModel(id = id, name = name)
+            }.distinctBy { it.id }
+        }
 
         /** Extracts `choices[0].message.content` from a chat-completions response. */
         fun parseSummaryResponse(body: String): String? {
