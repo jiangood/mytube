@@ -13,6 +13,7 @@ enum class SummaryFailure {
     NETWORK,
     SERVICE,
     EMPTY,
+    NO_TRANSCRIPT,
     UNKNOWN,
 }
 

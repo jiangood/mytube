@@ -10,8 +10,7 @@ import java.util.Locale
  *
  * Video qualities below 720p are hidden when a higher resolution exists, and
  * audio tracks are reduced to the best stream per language/track so the list
- * only contains meaningful choices. Tracks in the device language are shown
- * first.
+ * only contains meaningful choices. Chinese tracks are shown first.
  */
 object MediaSelection {
 
@@ -35,7 +34,7 @@ object MediaSelection {
         preference: String,
         tracks: List<AudioTrack> = emptyList(),
     ): String? = when (preference.lowercase(Locale.ROOT)) {
-        "auto", "" -> Locale.getDefault().language
+        "auto", "" -> Locale.SIMPLIFIED_CHINESE.language
         "original" -> tracks.firstOrNull {
             it.kind == AudioTrackKind.ORIGINAL || it.kind == AudioTrackKind.UNKNOWN
         }?.language

@@ -31,8 +31,8 @@ class SummaryPromptTest {
     )
 
     @Test
-    fun usesChinesePromptForChineseLocale() {
-        val messages = SummaryPrompt.build(details, "你好世界", "zh-CN")
+    fun alwaysUsesChinesePrompt() {
+        val messages = SummaryPrompt.build(details, "你好世界")
         assertEquals("system", messages.first().role)
         assertTrue(messages.first().content.contains("Simplified Chinese"))
         assertTrue(messages.last().content.contains("Title: Test video"))
@@ -41,16 +41,16 @@ class SummaryPromptTest {
     }
 
     @Test
-    fun truncatesLongTranscriptsAndFallsBackWhenMissing() {
+    fun truncatesLongTranscripts() {
         val long = "a".repeat(SummaryPrompt.MAX_TRANSCRIPT_CHARS + 100)
-        val messages = SummaryPrompt.build(details, long, "en-US")
+        val messages = SummaryPrompt.build(details, long)
         val user = messages.last().content
         assertTrue(user.length < long.length + 300)
         assertTrue(user.endsWith("…"))
 
-        val noMedia = details.copy(description = "")
-        val fallback = SummaryPrompt.build(noMedia, null, "en-US").last().content
-        assertFalse(fallback.contains("Description:"))
-        assertTrue(fallback.contains("No description or transcript is available."))
+        val noDescription = details.copy(description = "")
+        val transcriptOnly = SummaryPrompt.build(noDescription, "only captions").last().content
+        assertFalse(transcriptOnly.contains("Description:"))
+        assertTrue(transcriptOnly.contains("Transcript:\nonly captions"))
     }
 }

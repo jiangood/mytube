@@ -17,7 +17,6 @@ enum class AppThemeMode { SYSTEM, LIGHT, DARK }
 
 data class AppSettings(
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
-    val language: String = "system",
     val backgroundPlayback: Boolean = true,
     val autoPictureInPicture: Boolean = true,
     val autoPlayNext: Boolean = true,
@@ -31,7 +30,6 @@ data class AppSettings(
 class SettingsRepository(private val context: Context) {
 
     private val keyTheme = stringPreferencesKey("theme_mode")
-    private val keyLanguage = stringPreferencesKey("language")
     private val keyBackground = booleanPreferencesKey("background_playback")
     private val keyAutoPip = booleanPreferencesKey("auto_pip")
     private val keyAutoPlayNext = booleanPreferencesKey("auto_play_next")
@@ -47,7 +45,6 @@ class SettingsRepository(private val context: Context) {
             themeMode = preferences[keyTheme]?.let {
                 runCatching { AppThemeMode.valueOf(it) }.getOrNull()
             } ?: AppThemeMode.SYSTEM,
-            language = preferences[keyLanguage] ?: "system",
             backgroundPlayback = preferences[keyBackground] ?: true,
             autoPictureInPicture = preferences[keyAutoPip] ?: true,
             autoPlayNext = preferences[keyAutoPlayNext] ?: true,
@@ -63,10 +60,6 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setThemeMode(mode: AppThemeMode) {
         context.settingsDataStore.edit { it[keyTheme] = mode.name }
-    }
-
-    suspend fun setLanguage(language: String) {
-        context.settingsDataStore.edit { it[keyLanguage] = language }
     }
 
     suspend fun setBackgroundPlayback(enabled: Boolean) {

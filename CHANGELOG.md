@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Home
+- Added a Discover screen from the home app bar. It builds a random video pool
+  from trending, older uploads of subscribed channels and locally cached
+  videos, then provides shuffle, pull-to-refresh and one-tap random play.
+
 ## 2.27.1
 
 ### Player

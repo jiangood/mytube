@@ -8,6 +8,8 @@ data.
 ## Features
 
 + Subscription feed with a chronological, adaptive video grid and pull-to-refresh
++ Random discovery that mixes trending, subscribed channels' back catalog and
+  locally cached videos, with shuffle and one-tap random play
 + Home with top tabs for the feed, favorites, channels and downloads, so all
   top-level navigation lives on one screen without a bottom bar
 + Search with suggestions, filters, pagination and a clear action, including
@@ -27,7 +29,7 @@ data.
 + Cast downloaded videos to DLNA televisions and media receivers on the same
 + network, including play/pause, seeking and a foreground casting notification
 + Full red/neutral Material 3 palette, splash screen, light/dark themes
-+ English and Simplified Chinese, with in-app language switching
++ Simplified Chinese interface
 + One-time import of the Flutter app's local data
 + MyTube Link (port 1458), share/view intents and reCAPTCHA verification
 + In-app update check with APK download and install

@@ -4,21 +4,12 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.util.Locale
 
 /**
- * Chooses the subtitle target language (Simplified Chinese or English) and
- * builds YouTube translated-caption URLs. YouTube's timedtext endpoint accepts
- * a `tlang` query parameter to machine-translate any caption track.
+ * Subtitle target language and YouTube translated-caption URLs. YouTube's
+ * timedtext endpoint accepts a `tlang` query parameter to machine-translate
+ * any caption track; the app always targets Simplified Chinese.
  */
 object SubtitleLanguage {
     const val SIMPLIFIED_CHINESE = "zh-Hans"
-    const val ENGLISH = "en"
-
-    fun targetFor(localeTag: String?): String {
-        val language = localeTag.orEmpty()
-            .substringBefore('-')
-            .substringBefore('_')
-            .lowercase(Locale.ROOT)
-        return if (language == "zh") SIMPLIFIED_CHINESE else ENGLISH
-    }
 
     fun preferredBase(target: String): String {
         val normalized = target.lowercase(Locale.ROOT)

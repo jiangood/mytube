@@ -15,6 +15,7 @@ data class VideoItem(
     val uploaded: String?,
     val uploadedAt: Long? = null,
     val isLive: Boolean = false,
+    val requiresMembership: Boolean = false,
 )
 
 @Serializable

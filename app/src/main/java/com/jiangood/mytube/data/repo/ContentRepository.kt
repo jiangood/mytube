@@ -17,6 +17,7 @@ import com.jiangood.mytube.data.extractor.channelFeedUrl
 import com.jiangood.mytube.data.extractor.parseChannelFeedTitles
 import com.jiangood.mytube.data.local.ContentStore
 import com.jiangood.mytube.data.local.MyTubeDatabase
+import com.jiangood.mytube.data.local.StoredChannel
 import com.jiangood.mytube.data.model.AudioTrack
 import com.jiangood.mytube.data.model.AudioTrackKind
 import com.jiangood.mytube.data.model.ChannelDetails
@@ -39,7 +40,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -57,6 +63,7 @@ import org.schabi.newpipe.extractor.linkhandler.ListLinkHandler
 import org.schabi.newpipe.extractor.playlist.PlaylistInfo
 import org.schabi.newpipe.extractor.search.SearchInfo
 import org.schabi.newpipe.extractor.stream.AudioStream
+import org.schabi.newpipe.extractor.stream.ContentAvailability
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
@@ -95,28 +102,42 @@ class ContentRepository(context: Context) {
         Extractor.ensureInitialized(appContext)
     }
 
-    suspend fun trending(): List<VideoItem> = withContext(Dispatchers.IO) {
-        val key = cacheKey("trending")
-        val localItems = local.feedVideos("trending").map { it.withSimplifiedTitle() }
-        if (localItems.isNotEmpty()) {
-            refreshIfStale(key) { fetchTrending(key) }
-            return@withContext localItems
-        }
-        // Entries written before the relational tables existed are still read
-        // from the payload cache and promoted on first access.
-        readCache(key, allowStale = true)?.let { raw ->
-            val page = runCatching {
-                cacheJson.decodeFromString<List<VideoItem>>(raw)
-            }.getOrNull()
-            if (!page.isNullOrEmpty()) {
-                val items = page.map { it.withSimplifiedTitle() }
+    suspend fun trending(forceRefresh: Boolean = false): List<VideoItem> =
+        withContext(Dispatchers.IO) {
+            val key = cacheKey("trending")
+            if (forceRefresh) {
+                return@withContext try {
+                    fetchTrending(key)
+                } catch (error: Exception) {
+                    if (error is CancellationException) throw error
+                    local.feedVideos("trending")
+                        .map { it.withSimplifiedTitle() }
+                        .takeIf { it.isNotEmpty() }
+                        ?: readTrendingCache(key)
+                        ?: throw error
+                }
+            }
+            val localItems = local.feedVideos("trending").map { it.withSimplifiedTitle() }
+            if (localItems.isNotEmpty()) {
+                refreshIfStale(key) { fetchTrending(key) }
+                return@withContext localItems
+            }
+            // Entries written before the relational tables existed are still read
+            // from the payload cache and promoted on first access.
+            readTrendingCache(key)?.let { items ->
                 runCatching { local.replaceFeed("trending", items) }
                 refreshIfStale(key) { fetchTrending(key) }
                 return@withContext items
             }
+            fetchTrending(key)
         }
-        fetchTrending(key)
-    }
+
+    private suspend fun readTrendingCache(key: String): List<VideoItem>? =
+        readCache(key, allowStale = true)?.let { raw ->
+            runCatching {
+                cacheJson.decodeFromString<List<VideoItem>>(raw)
+            }.getOrNull()
+        }?.takeIf { it.isNotEmpty() }?.map { it.withSimplifiedTitle() }
 
     private suspend fun fetchTrending(key: String): List<VideoItem> {
         val extractor = Extractor.service.kioskList.defaultKioskExtractor
@@ -128,6 +149,94 @@ class ContentRepository(context: Context) {
         writeCache(key, cacheJson.encodeToString(items), TTL_TRENDING, "trending")
         runCatching { local.replaceFeed("trending", items) }
         return items
+    }
+
+    /**
+     * Builds a candidate pool for random discovery from everything already
+     * known locally, the YouTube trending feed, and an older page from a few
+     * randomly picked subscribed channels. The caller shuffles and pages
+     * through the pool, so repeated shuffles stay instant and offline-safe.
+     */
+    suspend fun discoverVideos(
+        subscriptions: List<StoredChannel>,
+        forceRefresh: Boolean = false,
+    ): List<VideoItem> = withContext(Dispatchers.IO) {
+        val candidates = linkedMapOf<String, VideoItem>()
+        local.recentVideos(LOCAL_DISCOVERY_LIMIT)
+            .forEach { addDiscoverCandidate(candidates, it) }
+        var lastFailure: Throwable? = null
+        supervisorScope {
+            val trendingJob = async {
+                runDiscoverySource("trending") { trending(forceRefresh) }
+            }
+            val backlogJob = async {
+                runDiscoverySource("subscription backlog") {
+                    subscriptionBacklog(subscriptions)
+                }
+            }
+            val trendingResult = trendingJob.await()
+            val backlogResult = backlogJob.await()
+            lastFailure = trendingResult.exceptionOrNull()
+                ?: backlogResult.exceptionOrNull()
+            trendingResult.getOrDefault(emptyList()).forEach {
+                addDiscoverCandidate(candidates, it)
+            }
+            backlogResult.getOrDefault(emptyList()).forEach {
+                addDiscoverCandidate(candidates, it)
+            }
+        }
+        if (candidates.isEmpty() && lastFailure != null) throw lastFailure
+        candidates.values.toList()
+    }
+
+    private fun addDiscoverCandidate(
+        candidates: MutableMap<String, VideoItem>,
+        item: VideoItem,
+    ) {
+        if (item.videoId.isBlank() || item.requiresMembership) return
+        candidates.putIfAbsent(item.videoId, item.withSimplifiedTitle())
+    }
+
+    private suspend fun <T> runDiscoverySource(
+        name: String,
+        block: suspend () -> T,
+    ): Result<T> = try {
+        Result.success(block())
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Exception) {
+        AppLog.w(TAG, "Discovery source $name failed", error)
+        Result.failure(error)
+    }
+
+    private suspend fun subscriptionBacklog(
+        subscriptions: List<StoredChannel>,
+    ): List<VideoItem> {
+        if (subscriptions.isEmpty()) return emptyList()
+        val picks = subscriptions.shuffled().take(DISCOVERY_CHANNELS)
+        val semaphore = Semaphore(DISCOVERY_CONCURRENCY)
+        return supervisorScope {
+            picks.map { channel ->
+                async {
+                    semaphore.withPermit {
+                        runCatching {
+                            val first = channelVideos(channel.channelId)
+                            val next = first.nextPage as? Page
+                                ?: return@runCatching first.items
+                            first.items + channelVideos(channel.channelId, page = next).items
+                        }.getOrElse { error ->
+                            if (error is CancellationException) throw error
+                            AppLog.w(
+                                TAG,
+                                "Discovery backlog failed for ${channel.channelId}",
+                                error,
+                            )
+                            emptyList()
+                        }
+                    }
+                }
+            }.awaitAll().flatten()
+        }
     }
 
     suspend fun search(query: String, filter: String? = null, page: Any? = null): PagedVideos =
@@ -644,7 +753,13 @@ class ContentRepository(context: Context) {
             uploadedAt = item.uploadDate?.instant?.toEpochMilli(),
             isLive = item.streamType == StreamType.LIVE_STREAM ||
                 item.streamType == StreamType.AUDIO_LIVE_STREAM,
+            requiresMembership = item.requiresMembership(),
         )
+    }
+
+    private fun StreamInfoItem.requiresMembership(): Boolean = when (contentAvailability) {
+        ContentAvailability.MEMBERSHIP, ContentAvailability.PAID -> true
+        else -> false
     }
 
     private fun toAudioTrack(stream: AudioStream): AudioTrack {
@@ -763,13 +878,13 @@ class ContentRepository(context: Context) {
     // ---- Caching -------------------------------------------------------
 
     /**
-     * Keys are scoped by extractor schema and locale: a language switch changes
-     * the payload YouTube returns, so it must not reuse the previous entries.
+     * Keys are scoped by extractor schema and the fixed Chinese locale so they
+     * match the payload YouTube returns.
      */
     private fun cacheKey(vararg parts: String): String = buildString {
         append(CACHE_VERSION)
         append('|')
-        append(Locale.getDefault().toLanguageTag())
+        append("zh-CN")
         parts.forEach { part ->
             append('|')
             append(part)
@@ -931,17 +1046,8 @@ class ContentRepository(context: Context) {
 
     private fun subtitleKey(
         videoId: String,
-        language: String = subtitleLanguage(),
+        language: String = SubtitleLanguage.SIMPLIFIED_CHINESE,
     ): String = cacheKey("subtitles-v2", videoId, language)
-
-    private fun subtitleLanguage(): String =
-        SubtitleLanguage.targetFor(currentLocaleTag())
-
-    private fun currentLocaleTag(): String {
-        val locales = appContext.resources.configuration.locales
-        if (locales.isEmpty) return "en"
-        return locales.get(0).toLanguageTag()
-    }
 
     private suspend fun pinKey(key: String, pinned: Boolean = true) {
         runCatching {
@@ -968,7 +1074,7 @@ class ContentRepository(context: Context) {
      * empty list when the video has no captions or YouTube cannot serve them.
      */
     suspend fun subtitles(videoId: String): List<SubtitleCue> = withContext(Dispatchers.IO) {
-        val targetLanguage = subtitleLanguage()
+        val targetLanguage = SubtitleLanguage.SIMPLIFIED_CHINESE
         val key = subtitleKey(videoId, targetLanguage)
         readCache(key, allowStale = true)?.let { cached ->
             runCatching { cacheJson.decodeFromString<List<SubtitleCue>>(cached) }
@@ -1185,5 +1291,9 @@ class ContentRepository(context: Context) {
 
         const val URL_EXPIRY_MARGIN_MS = 60_000L
         const val REFRESH_COOLDOWN_MS = 60_000L
+
+        const val LOCAL_DISCOVERY_LIMIT = 600
+        const val DISCOVERY_CHANNELS = 4
+        const val DISCOVERY_CONCURRENCY = 3
     }
 }

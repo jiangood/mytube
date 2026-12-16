@@ -116,6 +116,7 @@ class MyTubeDatabase private constructor(context: Context) :
                 uploaded TEXT,
                 uploaded_at INTEGER,
                 is_live INTEGER NOT NULL DEFAULT 0,
+                requires_membership INTEGER NOT NULL DEFAULT 0,
                 updated_at INTEGER NOT NULL DEFAULT 0
             )
             """.trimIndent(),
@@ -264,6 +265,13 @@ class MyTubeDatabase private constructor(context: Context) :
                     "ADD COLUMN comments_count INTEGER NOT NULL DEFAULT 0",
             )
         }
+        // Version 6 remembers which videos need a paid channel membership.
+        if (oldVersion < 6) {
+            db.execSQL(
+                "ALTER TABLE $TABLE_VIDEOS " +
+                    "ADD COLUMN requires_membership INTEGER NOT NULL DEFAULT 0",
+            )
+        }
     }
 
     companion object {
@@ -283,7 +291,7 @@ class MyTubeDatabase private constructor(context: Context) :
         const val TABLE_COMMENTS_STATE = "comments_state"
 
         private const val DATABASE_NAME = "mytube.db"
-        private const val DATABASE_VERSION = 5
+        private const val DATABASE_VERSION = 6
 
         @Volatile
         private var instance: MyTubeDatabase? = null

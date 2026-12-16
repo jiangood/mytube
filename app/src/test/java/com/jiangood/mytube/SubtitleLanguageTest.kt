@@ -9,12 +9,8 @@ import org.junit.Test
 class SubtitleLanguageTest {
 
     @Test
-    fun mapsDeviceLocaleToChineseOrEnglish() {
-        assertEquals("zh-Hans", SubtitleLanguage.targetFor("zh-CN"))
-        assertEquals("zh-Hans", SubtitleLanguage.targetFor("zh"))
-        assertEquals("en", SubtitleLanguage.targetFor("en-US"))
-        assertEquals("en", SubtitleLanguage.targetFor("ja-JP"))
-        assertEquals("en", SubtitleLanguage.targetFor(null))
+    fun targetsSimplifiedChinese() {
+        assertEquals("zh-Hans", SubtitleLanguage.SIMPLIFIED_CHINESE)
     }
 
     @Test
@@ -24,8 +20,7 @@ class SubtitleLanguageTest {
         assertTrue(SubtitleLanguage.matches("zh", "zh-Hans"))
         assertFalse(SubtitleLanguage.matches("zh-Hant", "zh-Hans"))
         assertFalse(SubtitleLanguage.matches("en", "zh-Hans"))
-        assertTrue(SubtitleLanguage.matches("en-US", "en"))
-        assertFalse(SubtitleLanguage.matches(null, "en"))
+        assertFalse(SubtitleLanguage.matches(null, "zh-Hans"))
     }
 
     @Test
@@ -40,9 +35,9 @@ class SubtitleLanguageTest {
 
         val replaced = SubtitleLanguage.translatedUrl(
             "https://www.youtube.com/api/timedtext?v=abc&tlang=fr&fmt=vtt",
-            "en",
+            SubtitleLanguage.SIMPLIFIED_CHINESE,
         )
-        assertTrue(replaced.contains("tlang=en"))
+        assertTrue(replaced.contains("tlang=zh-Hans"))
         assertFalse(replaced.contains("tlang=fr"))
     }
 }

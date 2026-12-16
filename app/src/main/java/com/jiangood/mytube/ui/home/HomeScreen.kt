@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -85,6 +86,7 @@ fun HomeScreen(
     onChannelClick: (String) -> Unit,
     onSettingsClick: () -> Unit,
     onSearchClick: () -> Unit,
+    onDiscoverClick: () -> Unit,
     onDownloadOpen: (DownloadTask) -> Unit,
 ) {
     val contentRepository = rememberContentRepository()
@@ -165,6 +167,12 @@ fun HomeScreen(
                             }
                         }
                     }
+                    IconButton(onClick = onDiscoverClick) {
+                        Icon(
+                            Icons.Outlined.Shuffle,
+                            contentDescription = stringResource(R.string.discover_title),
+                        )
+                    }
                     IconButton(onClick = onSearchClick) {
                         Icon(
                             Icons.Outlined.Search,
@@ -212,7 +220,10 @@ fun HomeScreen(
                 0 -> {
                     when {
                         !state.loaded -> LoadingView()
-                        state.subscriptions.isEmpty() -> WelcomeView(onSearch = onSearchClick)
+                        state.subscriptions.isEmpty() -> WelcomeView(
+                            onSearch = onSearchClick,
+                            onDiscover = onDiscoverClick,
+                        )
                         else -> {
                             PullToRefreshBox(
                                 isRefreshing = state.loading && state.feed.isNotEmpty(),
@@ -311,7 +322,10 @@ private fun HomeTabLabel(textRes: Int) {
 }
 
 @Composable
-private fun WelcomeView(onSearch: () -> Unit) {
+private fun WelcomeView(
+    onSearch: () -> Unit,
+    onDiscover: () -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -336,6 +350,12 @@ private fun WelcomeView(onSearch: () -> Unit) {
             modifier = Modifier.padding(top = 20.dp),
         ) {
             Text(stringResource(R.string.search_hint))
+        }
+        TextButton(
+            onClick = onDiscover,
+            modifier = Modifier.padding(top = 4.dp),
+        ) {
+            Text(stringResource(R.string.discover_title))
         }
     }
 }

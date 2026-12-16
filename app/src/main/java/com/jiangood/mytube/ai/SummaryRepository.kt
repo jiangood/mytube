@@ -19,7 +19,6 @@ class SummaryRepository(
     private val settings: SettingsRepository,
     private val client: OpenCodeGoClient = OpenCodeGoClient(),
 ) {
-    private val appContext = context.applicationContext
 
     suspend fun summarize(
         details: VideoDetails,
@@ -47,10 +46,15 @@ class SummaryRepository(
             AppLog.w(TAG, "Transcript unavailable for ${details.videoId}", error)
             null
         }
+        if (transcript.isNullOrBlank()) {
+            throw SummaryException(
+                SummaryFailure.NO_TRANSCRIPT,
+                "Captions unavailable for ${details.videoId}",
+            )
+        }
         val messages = SummaryPrompt.build(
             details = details,
             transcript = transcript,
-            languageTag = currentLanguage(),
         )
         onStage(SummaryStage.GENERATING)
         var sawPartial = false
@@ -63,12 +67,6 @@ class SummaryRepository(
         }
         content.saveSummary(details.videoId, config.model, summary)
         summary
-    }
-
-    private fun currentLanguage(): String {
-        val locales = appContext.resources.configuration.locales
-        if (locales.isEmpty) return "en"
-        return locales.get(0).toLanguageTag()
     }
 
     private companion object {

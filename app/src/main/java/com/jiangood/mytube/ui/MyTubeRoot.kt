@@ -42,6 +42,7 @@ import com.jiangood.mytube.util.AppLog
 import com.jiangood.mytube.util.MediaSelection
 import com.jiangood.mytube.util.YouTubeUrl
 import com.jiangood.mytube.ui.channel.ChannelScreen
+import com.jiangood.mytube.ui.discover.DiscoverScreen
 import com.jiangood.mytube.ui.home.HomeScreen
 import com.jiangood.mytube.ui.intro.IntroScreen
 import com.jiangood.mytube.ui.player.ListenScreen
@@ -294,6 +295,7 @@ fun MyTubeRoot() {
                     },
                     onSettingsClick = { navController.navigate("settings") },
                     onSearchClick = { navController.navigate("search") },
+                    onDiscoverClick = { navController.navigate("discover") },
                     onDownloadOpen = { task ->
                         task.outputUri?.let { uri ->
                             PlaybackQueue.clear()
@@ -323,6 +325,18 @@ fun MyTubeRoot() {
                     },
                     onPlaylistClick = { playlistId ->
                         navController.navigate("playlist/$playlistId")
+                    },
+                )
+            }
+            composable("discover") {
+                DiscoverScreen(
+                    onBack = { navController.popBackStack() },
+                    onVideoClick = { videoId ->
+                        PlaybackQueue.clear()
+                        navController.navigate("player/$videoId")
+                    },
+                    onChannelClick = { channelId ->
+                        openChannel(channelId)
                     },
                 )
             }

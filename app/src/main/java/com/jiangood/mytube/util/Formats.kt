@@ -10,7 +10,7 @@ import java.util.Locale
 object Formats {
 
     /**
-     * Formats an upload timestamp in the device's timezone and locale.
+     * Formats an upload timestamp in the device's timezone using Chinese.
      *
      * YouTube reports dates in the uploader's timezone, which can fall on a
      * different day (and time) for the viewer. Falls back to the raw text when
@@ -21,7 +21,7 @@ object Formats {
         fallback: String?,
         includeTime: Boolean = false,
         zoneId: ZoneId = ZoneId.systemDefault(),
-        locale: Locale = Locale.getDefault(),
+        locale: Locale = Locale.SIMPLIFIED_CHINESE,
     ): String? {
         val text = fallback?.takeIf { it.isNotBlank() }
         if (epochMillis == null || epochMillis <= 0L) return text
@@ -44,7 +44,7 @@ object Formats {
         epochMillis: Long?,
         fallback: String?,
         now: Long = System.currentTimeMillis(),
-        locale: Locale = Locale.getDefault(),
+        locale: Locale = Locale.SIMPLIFIED_CHINESE,
     ): String? {
         val text = fallback?.takeIf { it.isNotBlank() }
         if (epochMillis == null || epochMillis <= 0L) return text

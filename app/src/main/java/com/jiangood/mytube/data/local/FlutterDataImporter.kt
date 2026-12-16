@@ -1,8 +1,6 @@
 package com.jiangood.mytube.data.local
 
-import android.app.LocaleManager
 import android.content.Context
-import android.os.LocaleList
 import com.jiangood.mytube.util.YouTubeUrl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -48,28 +46,15 @@ object FlutterDataImporter {
             )
         }
 
-        importSettings(context, preferences, settingsRepository)
+        importSettings(preferences, settingsRepository)
         settingsRepository.setFirstRun(false)
         settingsRepository.markLegacyImportDone()
     }
 
     private suspend fun importSettings(
-        context: Context,
         preferences: android.content.SharedPreferences,
         settingsRepository: SettingsRepository,
     ) {
-        preferences.getString("flutter.SelectedLanguageCode", null)
-            ?.let { code ->
-                val normalized = if (code == "cn") "zh" else code
-                if (normalized == "en" || normalized == "zh") {
-                    settingsRepository.setLanguage(normalized)
-                    runCatching {
-                        val manager = context.getSystemService(LocaleManager::class.java)
-                        manager.applicationLocales = LocaleList.forLanguageTags(normalized)
-                    }
-                }
-            }
-
         if (preferences.contains("flutter.enableBackgroundListening")) {
             settingsRepository.setBackgroundPlayback(
                 preferences.getBoolean("flutter.enableBackgroundListening", true),

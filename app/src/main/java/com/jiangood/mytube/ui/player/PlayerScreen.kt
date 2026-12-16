@@ -1806,7 +1806,7 @@ private fun ChannelRow(
 
 @Composable
 private fun CommentRow(comment: CommentItem) {
-    val locale = LocalConfiguration.current.locales[0]
+    val locale = java.util.Locale.SIMPLIFIED_CHINESE
     Column(
         modifier = Modifier
             .fillMaxWidth()

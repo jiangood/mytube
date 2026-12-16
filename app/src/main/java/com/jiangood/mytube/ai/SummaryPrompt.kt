@@ -13,14 +13,12 @@ object SummaryPrompt {
 
     fun build(
         details: VideoDetails,
-        transcript: String?,
-        languageTag: String,
+        transcript: String,
     ): List<ChatMessage> {
-        val language = summaryLanguage(languageTag)
         val system = """
             You are a video summarizer.
             Summarize only the information given in the video metadata, description and transcript.
-            Write in $language.
+            Write in Simplified Chinese.
             Start with a one or two sentence overview, then list 3 to 6 short bullet points with the key ideas.
             Do not invent facts or timestamps. If there is not enough information, say so briefly.
             Return plain text only; do not use markdown headings.
@@ -38,14 +36,11 @@ object SummaryPrompt {
                 appendLine("Description:")
                 appendLine(truncate(description, MAX_DESCRIPTION_CHARS))
             }
-            val transcriptText = transcript.orEmpty().trim()
+            val transcriptText = transcript.trim()
             if (transcriptText.isNotEmpty()) {
                 appendLine()
                 appendLine("Transcript:")
                 appendLine(truncate(transcriptText, MAX_TRANSCRIPT_CHARS))
-            } else if (description.isEmpty()) {
-                appendLine()
-                appendLine("No description or transcript is available.")
             }
         }.trim()
 
@@ -53,15 +48,6 @@ object SummaryPrompt {
             ChatMessage("system", system),
             ChatMessage("user", user),
         )
-    }
-
-    fun summaryLanguage(languageTag: String): String {
-        val language = languageTag.substringBefore('-').lowercase()
-        return when (language) {
-            "zh" -> "Simplified Chinese"
-            "en" -> "English"
-            else -> "English"
-        }
     }
 
     internal fun truncate(text: String, maxChars: Int): String {

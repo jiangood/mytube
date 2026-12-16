@@ -5,12 +5,10 @@ import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.StreamingService
 import org.schabi.newpipe.extractor.localization.ContentCountry
 import org.schabi.newpipe.extractor.localization.Localization
-import java.util.Locale
 
 /**
- * Process-wide extractor setup. NewPipe is global state; keeping the
- * initialization here makes it easy to re-apply localization when the user
- * changes the app language.
+ * Process-wide extractor setup. NewPipe is global state; the app is Chinese
+ * only, so the extractor always requests Simplified Chinese content.
  */
 object Extractor {
 
@@ -25,22 +23,13 @@ object Extractor {
         }
 
     @Synchronized
-    fun init(context: Context, languageTag: String? = null) {
-        val locale = languageTag?.let(Locale::forLanguageTag)
-            ?: context.resources.configuration.locales[0]
-        val country = locale.country.ifBlank {
-            when (locale.language) {
-                "zh" -> "CN"
-                "en" -> "US"
-                else -> "US"
-            }
-        }
+    fun init(context: Context) {
         NewPipe.init(
             MyTubeDownloader(context.cacheDir),
             // Include the country so YouTube receives a complete locale such as
             // "zh-CN" and localizes relative dates like comment timestamps.
-            Localization(locale.language, country),
-            ContentCountry(country),
+            Localization("zh", "CN"),
+            ContentCountry("CN"),
         )
         initialized = true
     }

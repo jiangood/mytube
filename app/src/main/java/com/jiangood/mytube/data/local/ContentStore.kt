@@ -49,13 +49,35 @@ class ContentStore(private val database: MyTubeDatabase) {
             )
         }.getOrDefault(emptyList())
 
+    /**
+     * Every video row known locally, newest metadata first. Used by random
+     * discovery to mix in videos seen in feeds, searches and related lists.
+     */
+    fun recentVideos(limit: Int): List<VideoItem> = runCatching {
+        db.query(
+            MyTubeDatabase.TABLE_VIDEOS,
+            null,
+            null,
+            null,
+            null,
+            null,
+            "updated_at DESC",
+            limit.toString(),
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) add(cursor.toVideoItem())
+            }
+        }
+    }.getOrDefault(emptyList())
+
     fun searchVideos(query: String, filter: String?): List<VideoItem> = runCatching {
         val normalizedFilter = filter ?: "all"
         db.rawQuery(
             """
             SELECT v.video_id, v.title, v.uploader, v.uploader_id,
                    v.uploader_avatar_url, v.thumbnail_url, v.duration_seconds,
-                   v.view_count, v.uploaded, v.uploaded_at, v.is_live
+                   v.view_count, v.uploaded, v.uploaded_at, v.is_live,
+                   v.requires_membership
             FROM ${MyTubeDatabase.TABLE_SEARCH_RESULTS} s
             JOIN ${MyTubeDatabase.TABLE_VIDEOS} v ON v.video_id = s.video_id
             WHERE s.query = ? AND s.filter = ?
@@ -538,7 +560,8 @@ class ContentStore(private val database: MyTubeDatabase) {
             """
             SELECT v.video_id, v.title, v.uploader, v.uploader_id,
                    v.uploader_avatar_url, v.thumbnail_url, v.duration_seconds,
-                   v.view_count, v.uploaded, v.uploaded_at, v.is_live
+                   v.view_count, v.uploaded, v.uploaded_at, v.is_live,
+                   v.requires_membership
             FROM $table t
             JOIN ${MyTubeDatabase.TABLE_VIDEOS} v ON v.video_id = t.video_id
             WHERE t.$keyColumn = ?
@@ -647,6 +670,7 @@ class ContentStore(private val database: MyTubeDatabase) {
         put("uploaded", uploaded)
         put("uploaded_at", uploadedAt)
         put("is_live", if (isLive) 1 else 0)
+        put("requires_membership", if (requiresMembership) 1 else 0)
         put("updated_at", now)
     }
 
@@ -690,6 +714,7 @@ class ContentStore(private val database: MyTubeDatabase) {
         uploaded = stringValueOrNull("uploaded"),
         uploadedAt = longValueOrNull("uploaded_at"),
         isLive = intValue("is_live") != 0,
+        requiresMembership = intValue("requires_membership") != 0,
     )
 
     private fun Cursor.stringValueOrNull(column: String): String? {

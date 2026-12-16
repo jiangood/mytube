@@ -1,9 +1,7 @@
 package com.jiangood.mytube.ui.settings
 
-import android.app.LocaleManager
 import android.content.Intent
 import androidx.core.net.toUri
-import android.os.LocaleList
 import android.text.format.Formatter
 import android.widget.Toast
 import androidx.compose.foundation.clickable
@@ -76,7 +74,6 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
 
     var showThemeDialog by remember { mutableStateOf(false) }
-    var showLanguageDialog by remember { mutableStateOf(false) }
     var showClearCacheDialog by remember { mutableStateOf(false) }
     var showApiKeyDialog by remember { mutableStateOf(false) }
     var showModelDialog by remember { mutableStateOf(false) }
@@ -121,14 +118,6 @@ fun SettingsScreen(
                     onClick = { showThemeDialog = true },
                 )
             }
-            item {
-                SettingsClick(
-                    title = stringResource(R.string.language),
-                    value = languageLabel(settings.language),
-                    onClick = { showLanguageDialog = true },
-                )
-            }
-
             item { SectionTitle(stringResource(R.string.playback)) }
             item {
                 SettingsSwitch(
@@ -346,26 +335,6 @@ fun SettingsScreen(
         )
     }
 
-    if (showLanguageDialog) {
-        ChoiceDialog(
-            title = stringResource(R.string.language),
-            options = listOf(
-                "system" to stringResource(R.string.language_system),
-                "en" to "English",
-                "zh" to "简体中文",
-            ),
-            selected = settings.language,
-            onSelect = {
-                scope.launch {
-                    settingsRepository.setLanguage(it)
-                    applyLanguage(context, it)
-                }
-                showLanguageDialog = false
-            },
-            onDismiss = { showLanguageDialog = false },
-        )
-    }
-
     if (showApiKeyDialog) {
         TextInputDialog(
             title = stringResource(R.string.ai_api_key_dialog_title),
@@ -536,20 +505,3 @@ private fun <T> ChoiceDialog(
     )
 }
 
-@Composable
-private fun languageLabel(language: String): String = when (language) {
-    "en" -> "English"
-    "zh" -> "简体中文"
-    else -> stringResource(R.string.language_system)
-}
-
-private fun applyLanguage(context: android.content.Context, language: String) {
-    runCatching {
-        val manager = context.getSystemService(LocaleManager::class.java)
-        manager.applicationLocales = if (language == "system") {
-            LocaleList.getEmptyLocaleList()
-        } else {
-            LocaleList.forLanguageTags(language)
-        }
-    }
-}

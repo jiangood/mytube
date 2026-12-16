@@ -16,8 +16,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -114,10 +116,12 @@ fun VideoGridFeed(
     onChannelClick: ((String) -> Unit)? = null,
     progress: Map<String, Long> = emptyMap(),
     favorites: Set<String> = emptySet(),
+    gridState: LazyGridState = rememberLazyGridState(),
     contentPadding: PaddingValues = PaddingValues(6.dp),
 ) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(300.dp),
+        state = gridState,
         modifier = modifier.fillMaxSize(),
         contentPadding = contentPadding,
     ) {

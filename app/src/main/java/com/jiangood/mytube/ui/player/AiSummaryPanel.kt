@@ -194,6 +194,7 @@ private fun summaryErrorMessage(failure: SummaryFailure): String = stringResourc
         SummaryFailure.NETWORK -> R.string.ai_summary_error_network
         SummaryFailure.SERVICE -> R.string.ai_summary_error_service
         SummaryFailure.EMPTY -> R.string.ai_summary_error_empty
+        SummaryFailure.NO_TRANSCRIPT -> R.string.ai_summary_error_no_transcript
         SummaryFailure.UNKNOWN -> R.string.ai_summary_error_unknown
     },
 )

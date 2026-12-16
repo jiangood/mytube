@@ -111,6 +111,7 @@ class HomeViewModel(
             val videos = results
                 .mapNotNull { it.getOrNull() }
                 .flatten()
+                .filterNot { it.requiresMembership }
                 .distinctBy { it.videoId }
                 .sortedByDescending { it.uploadedAt ?: 0L }
                 .take(80)
