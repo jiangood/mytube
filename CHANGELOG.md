@@ -1,11 +1,32 @@
 # Changelog
 
-## Unreleased
+## 2.28.0
 
 ### Home
 - Added a Discover screen from the home app bar. It builds a random video pool
   from trending, older uploads of subscribed channels and locally cached
   videos, then provides shuffle, pull-to-refresh and one-tap random play.
+- Membership-only videos are excluded from listings.
+
+### Player
+- Swapped the Subtitles and Related tabs.
+- Comment authors now appear on the bottom right, after the publish time.
+
+### AI summary
+- AI summaries require captions and are skipped when a video has none.
+
+### Accessibility
+- Added TalkBack actions for play/pause and seeking, announced playback state,
+  and kept the player controls visible while an accessibility service is
+  active.
+- Enlarged compact tab touch targets and marked quality and audio options as
+  selectable radio buttons.
+- Increased secondary text contrast and removed the fixed height on the
+  subscription button.
+
+### Removed
+- Removed in-app language switching and the English translation; the
+  interface is now Simplified Chinese only.
 
 ## 2.27.1
 
