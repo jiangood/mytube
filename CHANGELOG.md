@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.29.0
+
+### UI
+- Unified video cards across Home, Discover, Search, Channel, Playlist, Related
+  videos and Favorites with the same compact horizontal layout: a 16:9
+  thumbnail on the left with the title, uploader and metadata on the right.
+- Home and Discover feeds now use the compact list cards instead of oversized
+  full-width grid cards, so more videos fit on screen.
+
 ## 2.28.0
 
 ### Home
