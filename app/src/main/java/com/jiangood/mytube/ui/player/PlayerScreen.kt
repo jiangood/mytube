@@ -189,8 +189,8 @@ import kotlin.math.max
 
 private const val SEEK_STEP_MS = 10_000L
 private const val PLAYER_TAB_COMMENTS = 0
-private const val PLAYER_TAB_SUBTITLES = 1
-private const val PLAYER_TAB_RELATED = 2
+private const val PLAYER_TAB_RELATED = 1
+private const val PLAYER_TAB_SUBTITLES = 2
 private const val PLAYER_TAB_AI_SUMMARY = 3
 
 @Composable
@@ -864,8 +864,8 @@ private fun PlayerContent(
                         CompactTabRow(
                             titles = listOf(
                                 commentsTitle,
-                                stringResource(R.string.subtitles),
                                 stringResource(R.string.related),
+                                stringResource(R.string.subtitles),
                                 stringResource(R.string.ai_summary),
                             ),
                             selectedIndex = selectedTab,
