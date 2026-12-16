@@ -1812,21 +1812,6 @@ private fun CommentRow(comment: CommentItem) {
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = comment.author,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.End,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
         val commentText = remember(comment.text) {
             ChineseText.htmlToSimplified(comment.text)
         }
@@ -1835,24 +1820,35 @@ private fun CommentRow(comment: CommentItem) {
             modifier = Modifier.padding(top = 2.dp),
             style = MaterialTheme.typography.bodySmall,
         )
-        Formats.relativeTime(
+        val time = Formats.relativeTime(
             epochMillis = comment.publishedAt,
             fallback = comment.publishedTime,
             locale = locale,
-        )?.let {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 2.dp),
-                horizontalArrangement = Arrangement.End,
-            ) {
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (time != null) {
                 Text(
-                    text = it,
+                    text = time,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
                     maxLines = 1,
                 )
             }
+            Text(
+                text = comment.author,
+                modifier = Modifier.weight(1f, fill = false),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
     HorizontalDivider()
