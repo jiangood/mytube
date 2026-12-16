@@ -15,11 +15,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -68,14 +68,14 @@ fun VideoCard(
     watchedFraction: Float? = null,
     isFavorite: Boolean = false,
 ) {
-    Column(
+    Row(
         modifier = modifier
             .fillMaxWidth()
             .clickable(
                 onClickLabel = stringResource(R.string.play),
                 onClick = onClick,
             )
-            .padding(6.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
     ) {
         Thumbnail(
             url = item.thumbnailUrl,
@@ -83,45 +83,50 @@ fun VideoCard(
             isLive = item.isLive,
             watchedFraction = watchedFraction,
             modifier = Modifier
-                .fillMaxWidth()
+                .width(160.dp)
                 .aspectRatio(16f / 9f),
         )
-        Row(verticalAlignment = Alignment.Top) {
+        Column(
+            modifier = Modifier
+                .padding(start = 12.dp)
+                .weight(1f),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
             Text(
                 text = item.title,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(top = 8.dp),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            VideoMenu(
-                item = item,
-                onChannelClick = onChannelClick,
-                isFavorite = isFavorite,
-            )
+            UploaderRow(item)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(modifier = Modifier.weight(1f)) {
+                    VideoMeta(item)
+                }
+                VideoMenu(
+                    item = item,
+                    onChannelClick = onChannelClick,
+                    isFavorite = isFavorite,
+                )
+            }
         }
-        UploaderRow(item)
-        VideoMeta(item)
     }
 }
 
 @Composable
-fun VideoGridFeed(
+fun VideoFeed(
     videos: List<VideoItem>,
     onVideoClick: (String) -> Unit,
     modifier: Modifier = Modifier,
     onChannelClick: ((String) -> Unit)? = null,
     progress: Map<String, Long> = emptyMap(),
     favorites: Set<String> = emptySet(),
-    gridState: LazyGridState = rememberLazyGridState(),
-    contentPadding: PaddingValues = PaddingValues(6.dp),
+    listState: LazyListState = rememberLazyListState(),
+    contentPadding: PaddingValues = PaddingValues(vertical = 4.dp),
 ) {
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(300.dp),
-        state = gridState,
+    LazyColumn(
+        state = listState,
         modifier = modifier.fillMaxSize(),
         contentPadding = contentPadding,
     ) {
@@ -144,7 +149,6 @@ fun VideoGridFeed(
 @Composable
 private fun UploaderRow(item: VideoItem) {
     Row(
-        modifier = Modifier.padding(top = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -293,10 +297,9 @@ private fun VideoMeta(item: VideoItem) {
     if (parts.isNotEmpty()) {
         Text(
             text = parts.joinToString(" · "),
-            modifier = Modifier.padding(top = 2.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
     }

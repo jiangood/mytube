@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Shuffle
@@ -32,8 +32,8 @@ import com.jiangood.mytube.data.local.LibraryData
 import com.jiangood.mytube.ui.components.EmptyView
 import com.jiangood.mytube.ui.components.ErrorView
 import com.jiangood.mytube.ui.components.LoadingView
-import com.jiangood.mytube.ui.components.VideoGridFeed
-import com.jiangood.mytube.ui.components.VideoGridSkeleton
+import com.jiangood.mytube.ui.components.VideoFeed
+import com.jiangood.mytube.ui.components.VideoListSkeleton
 import com.jiangood.mytube.ui.rememberContentRepository
 import com.jiangood.mytube.ui.rememberLibraryRepository
 
@@ -58,10 +58,10 @@ fun DiscoverScreen(
     val favoriteIds = remember(libraryData.favorites) {
         libraryData.favorites.mapTo(mutableSetOf()) { it.videoId }
     }
-    val gridState = rememberLazyGridState()
+    val listState = rememberLazyListState()
 
     LaunchedEffect(state.shuffleId) {
-        if (state.shuffleId > 0) gridState.scrollToItem(0)
+        if (state.shuffleId > 0) listState.scrollToItem(0)
     }
 
     Scaffold(
@@ -109,7 +109,7 @@ fun DiscoverScreen(
                 .padding(padding),
         ) {
             when {
-                state.loading && state.videos.isEmpty() -> VideoGridSkeleton()
+                state.loading && state.videos.isEmpty() -> VideoListSkeleton()
 
                 !state.loaded -> LoadingView()
 
@@ -127,13 +127,13 @@ fun DiscoverScreen(
                     onRefresh = { viewModel.load(forceRefresh = true) },
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    VideoGridFeed(
+                    VideoFeed(
                         videos = state.videos,
                         onVideoClick = onVideoClick,
                         onChannelClick = onChannelClick,
                         progress = libraryData.progress,
                         favorites = favoriteIds,
-                        gridState = gridState,
+                        listState = listState,
                         contentPadding = PaddingValues(
                             start = 6.dp,
                             top = 6.dp,

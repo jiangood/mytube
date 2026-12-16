@@ -71,8 +71,8 @@ import com.jiangood.mytube.ui.components.EmptyView
 import com.jiangood.mytube.ui.components.ErrorView
 import com.jiangood.mytube.ui.components.LoadingView
 import com.jiangood.mytube.ui.components.VideoCard
-import com.jiangood.mytube.ui.components.VideoGridFeed
-import com.jiangood.mytube.ui.components.VideoGridSkeleton
+import com.jiangood.mytube.ui.components.VideoFeed
+import com.jiangood.mytube.ui.components.VideoListSkeleton
 import com.jiangood.mytube.ui.downloads.DownloadsTab
 import com.jiangood.mytube.ui.rememberContentRepository
 import com.jiangood.mytube.ui.rememberDownloadRepository
@@ -231,7 +231,7 @@ fun HomeScreen(
                                 modifier = Modifier.fillMaxSize(),
                             ) {
                                 when {
-                                    state.loading && state.feed.isEmpty() -> VideoGridSkeleton()
+                                    state.loading && state.feed.isEmpty() -> VideoListSkeleton()
                                     state.error && state.feed.isEmpty() -> ErrorView(
                                         message = stringResource(R.string.error_generic),
                                         onRetry = viewModel::refresh,
@@ -239,7 +239,7 @@ fun HomeScreen(
                                     state.feed.isEmpty() -> EmptyView(
                                         text = stringResource(R.string.home_subscriptions_empty),
                                     )
-                                    else -> VideoGridFeed(
+                                    else -> VideoFeed(
                                         videos = state.feed,
                                         onVideoClick = onVideoClick,
                                         onChannelClick = onChannelClick,

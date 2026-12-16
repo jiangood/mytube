@@ -4,15 +4,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -23,43 +23,60 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Static placeholder shown while the home feed is loading. It mirrors the real
- * grid card layout so the content does not jump when the videos arrive, and it
- * is hidden from screen readers.
+ * Static placeholder shown while a video list is loading. It mirrors the
+ * compact horizontal card layout so the content does not jump when the videos
+ * arrive, and it is hidden from screen readers.
  */
 @Composable
-fun VideoGridSkeleton(
+fun VideoListSkeleton(
     modifier: Modifier = Modifier,
-    itemCount: Int = 6,
+    itemCount: Int = 8,
 ) {
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(300.dp),
+    LazyColumn(
         modifier = modifier
             .fillMaxSize()
             .clearAndSetSemantics { },
-        contentPadding = PaddingValues(6.dp),
+        contentPadding = PaddingValues(vertical = 4.dp),
         userScrollEnabled = false,
     ) {
         items(itemCount) {
-            Column(modifier = Modifier.padding(6.dp)) {
+            Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
                 SkeletonBlock(
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .width(160.dp)
                         .aspectRatio(16f / 9f),
                     corner = 10.dp,
                 )
-                Spacer(modifier = Modifier.height(10.dp))
-                SkeletonBlock(
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth(0.92f)
-                        .height(16.dp),
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                SkeletonBlock(
-                    modifier = Modifier
-                        .fillMaxWidth(0.62f)
-                        .height(12.dp),
-                )
+                        .padding(start = 12.dp)
+                        .weight(1f),
+                ) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    SkeletonBlock(
+                        modifier = Modifier
+                            .fillMaxWidth(0.92f)
+                            .height(16.dp),
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    SkeletonBlock(
+                        modifier = Modifier
+                            .fillMaxWidth(0.62f)
+                            .height(16.dp),
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    SkeletonBlock(
+                        modifier = Modifier
+                            .fillMaxWidth(0.45f)
+                            .height(12.dp),
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    SkeletonBlock(
+                        modifier = Modifier
+                            .fillMaxWidth(0.65f)
+                            .height(12.dp),
+                    )
+                }
             }
         }
     }
