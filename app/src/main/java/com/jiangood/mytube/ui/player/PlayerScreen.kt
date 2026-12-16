@@ -1694,7 +1694,6 @@ private fun VideoInfoHeader(
     val uploadDate = Formats.uploadDate(
         epochMillis = details.uploadedAt,
         fallback = details.uploadDate,
-        includeTime = details.uploadDate?.contains('T') == true,
     )
     val meta = listOfNotNull(views, uploadDate).joinToString(" · ")
 
@@ -1880,7 +1879,6 @@ private fun ChannelRow(
 
 @Composable
 private fun CommentRow(comment: CommentItem) {
-    val locale = java.util.Locale.SIMPLIFIED_CHINESE
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1897,7 +1895,6 @@ private fun CommentRow(comment: CommentItem) {
         val time = Formats.relativeTime(
             epochMillis = comment.publishedAt,
             fallback = comment.publishedTime,
-            locale = locale,
         )
         Row(
             modifier = Modifier

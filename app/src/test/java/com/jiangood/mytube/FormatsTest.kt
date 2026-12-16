@@ -2,8 +2,6 @@ package com.jiangood.mytube
 
 import com.jiangood.mytube.util.Formats
 import java.time.Instant
-import java.time.ZoneId
-import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -12,10 +10,11 @@ class FormatsTest {
     @Test
     fun formatsCompactCounts() {
         assertEquals("999", Formats.compactCount(999))
-        assertEquals("1K", Formats.compactCount(1_000))
-        assertEquals("1.5K", Formats.compactCount(1_500))
-        assertEquals("2M", Formats.compactCount(2_000_000))
-        assertEquals("1.2B", Formats.compactCount(1_200_000_000))
+        assertEquals("9999", Formats.compactCount(9_999))
+        assertEquals("1万", Formats.compactCount(10_000))
+        assertEquals("1.5万", Formats.compactCount(15_000))
+        assertEquals("2亿", Formats.compactCount(200_000_000))
+        assertEquals("1.2亿", Formats.compactCount(120_000_000))
     }
 
     @Test
@@ -27,20 +26,35 @@ class FormatsTest {
     }
 
     @Test
-    fun formatsUploadDatesInTheDeviceTimezone() {
-        val uploadedAt = Instant.parse("2025-12-08T16:30:00Z").toEpochMilli()
+    fun formatsRelativeUploadDatesInChinese() {
+        val now = Instant.parse("2026-12-16T12:00:00Z").toEpochMilli()
         assertEquals(
-            "Dec 9, 2025",
+            "1年前",
             Formats.uploadDate(
-                epochMillis = uploadedAt,
+                epochMillis = Instant.parse("2025-12-08T16:30:00Z").toEpochMilli(),
                 fallback = "2025-12-08",
-                zoneId = ZoneId.of("Asia/Shanghai"),
-                locale = Locale.US,
+                now = now,
+            ),
+        )
+        assertEquals(
+            "2个月前",
+            Formats.uploadDate(
+                epochMillis = Instant.parse("2026-10-01T00:00:00Z").toEpochMilli(),
+                fallback = null,
+                now = now,
+            ),
+        )
+        assertEquals(
+            "3天前",
+            Formats.uploadDate(
+                epochMillis = Instant.parse("2026-12-13T11:00:00Z").toEpochMilli(),
+                fallback = null,
+                now = now,
             ),
         )
         assertEquals(
             "2025-12-08",
-            Formats.uploadDate(epochMillis = null, fallback = "2025-12-08"),
+            Formats.uploadDate(epochMillis = null, fallback = "2025-12-08", now = now),
         )
     }
 }

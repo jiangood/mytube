@@ -204,7 +204,6 @@ private fun DownloadRow(
                 Formats.uploadDate(
                     epochMillis = task.uploadedAt,
                     fallback = task.uploadDate,
-                    includeTime = task.uploadDate?.contains('T') == true,
                 )?.let { uploadDate ->
                     Text(
                         text = uploadDate,

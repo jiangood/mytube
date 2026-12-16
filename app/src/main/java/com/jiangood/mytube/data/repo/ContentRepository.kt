@@ -13,8 +13,6 @@ import com.jiangood.mytube.data.cache.toModel
 import com.jiangood.mytube.data.extractor.CaptionTrack
 import com.jiangood.mytube.data.extractor.Extractor
 import com.jiangood.mytube.data.extractor.YouTubeCaptions
-import com.jiangood.mytube.data.extractor.channelFeedUrl
-import com.jiangood.mytube.data.extractor.parseChannelFeedTitles
 import com.jiangood.mytube.data.local.ContentStore
 import com.jiangood.mytube.data.local.MyTubeDatabase
 import com.jiangood.mytube.data.local.StoredChannel
@@ -482,11 +480,7 @@ class ContentRepository(context: Context) {
         val videos = ChannelTabInfo.getInfo(service, tab)
         return ChannelPage(
             details = details,
-            videos = withOriginalTitles(
-                videos.relatedItems.filterIsInstance<StreamInfoItem>().map(::toVideoItem),
-                channelId,
-                forceRefresh,
-            ),
+            videos = videos.relatedItems.filterIsInstance<StreamInfoItem>().map(::toVideoItem),
             nextPage = videos.nextPage,
         )
     }
@@ -508,11 +502,7 @@ class ContentRepository(context: Context) {
                     "",
                 )
                 val more = ChannelTabInfo.getMoreItems(service, handler, page)
-                val items = withOriginalTitles(
-                    more.items.filterIsInstance<StreamInfoItem>().map(::toVideoItem),
-                    channelId,
-                    forceRefresh,
-                )
+                val items = more.items.filterIsInstance<StreamInfoItem>().map(::toVideoItem)
                 runCatching { local.appendChannelVideos(channelId, items) }
                 PagedVideos(
                     items = items,
@@ -528,52 +518,6 @@ class ContentRepository(context: Context) {
                 )
             }
         }
-
-    /**
-     * Channel listings are auto-translated into English because the extractor
-     * pins InnerTube requests to `en-GB`. The channel feed keeps the original
-     * title, which is what the player shows, so prefer it whenever the feed
-     * covers a listed video.
-     */
-    private suspend fun withOriginalTitles(
-        videos: List<VideoItem>,
-        channelId: String,
-        forceRefresh: Boolean,
-    ): List<VideoItem> {
-        if (videos.isEmpty()) return videos
-        val titles = runCatching { channelFeedTitles(channelId, forceRefresh) }
-            .onFailure { AppLog.w(TAG, "Channel feed failed for $channelId", it) }
-            .getOrDefault(emptyMap())
-        if (titles.isEmpty()) return videos
-        return videos.map { video ->
-            val original = titles[video.videoId]?.takeIf { it.isNotBlank() }
-            if (original == null) {
-                video
-            } else {
-                video.copy(title = ChineseText.toSimplified(original))
-            }
-        }
-    }
-
-    private suspend fun channelFeedTitles(
-        channelId: String,
-        forceRefresh: Boolean,
-    ): Map<String, String> = cached(
-        key = cacheKey("channel-feed", channelId),
-        ttlMillis = TTL_CHANNEL_FEED,
-        kind = "channel-feed",
-        entityId = channelId,
-        forceRefresh = forceRefresh,
-        decode = { cacheJson.decodeFromString<Map<String, String>>(it) },
-        encode = { cacheJson.encodeToString(it) },
-    ) {
-        val response = NewPipe.getDownloader().get(channelFeedUrl(channelId))
-        if (response.responseCode() == 200) {
-            parseChannelFeedTitles(response.responseBody())
-        } else {
-            emptyMap()
-        }
-    }
 
     suspend fun playlist(playlistId: String, page: Any? = null): PlaylistPage =
         withContext(Dispatchers.IO) {
@@ -773,7 +717,7 @@ class ContentRepository(context: Context) {
         }
         val label = stream.audioTrackName?.takeIf { it.isNotBlank() }
             ?: language
-            ?: "Audio"
+            ?: "音频"
         return AudioTrack(
             label = label,
             url = stream.content,
@@ -855,7 +799,7 @@ class ContentRepository(context: Context) {
             height != null && stream.fps > 30 -> "${height}p${stream.fps}"
             height != null -> "${height}p"
             stream.resolution.isNullOrBlank().not() -> stream.resolution
-            else -> "Video"
+            else -> "视频"
         }
     }
 
@@ -1276,14 +1220,13 @@ class ContentRepository(context: Context) {
 
     private companion object {
         const val TAG = "Content"
-        const val CACHE_VERSION = "content-v1"
+        const val CACHE_VERSION = "content-v2"
 
         const val TTL_TRENDING = 10 * 60_000L
         const val TTL_SEARCH = 15 * 60_000L
         const val TTL_SUGGESTIONS = 12 * 60 * 60_000L
         const val TTL_VIDEO = 15 * 60_000L
         const val TTL_CHANNEL = 30 * 60_000L
-        const val TTL_CHANNEL_FEED = 30 * 60_000L
         const val TTL_PLAYLIST = 30 * 60_000L
         const val TTL_COMMENTS = 10 * 60_000L
         const val TTL_SUMMARY = 30 * 24 * 60 * 60_000L

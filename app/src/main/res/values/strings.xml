@@ -228,16 +228,13 @@
     <string name="ai_model_dialog_title">OpenCode Go 模型</string>
     <string name="ai_model_help">填写 OpenCode Go 模型列表中的模型 ID，例如 deepseek-v4.1-flash。</string>
 
-    <plurals name="view_count">
-        <item quantity="other">%1$s 次观看</item>
-    </plurals>
     <plurals name="sleep_timer_minutes">
         <item quantity="other">%1$d 分钟</item>
     </plurals>
     <plurals name="subscriber_count">
-        <item quantity="other">%1$s 位订阅者</item>
+        <item quantity="other">%1$s位订阅者</item>
     </plurals>
     <plurals name="playlist_video_count">
-        <item quantity="other">%1$s 个视频</item>
+        <item quantity="other">%1$s个视频</item>
     </plurals>
 </resources>

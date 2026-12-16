@@ -6,10 +6,7 @@ import com.jiangood.mytube.R
 import com.jiangood.mytube.util.Formats
 
 @Composable
-fun viewCountLabel(count: Long): String {
-    val quantity = count.coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
-    return pluralStringResource(R.plurals.view_count, quantity, Formats.compactCount(count))
-}
+fun viewCountLabel(count: Long): String = Formats.compactCount(count)
 
 @Composable
 fun subscriberLabel(count: Long): String {
