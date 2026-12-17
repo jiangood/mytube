@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.37.0
+
+### Sharing
+- Added sharing of downloaded videos as local video files from the player, video
+  menus and the downloads list, with a choice between the YouTube link and the
+  local file when a download is available.
+
 ## 2.36.0
 
 ### AI summary

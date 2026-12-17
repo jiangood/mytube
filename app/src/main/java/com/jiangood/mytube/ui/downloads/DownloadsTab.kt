@@ -53,12 +53,14 @@ import com.jiangood.mytube.cast.CastMedia
 import com.jiangood.mytube.data.download.DownloadRepository
 import com.jiangood.mytube.data.download.DownloadStatus
 import com.jiangood.mytube.data.download.DownloadTask
+import com.jiangood.mytube.ui.Feedback
 import com.jiangood.mytube.ui.cast.CastSheet
 import com.jiangood.mytube.ui.components.CompactTabRow
 import com.jiangood.mytube.ui.components.DownloadOptionsSheet
 import com.jiangood.mytube.ui.components.EmptyView
 import com.jiangood.mytube.ui.requestNotificationPermission
 import com.jiangood.mytube.util.Formats
+import com.jiangood.mytube.util.shareLocalVideo
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -164,6 +166,7 @@ private fun DownloadRow(
     var menuExpanded by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     val canOpen = task.status == DownloadStatus.COMPLETED && task.outputUri != null
+    val shareFailed = stringResource(R.string.share_failed)
 
     Column(
         modifier = Modifier
@@ -319,6 +322,24 @@ private fun DownloadRow(
                         expanded = menuExpanded,
                         onDismissRequest = { menuExpanded = false },
                     ) {
+                        if (canOpen) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.share_local_video)) },
+                                onClick = {
+                                    menuExpanded = false
+                                    if (
+                                        !shareLocalVideo(
+                                            context,
+                                            task.outputUri.toUri(),
+                                            task.title,
+                                            task.container,
+                                        )
+                                    ) {
+                                        Feedback.show(shareFailed)
+                                    }
+                                },
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.download_redownload)) },
                             onClick = {

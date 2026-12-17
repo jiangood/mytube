@@ -177,6 +177,10 @@
     <string name="close">关闭</string>
     <string name="more">更多</string>
     <string name="share">分享</string>
+    <string name="share_link">分享链接</string>
+    <string name="share_local_video">分享本地视频</string>
+    <string name="share_local_video_hint">发送已下载的视频文件</string>
+    <string name="share_failed">无法分享</string>
     <string name="save">收藏</string>
     <string name="saved">已收藏</string>
     <string name="remove_from_favorites">取消收藏</string>

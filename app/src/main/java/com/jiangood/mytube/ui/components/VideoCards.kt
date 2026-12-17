@@ -1,6 +1,5 @@
 package com.jiangood.mytube.ui.components
 
-import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -52,8 +51,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.jiangood.mytube.R
+import com.jiangood.mytube.data.download.DownloadStatus
 import com.jiangood.mytube.data.model.VideoItem
 import com.jiangood.mytube.ui.Feedback
 import com.jiangood.mytube.ui.rememberDownloadRepository
@@ -62,8 +64,17 @@ import com.jiangood.mytube.ui.requestNotificationPermission
 import com.jiangood.mytube.ui.theme.MyTubeLive
 import com.jiangood.mytube.ui.viewCountLabel
 import com.jiangood.mytube.util.Formats
-import com.jiangood.mytube.util.YouTubeUrl
+import com.jiangood.mytube.util.shareLocalVideo
+import com.jiangood.mytube.util.shareVideoLink
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlin.math.roundToInt
+
+private data class LocalVideoShare(
+    val outputUri: String,
+    val title: String,
+    val container: String?,
+)
 
 /** Width of the thumbnail in a compact horizontal card for the given row width. */
 internal fun compactThumbnailWidth(availableWidth: Dp): Dp =
@@ -301,7 +312,25 @@ private fun VideoMenu(
     val context = LocalContext.current
     val library = rememberLibraryRepository()
     val downloadRepository = rememberDownloadRepository()
-    val shareTitle = stringResource(R.string.share)
+    val localShare by remember(downloadRepository, item.videoId) {
+        downloadRepository.tasks
+            .map { tasks ->
+                tasks
+                    .filter {
+                        it.videoId == item.videoId &&
+                            it.status == DownloadStatus.COMPLETED &&
+                            !it.outputUri.isNullOrBlank()
+                    }
+                    .maxByOrNull { it.createdAt }
+                    ?.let { task ->
+                        task.outputUri?.let { uri ->
+                            LocalVideoShare(uri, task.title, task.container)
+                        }
+                    }
+            }
+            .distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = null)
+    val shareFailed = stringResource(R.string.share_failed)
     val downloadStarted = stringResource(R.string.download_started)
     val undoLabel = stringResource(R.string.undo)
     val savedToFavorites = stringResource(R.string.saved_to_favorites)
@@ -322,17 +351,29 @@ private fun VideoMenu(
                 text = { Text(stringResource(R.string.share)) },
                 onClick = {
                     expanded = false
-                    val send = Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_TEXT, YouTubeUrl.watchUrl(item.videoId))
-                    }
-                    runCatching {
-                        context.startActivity(
-                            Intent.createChooser(send, shareTitle),
-                        )
+                    if (!shareVideoLink(context, item.videoId)) {
+                        Feedback.show(shareFailed)
                     }
                 },
             )
+            localShare?.let { local ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.share_local_video)) },
+                    onClick = {
+                        expanded = false
+                        if (
+                            !shareLocalVideo(
+                                context,
+                                local.outputUri.toUri(),
+                                local.title,
+                                local.container,
+                            )
+                        ) {
+                            Feedback.show(shareFailed)
+                        }
+                    },
+                )
+            }
             if (!item.isLive) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.download)) },

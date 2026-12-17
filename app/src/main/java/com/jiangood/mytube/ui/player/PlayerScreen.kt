@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
 import android.content.ContextWrapper
-import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.os.Bundle
@@ -148,6 +147,7 @@ import androidx.media3.ui.compose.indicators.ProgressIndicator
 import coil.compose.AsyncImage
 import com.jiangood.mytube.R
 import com.jiangood.mytube.cast.CastMedia
+import com.jiangood.mytube.data.download.DownloadStatus
 import com.jiangood.mytube.data.local.AppSettings
 import com.jiangood.mytube.data.local.LibraryData
 import com.jiangood.mytube.data.model.AudioTrack
@@ -165,6 +165,7 @@ import com.jiangood.mytube.ui.cast.CastSheet
 import com.jiangood.mytube.ui.components.CompactTabRow
 import com.jiangood.mytube.ui.components.DownloadOptionsSheet
 import com.jiangood.mytube.ui.components.HtmlText
+import com.jiangood.mytube.ui.components.ShareVideoSheet
 import com.jiangood.mytube.ui.components.audioTrackDescription
 import com.jiangood.mytube.ui.components.VideoCard
 import com.jiangood.mytube.ui.components.watchedFractionOf
@@ -181,7 +182,8 @@ import com.jiangood.mytube.util.AppLog
 import com.jiangood.mytube.util.ChineseText
 import com.jiangood.mytube.util.Formats
 import com.jiangood.mytube.util.MediaSelection
-import com.jiangood.mytube.util.YouTubeUrl
+import com.jiangood.mytube.util.shareLocalVideo
+import com.jiangood.mytube.util.shareVideoLink
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -375,6 +377,20 @@ private fun PlayerContent(
             downloadTasks.firstOrNull { it.outputUri == uri }
         }
     }
+    val shareLocalTask = remember(localUri, localDownload, downloadTasks, details.videoId) {
+        if (localPlayback) {
+            localDownload
+        } else {
+            downloadTasks
+                .filter {
+                    it.videoId == details.videoId &&
+                        it.status == DownloadStatus.COMPLETED &&
+                        !it.outputUri.isNullOrBlank()
+                }
+                .maxByOrNull { it.createdAt }
+        }
+    }
+    val canShareLocal = localPlayback || shareLocalTask != null
     val castRepository = rememberCastRepository()
     val castState by castRepository.state.collectAsStateWithLifecycle()
     val settingsRepository = rememberSettingsRepository()
@@ -451,10 +467,27 @@ private fun PlayerContent(
     var showQualitySheet by remember { mutableStateOf(false) }
     var showDownloadSheet by remember { mutableStateOf(false) }
     var showCastSheet by remember { mutableStateOf(false) }
+    var showShareSheet by remember { mutableStateOf(false) }
     var confirmDeleteDownload by remember { mutableStateOf(false) }
     var playbackFailure by remember { mutableStateOf<PlaybackFailure?>(null) }
     val downloadStarted = stringResource(R.string.download_started)
     val downloadDeleted = stringResource(R.string.download_deleted)
+    val shareFailed = stringResource(R.string.share_failed)
+
+    fun shareLink() {
+        if (!shareVideoLink(context, details.videoId)) {
+            Feedback.show(shareFailed)
+        }
+    }
+
+    fun shareLocal() {
+        val rawUri = if (localPlayback) localUri else shareLocalTask?.outputUri
+        val uri = rawUri?.takeIf { it.isNotBlank() }?.toUri() ?: return
+        val title = shareLocalTask?.title ?: details.title
+        if (!shareLocalVideo(context, uri, title, shareLocalTask?.container)) {
+            Feedback.show(shareFailed)
+        }
+    }
 
     fun deleteLocalDownload() {
         val task = localDownload ?: return
@@ -840,7 +873,13 @@ private fun PlayerContent(
                         onQuality = { showQualitySheet = true },
                         onDownload = { showDownloadSheet = true },
                         onListen = { onListenClick(details.videoId) },
-                        onShare = { shareVideo(context, details.videoId) },
+                        onShare = {
+                            if (canShareLocal) {
+                                showShareSheet = true
+                            } else {
+                                shareLink()
+                            }
+                        },
                         onCast = if (localPlayback) {
                             { showCastSheet = true }
                         } else {
@@ -1137,6 +1176,21 @@ private fun PlayerContent(
                 contentUri = localUri.toUri(),
             ),
             onDismiss = { showCastSheet = false },
+        )
+    }
+
+    if (showShareSheet) {
+        ShareVideoSheet(
+            title = details.title,
+            onShareLink = {
+                showShareSheet = false
+                shareLink()
+            },
+            onShareLocal = {
+                showShareSheet = false
+                shareLocal()
+            },
+            onDismiss = { showShareSheet = false },
         )
     }
 
@@ -2133,16 +2187,6 @@ private fun isNearEnd(positionMs: Long, durationMs: Long): Boolean {
     if (durationMs <= 0) return false
     val threshold = max(3_000L, (durationMs * 0.05).toLong())
     return positionMs >= durationMs - threshold
-}
-
-private fun shareVideo(context: Context, videoId: String) {
-    val send = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(Intent.EXTRA_TEXT, YouTubeUrl.watchUrl(videoId))
-    }
-    runCatching {
-        context.startActivity(Intent.createChooser(send, context.getString(R.string.share)))
-    }
 }
 
 private fun chooseAudioIndex(tracks: List<AudioTrack>, preference: String): Int =
