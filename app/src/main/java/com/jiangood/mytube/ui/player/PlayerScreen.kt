@@ -1762,8 +1762,8 @@ private fun VideoInfoHeader(
     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
         Text(
             text = details.title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Normal,
         )
         if (meta.isNotEmpty()) {
             Text(
