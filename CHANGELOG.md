@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.33.3
+
+### Player
+- Added a delete button when playing a downloaded video, with a confirmation
+  dialog, so the local file can be removed right after watching.
+- Removed the explicit picture-in-picture buttons from the player action row and
+  fullscreen menu; leaving the app still enters picture-in-picture automatically.
+
 ## 2.33.2
 
 ### UI
