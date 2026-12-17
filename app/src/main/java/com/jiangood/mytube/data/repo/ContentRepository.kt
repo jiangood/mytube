@@ -332,8 +332,10 @@ class ContentRepository(context: Context) {
             kind = "video",
             entityId = videoId,
             // Stream URLs are signed and expire, so a cached copy is only
-            // reused while every URL it contains still has time left.
-            allowStale = false,
+            // reused while every URL it contains still has time left. An
+            // expired entry can still be used as a fallback when refreshing
+            // fails, as long as those checks pass.
+            allowStale = true,
             isUsable = ::hasPlayableUrls,
             decode = { cacheJson.decodeFromString<VideoDetails>(it).withSimplifiedTitle() },
             encode = { cacheJson.encodeToString(it) },

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.39.1
+
+### Downloads
+- Explained why download options could not be loaded instead of showing a
+  generic error, with classified reasons such as network failure, timeout,
+  YouTube verification, unavailable videos and missing streams, plus a retry
+  action in the dialog.
+- Logged download option failures with technical details to the in-app log and
+  reused expired video details whose signed stream URLs are still valid when
+  refreshing from YouTube fails.
+
 ## 2.39.0
 
 ### Search

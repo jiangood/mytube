@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -40,9 +41,13 @@ import com.jiangood.mytube.data.model.AudioTrack
 import com.jiangood.mytube.data.model.AudioTrackKind
 import com.jiangood.mytube.data.model.VideoDetails
 import com.jiangood.mytube.data.model.VideoQuality
-import com.jiangood.mytube.ui.Feedback
 import com.jiangood.mytube.ui.rememberContentRepository
+import com.jiangood.mytube.ui.player.PlayerFailureReason
+import com.jiangood.mytube.ui.player.failureDetail
+import com.jiangood.mytube.ui.player.toPlayerFailureReason
+import com.jiangood.mytube.util.AppLog
 import com.jiangood.mytube.util.MediaSelection
+import kotlinx.coroutines.CancellationException
 
 /**
  * Shared download options entry point. Callers can either pass already loaded
@@ -58,25 +63,43 @@ fun DownloadOptionsSheet(
     onDismiss: () -> Unit,
 ) {
     val repository = rememberContentRepository()
-    val optionsFailed = stringResource(R.string.download_options_failed)
     var loadedDetails by remember(videoId, details) { mutableStateOf(details) }
     var loading by remember(videoId, details) {
         mutableStateOf(details == null && videoId != null)
     }
+    var failureReason by remember(videoId, details) {
+        mutableStateOf<PlayerFailureReason?>(null)
+    }
+    var attempt by remember(videoId, details) { mutableIntStateOf(0) }
 
-    LaunchedEffect(videoId, details) {
+    LaunchedEffect(videoId, details, attempt) {
         if (details != null) {
             loadedDetails = details
             loading = false
+            failureReason = null
             return@LaunchedEffect
         }
         if (videoId == null) return@LaunchedEffect
         loading = true
+        failureReason = null
         try {
-            loadedDetails = repository.video(videoId)
+            val video = repository.video(videoId)
+            if (video.qualities.isEmpty()) {
+                loadedDetails = null
+                failureReason = PlayerFailureReason.NoStream
+            } else {
+                loadedDetails = video
+            }
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Exception) {
-            Feedback.show(optionsFailed)
-            onDismiss()
+            AppLog.w(
+                "Download",
+                "Could not load download options for $videoId: ${error.failureDetail()}",
+                error,
+            )
+            loadedDetails = null
+            failureReason = error.toPlayerFailureReason()
         } finally {
             loading = false
         }
@@ -86,14 +109,51 @@ fun DownloadOptionsSheet(
         DownloadOptionsLoading(onCancel = onDismiss)
     }
 
-    loadedDetails?.let { data ->
-        DownloadOptionsContent(
-            details = data,
-            initialAudioIndex = initialAudioIndex,
-            onDownload = onDownload,
+    failureReason?.let { reason ->
+        DownloadOptionsError(
+            reason = reason,
+            onRetry = {
+                failureReason = null
+                loading = true
+                attempt++
+            },
             onDismiss = onDismiss,
         )
     }
+
+    if (failureReason == null) {
+        loadedDetails?.let { data ->
+            DownloadOptionsContent(
+                details = data,
+                initialAudioIndex = initialAudioIndex,
+                onDownload = onDownload,
+                onDismiss = onDismiss,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DownloadOptionsError(
+    reason: PlayerFailureReason,
+    onRetry: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.download_options_failed)) },
+        text = { Text(stringResource(reason.messageRes)) },
+        confirmButton = {
+            TextButton(onClick = onRetry) {
+                Text(stringResource(R.string.retry))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        },
+    )
 }
 
 @Composable
