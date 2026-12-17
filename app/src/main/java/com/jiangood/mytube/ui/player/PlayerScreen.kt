@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.ActivityInfo
-import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Bundle
 import android.view.WindowManager
@@ -52,6 +51,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.Cast
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FastForward
 import androidx.compose.material.icons.outlined.FastRewind
@@ -60,9 +60,9 @@ import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -147,7 +147,6 @@ import androidx.media3.ui.compose.material3.indicator.DurationText
 import androidx.media3.ui.compose.material3.indicator.PositionText
 import androidx.media3.ui.compose.indicators.ProgressIndicator
 import coil.compose.AsyncImage
-import com.jiangood.mytube.MainActivity
 import com.jiangood.mytube.R
 import com.jiangood.mytube.cast.CastMedia
 import com.jiangood.mytube.data.local.AppSettings
@@ -371,6 +370,12 @@ private fun PlayerContent(
         libraryData.favorites.mapTo(mutableSetOf()) { it.videoId }
     }
     val downloadRepository = rememberDownloadRepository()
+    val downloadTasks by downloadRepository.tasks.collectAsStateWithLifecycle()
+    val localDownload = remember(localUri, downloadTasks) {
+        localUri?.takeIf { it.isNotBlank() }?.let { uri ->
+            downloadTasks.firstOrNull { it.outputUri == uri }
+        }
+    }
     val castRepository = rememberCastRepository()
     val castState by castRepository.state.collectAsStateWithLifecycle()
     val settingsRepository = rememberSettingsRepository()
@@ -401,9 +406,6 @@ private fun PlayerContent(
     val configuration = LocalConfiguration.current
     val landscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     var isFullscreen by rememberSaveable { mutableStateOf(landscape) }
-    val pipSupported = remember(context) {
-        context.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
-    }
 
     LaunchedEffect(landscape) { isFullscreen = landscape }
     val fullscreen = isFullscreen
@@ -450,8 +452,20 @@ private fun PlayerContent(
     var showQualitySheet by remember { mutableStateOf(false) }
     var showDownloadSheet by remember { mutableStateOf(false) }
     var showCastSheet by remember { mutableStateOf(false) }
+    var confirmDeleteDownload by remember { mutableStateOf(false) }
     var playbackFailure by remember { mutableStateOf<PlaybackFailure?>(null) }
     val downloadStarted = stringResource(R.string.download_started)
+    val downloadDeleted = stringResource(R.string.download_deleted)
+
+    fun deleteLocalDownload() {
+        val task = localDownload ?: return
+        confirmDeleteDownload = false
+        PlaybackStateHolder.stop()
+        NowPlaying.clear()
+        downloadRepository.remove(task.id)
+        Feedback.show(downloadDeleted)
+        onBack()
+    }
 
     BackHandler {
         if (isFullscreen) {
@@ -742,14 +756,12 @@ private fun PlayerContent(
                 isPlaying = isPlaying,
                 posterUrl = posterUrl,
                 qualitiesAvailable = !localPlayback && details.qualities.isNotEmpty(),
-                pipSupported = pipSupported,
                 onBack = onBack,
                 onToggleControls = { controlsVisible = !controlsVisible },
                 onFullscreen = ::toggleFullscreen,
                 onQuality = { showQualitySheet = true },
                 onListen = { onListenClick(details.videoId) },
                 onDownload = { showDownloadSheet = true },
-                onPip = { (context.findActivity() as? MainActivity)?.enterPipMode() },
                 onRetry = {
                     playbackFailure = null
                     controllerError = false
@@ -780,14 +792,12 @@ private fun PlayerContent(
                 isPlaying = isPlaying,
                 posterUrl = posterUrl,
                 qualitiesAvailable = !localPlayback && details.qualities.isNotEmpty(),
-                pipSupported = pipSupported,
                 onBack = onBack,
                 onToggleControls = { controlsVisible = !controlsVisible },
                 onFullscreen = ::toggleFullscreen,
                 onQuality = { showQualitySheet = true },
                 onListen = { onListenClick(details.videoId) },
                 onDownload = { showDownloadSheet = true },
-                onPip = { (context.findActivity() as? MainActivity)?.enterPipMode() },
                 onRetry = {
                     playbackFailure = null
                     controllerError = false
@@ -809,7 +819,6 @@ private fun PlayerContent(
                         details = details,
                         localPlayback = localPlayback,
                         isFavorite = isFavorite,
-                        pipSupported = pipSupported,
                         onToggleFavorite = {
                             val willBeFavorite = !isFavorite
                             scope.launch {
@@ -826,10 +835,14 @@ private fun PlayerContent(
                         onQuality = { showQualitySheet = true },
                         onDownload = { showDownloadSheet = true },
                         onListen = { onListenClick(details.videoId) },
-                        onPip = { (context.findActivity() as? MainActivity)?.enterPipMode() },
                         onShare = { shareVideo(context, details.videoId) },
                         onCast = if (localPlayback) {
                             { showCastSheet = true }
+                        } else {
+                            null
+                        },
+                        onDeleteDownload = if (localPlayback && localDownload != null) {
+                            { confirmDeleteDownload = true }
                         } else {
                             null
                         },
@@ -1133,6 +1146,28 @@ private fun PlayerContent(
         )
     }
 
+    if (confirmDeleteDownload && localDownload != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDeleteDownload = false },
+            title = { Text(stringResource(R.string.download_delete_title)) },
+            text = { Text(stringResource(R.string.download_delete_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = ::deleteLocalDownload,
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                ) {
+                    Text(stringResource(R.string.delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeleteDownload = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
 }
 
 @androidx.annotation.OptIn(UnstableApi::class, ExperimentalApi::class)
@@ -1147,14 +1182,12 @@ private fun PlayerSurface(
     isPlaying: Boolean,
     posterUrl: String?,
     qualitiesAvailable: Boolean,
-    pipSupported: Boolean,
     onBack: () -> Unit,
     onToggleControls: () -> Unit,
     onFullscreen: () -> Unit,
     onQuality: () -> Unit,
     onListen: () -> Unit,
     onDownload: () -> Unit,
-    onPip: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1435,17 +1468,6 @@ private fun PlayerSurface(
                                                 onClick = {
                                                     showMenu = false
                                                     onDownload()
-                                                },
-                                            )
-                                        }
-                                        if (pipSupported) {
-                                            DropdownMenuItem(
-                                                text = {
-                                                    Text(stringResource(R.string.picture_in_picture))
-                                                },
-                                                onClick = {
-                                                    showMenu = false
-                                                    onPip()
                                                 },
                                             )
                                         }
@@ -1743,14 +1765,13 @@ private fun VideoInfoHeader(
     details: VideoDetails,
     localPlayback: Boolean,
     isFavorite: Boolean,
-    pipSupported: Boolean,
     onToggleFavorite: () -> Unit,
     onQuality: () -> Unit,
     onDownload: () -> Unit,
     onListen: () -> Unit,
-    onPip: () -> Unit,
     onShare: () -> Unit,
     onCast: (() -> Unit)? = null,
+    onDeleteDownload: (() -> Unit)? = null,
 ) {
     val views = if (details.viewCount > 0) viewCountLabel(details.viewCount) else null
     val uploadDate = Formats.uploadDate(
@@ -1820,14 +1841,6 @@ private fun VideoInfoHeader(
                 contentDescription = stringResource(R.string.listen_mode),
                 onClick = onListen,
             )
-            if (pipSupported) {
-                InfoActionButton(
-                    icon = Icons.Outlined.PictureInPictureAlt,
-                    label = stringResource(R.string.action_pip),
-                    contentDescription = stringResource(R.string.picture_in_picture),
-                    onClick = onPip,
-                )
-            }
             if (onCast != null) {
                 InfoActionButton(
                     icon = Icons.Outlined.Cast,
@@ -1842,6 +1855,15 @@ private fun VideoInfoHeader(
                 contentDescription = stringResource(R.string.share),
                 onClick = onShare,
             )
+            if (onDeleteDownload != null) {
+                InfoActionButton(
+                    icon = Icons.Outlined.Delete,
+                    label = stringResource(R.string.delete),
+                    contentDescription = stringResource(R.string.delete),
+                    onClick = onDeleteDownload,
+                    tint = MaterialTheme.colorScheme.error,
+                )
+            }
         }
     }
 }
