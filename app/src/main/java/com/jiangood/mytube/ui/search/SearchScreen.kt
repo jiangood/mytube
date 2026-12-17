@@ -1,6 +1,7 @@
 package com.jiangood.mytube.ui.search
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -10,9 +11,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -21,6 +24,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -40,25 +44,31 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import coil.compose.AsyncImage
 import com.jiangood.mytube.R
 import com.jiangood.mytube.data.local.LibraryData
+import com.jiangood.mytube.data.model.ChannelItem
 import com.jiangood.mytube.ui.components.EmptyView
 import com.jiangood.mytube.ui.components.ErrorView
 import com.jiangood.mytube.ui.components.LoadingView
 import com.jiangood.mytube.ui.components.VideoFeed
 import com.jiangood.mytube.ui.rememberContentRepository
 import com.jiangood.mytube.ui.rememberLibraryRepository
+import com.jiangood.mytube.ui.subscriberLabel
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -105,11 +115,12 @@ fun SearchScreen(
         onPlaylistClick(playlistId)
     }
 
-    LaunchedEffect(listState, state.results.size) {
+    val resultCount = state.results.size + state.channels.size
+    LaunchedEffect(listState, resultCount) {
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
             .distinctUntilChanged()
             .collect { index ->
-                if (index != null && index >= state.results.lastIndex - 2) {
+                if (index != null && index >= resultCount - 3) {
                     viewModel.loadNextPage()
                 }
             }
@@ -188,6 +199,11 @@ fun SearchScreen(
                         onClick = { viewModel.setFilter("videos") },
                         label = { Text(stringResource(R.string.filter_videos)) },
                     )
+                    FilterChip(
+                        selected = state.filter == "channels",
+                        onClick = { viewModel.setFilter("channels") },
+                        label = { Text(stringResource(R.string.filter_channels)) },
+                    )
                 }
             }
             Box(
@@ -214,7 +230,7 @@ fun SearchScreen(
                             onRetry = { viewModel.submit() },
                         )
 
-                        state.hasSearched && state.results.isEmpty() -> EmptyView(
+                        state.hasSearched && resultCount == 0 -> EmptyView(
                             text = stringResource(R.string.no_results),
                         )
 
@@ -225,6 +241,21 @@ fun SearchScreen(
                             progress = libraryData.progress,
                             favorites = favoriteIds,
                             listState = listState,
+                            headerContent = if (state.channels.isNotEmpty()) {
+                                {
+                                    items(
+                                        items = state.channels,
+                                        key = { channel -> "channel-${channel.channelId}" },
+                                    ) { channel ->
+                                        ChannelResultCard(
+                                            channel = channel,
+                                            onClick = { onChannelClick(channel.channelId) },
+                                        )
+                                    }
+                                }
+                            } else {
+                                null
+                            },
                             extraContent = {
                                 if (state.loadingMore) {
                                     item {
@@ -298,4 +329,55 @@ fun SearchScreen(
             }
         }
     }
+}
+
+@Composable
+private fun ChannelResultCard(
+    channel: ChannelItem,
+    onClick: () -> Unit,
+) {
+    val subscribers = if (channel.subscriberCount > 0) {
+        subscriberLabel(channel.subscriberCount)
+    } else {
+        null
+    }
+    val subtitle = listOfNotNull(
+        subscribers,
+        channel.description.takeIf { it.isNotBlank() },
+    ).joinToString(" · ")
+    ListItem(
+        headlineContent = {
+            Text(
+                text = channel.name,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        supportingContent = if (subtitle.isNotBlank()) {
+            {
+                Text(
+                    text = subtitle,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        } else {
+            null
+        },
+        leadingContent = {
+            AsyncImage(
+                model = channel.avatarUrl,
+                contentDescription = null,
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentScale = ContentScale.Crop,
+            )
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+    )
+    HorizontalDivider()
 }

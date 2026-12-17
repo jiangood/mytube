@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.39.0
+
+### Search
+- Added channel search with a Channels filter chip. Channel results show the
+  avatar, name, subscriber count and description, and tapping one opens the
+  channel page.
+- Included channels returned by the All filter alongside videos, kept channel
+  results in the local database for offline use, and cached channel search
+  pages with pagination.
+
 ## 2.38.0
 
 ### Playback history

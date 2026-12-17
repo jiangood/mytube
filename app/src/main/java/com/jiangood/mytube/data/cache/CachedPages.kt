@@ -1,6 +1,7 @@
 package com.jiangood.mytube.data.cache
 
 import com.jiangood.mytube.data.model.ChannelDetails
+import com.jiangood.mytube.data.model.ChannelItem
 import com.jiangood.mytube.data.model.ChannelPage
 import com.jiangood.mytube.data.model.CommentItem
 import com.jiangood.mytube.data.model.PagedComments
@@ -52,12 +53,17 @@ fun Any?.toCachedPage(): CachedPage? {
 data class CachedPagedVideos(
     val items: List<VideoItem> = emptyList(),
     val nextPage: CachedPage? = null,
+    val channels: List<ChannelItem> = emptyList(),
 )
 
-fun PagedVideos.toCached() = CachedPagedVideos(items, nextPage.toCachedPage())
+fun PagedVideos.toCached() = CachedPagedVideos(items, nextPage.toCachedPage(), channels)
 
 fun CachedPagedVideos.toModel() =
-    PagedVideos(items.map { it.withSimplifiedTitle() }, nextPage?.toPage())
+    PagedVideos(
+        items = items.map { it.withSimplifiedTitle() },
+        nextPage = nextPage?.toPage(),
+        channels = channels,
+    )
 
 @Serializable
 data class CachedChannelPage(

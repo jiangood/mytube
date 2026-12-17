@@ -2,6 +2,7 @@ package com.jiangood.mytube.ui.search
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.jiangood.mytube.data.model.ChannelItem
 import com.jiangood.mytube.data.model.VideoItem
 import com.jiangood.mytube.data.repo.ContentRepository
 import com.jiangood.mytube.util.YouTubeUrl
@@ -17,6 +18,7 @@ data class SearchUiState(
     val query: String = "",
     val suggestions: List<String> = emptyList(),
     val results: List<VideoItem> = emptyList(),
+    val channels: List<ChannelItem> = emptyList(),
     val loading: Boolean = false,
     val loadingMore: Boolean = false,
     val loadMoreError: Boolean = false,
@@ -38,10 +40,15 @@ class SearchViewModel(
     private var suggestJob: Job? = null
     private var searchJob: Job? = null
     private var rawResults: List<VideoItem> = emptyList()
+    private var rawChannels: List<ChannelItem> = emptyList()
 
-    private fun updateResults(items: List<VideoItem>) {
+    private fun updateResults(
+        items: List<VideoItem>,
+        channels: List<ChannelItem> = emptyList(),
+    ) {
         rawResults = items
-        _state.update { it.copy(results = items) }
+        rawChannels = channels
+        _state.update { it.copy(results = items, channels = channels) }
     }
 
     fun onQueryChange(query: String) {
@@ -73,10 +80,12 @@ class SearchViewModel(
         suggestJob?.cancel()
         searchJob?.cancel()
         rawResults = emptyList()
+        rawChannels = emptyList()
         _state.update {
             it.copy(
                 query = trimmed,
                 suggestions = emptyList(),
+                channels = emptyList(),
                 loading = true,
                 error = false,
                 loadMoreError = false,
@@ -101,11 +110,13 @@ class SearchViewModel(
                         }
                         .onFailure {
                             rawResults = emptyList()
+                            rawChannels = emptyList()
                             _state.update {
                                 it.copy(
                                     loading = false,
                                     error = true,
                                     results = emptyList(),
+                                    channels = emptyList(),
                                 )
                             }
                         }
@@ -114,11 +125,13 @@ class SearchViewModel(
                 val playlistId = YouTubeUrl.playlistId(trimmed)
                 if (playlistId != null) {
                     rawResults = emptyList()
+                    rawChannels = emptyList()
                     _state.update {
                         it.copy(
                             loading = false,
                             hasSearched = false,
                             results = emptyList(),
+                            channels = emptyList(),
                             nextPage = null,
                             openPlaylistId = playlistId,
                         )
@@ -128,7 +141,10 @@ class SearchViewModel(
             }
             runCatching { repository.search(trimmed, _state.value.filter) }
                 .onSuccess { page ->
-                    updateResults(page.items.distinctBy { item -> item.videoId })
+                    updateResults(
+                        items = page.items.distinctBy { item -> item.videoId },
+                        channels = page.channels.distinctBy { channel -> channel.channelId },
+                    )
                     _state.update {
                         it.copy(
                             loading = false,
@@ -138,11 +154,13 @@ class SearchViewModel(
                 }
                 .onFailure {
                     rawResults = emptyList()
+                    rawChannels = emptyList()
                     _state.update {
                         it.copy(
                             loading = false,
                             error = true,
                             results = emptyList(),
+                            channels = emptyList(),
                         )
                     }
                 }
@@ -158,7 +176,9 @@ class SearchViewModel(
                 repository.search(current.query, current.filter, current.nextPage)
             }.onSuccess { page ->
                 updateResults(
-                    (rawResults + page.items).distinctBy { item -> item.videoId },
+                    items = (rawResults + page.items).distinctBy { item -> item.videoId },
+                    channels = (rawChannels + page.channels)
+                        .distinctBy { channel -> channel.channelId },
                 )
                 _state.update {
                     it.copy(
@@ -193,6 +213,7 @@ class SearchViewModel(
         suggestJob?.cancel()
         searchJob?.cancel()
         rawResults = emptyList()
+        rawChannels = emptyList()
         _state.value = SearchUiState()
     }
 

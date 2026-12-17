@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import com.jiangood.mytube.data.model.ChannelDetails
+import com.jiangood.mytube.data.model.ChannelItem
 import com.jiangood.mytube.data.model.CommentItem
 import com.jiangood.mytube.data.model.PlaylistDetails
 import com.jiangood.mytube.data.model.VideoDetails
@@ -87,6 +88,34 @@ class ContentStore(private val database: MyTubeDatabase) {
         ).use { cursor ->
             buildList {
                 while (cursor.moveToNext()) add(cursor.toVideoItem())
+            }
+        }
+    }.getOrDefault(emptyList())
+
+    fun searchChannels(query: String, filter: String?): List<ChannelItem> = runCatching {
+        val normalizedFilter = filter ?: "all"
+        db.rawQuery(
+            """
+            SELECT c.channel_id, c.name, c.avatar_url, c.subscriber_count, c.description
+            FROM ${MyTubeDatabase.TABLE_SEARCH_CHANNELS} s
+            JOIN ${MyTubeDatabase.TABLE_CHANNELS} c ON c.channel_id = s.channel_id
+            WHERE s.query = ? AND s.filter = ?
+            ORDER BY s.position ASC
+            """.trimIndent(),
+            arrayOf(query, normalizedFilter),
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        ChannelItem(
+                            channelId = cursor.stringValue("channel_id"),
+                            name = cursor.stringValue("name"),
+                            avatarUrl = cursor.stringValueOrNull("avatar_url"),
+                            subscriberCount = cursor.longValue("subscriber_count"),
+                            description = cursor.stringValue("description"),
+                        ),
+                    )
+                }
             }
         }
     }.getOrDefault(emptyList())
@@ -277,6 +306,58 @@ class ContentStore(private val database: MyTubeDatabase) {
         }
     }
 
+    fun saveChannels(items: List<ChannelItem>) {
+        if (items.isEmpty()) return
+        val now = System.currentTimeMillis()
+        val db = database.writableDatabase
+        db.beginTransaction()
+        try {
+            items.forEach { item ->
+                db.insertWithOnConflict(
+                    MyTubeDatabase.TABLE_CHANNELS,
+                    null,
+                    ContentValues().apply {
+                        put("channel_id", item.channelId)
+                        put("name", item.name)
+                        put("avatar_url", item.avatarUrl)
+                        put("subscriber_count", item.subscriberCount)
+                        put("description", item.description)
+                        put("updated_at", now)
+                    },
+                    SQLiteDatabase.CONFLICT_IGNORE,
+                )
+                // Fill placeholders created from video listings without
+                // replacing the fuller details of an opened channel page.
+                db.execSQL(
+                    """
+                    UPDATE ${MyTubeDatabase.TABLE_CHANNELS}
+                    SET name = CASE WHEN name = '' THEN ? ELSE name END,
+                        avatar_url = COALESCE(avatar_url, ?),
+                        subscriber_count = CASE
+                            WHEN subscriber_count = 0 THEN ?
+                            ELSE subscriber_count
+                        END,
+                        description = CASE
+                            WHEN description = '' THEN ?
+                            ELSE description
+                        END
+                    WHERE channel_id = ?
+                    """.trimIndent(),
+                    arrayOf<Any?>(
+                        item.name,
+                        item.avatarUrl,
+                        item.subscriberCount,
+                        item.description,
+                        item.channelId,
+                    ),
+                )
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     fun saveChannel(details: ChannelDetails) {
         val values = ContentValues().apply {
             put("channel_id", details.channelId)
@@ -447,6 +528,72 @@ class ContentStore(private val database: MyTubeDatabase) {
         }
     }
 
+    fun replaceSearchChannels(query: String, filter: String?, items: List<ChannelItem>) {
+        saveChannels(items)
+        val normalizedFilter = filter ?: "all"
+        val now = System.currentTimeMillis()
+        val db = database.writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete(
+                MyTubeDatabase.TABLE_SEARCH_CHANNELS,
+                "query = ? AND filter = ?",
+                arrayOf(query, normalizedFilter),
+            )
+            items.forEachIndexed { index, item ->
+                db.insertWithOnConflict(
+                    MyTubeDatabase.TABLE_SEARCH_CHANNELS,
+                    null,
+                    ContentValues().apply {
+                        put("query", query)
+                        put("filter", normalizedFilter)
+                        put("channel_id", item.channelId)
+                        put("position", index)
+                        put("updated_at", now)
+                    },
+                    SQLiteDatabase.CONFLICT_REPLACE,
+                )
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun appendSearchChannels(query: String, filter: String?, items: List<ChannelItem>) {
+        saveChannels(items)
+        val normalizedFilter = filter ?: "all"
+        val now = System.currentTimeMillis()
+        val start = nextPosition(
+            table = MyTubeDatabase.TABLE_SEARCH_CHANNELS,
+            keyColumn = "query",
+            key = query,
+            extraWhere = "filter = ?",
+            extraArgs = arrayOf(normalizedFilter),
+        )
+        val db = database.writableDatabase
+        db.beginTransaction()
+        try {
+            items.forEachIndexed { index, item ->
+                db.insertWithOnConflict(
+                    MyTubeDatabase.TABLE_SEARCH_CHANNELS,
+                    null,
+                    ContentValues().apply {
+                        put("query", query)
+                        put("filter", normalizedFilter)
+                        put("channel_id", item.channelId)
+                        put("position", start + index)
+                        put("updated_at", now)
+                    },
+                    SQLiteDatabase.CONFLICT_IGNORE,
+                )
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     fun replaceComments(
         videoId: String,
         items: List<CommentItem>,
@@ -520,6 +667,7 @@ class ContentStore(private val database: MyTubeDatabase) {
             db.delete(MyTubeDatabase.TABLE_CHANNEL_VIDEOS, null, null)
             db.delete(MyTubeDatabase.TABLE_PLAYLIST_VIDEOS, null, null)
             db.delete(MyTubeDatabase.TABLE_SEARCH_RESULTS, null, null)
+            db.delete(MyTubeDatabase.TABLE_SEARCH_CHANNELS, null, null)
             db.delete(MyTubeDatabase.TABLE_CHANNELS, null, null)
             db.delete(MyTubeDatabase.TABLE_PLAYLISTS, null, null)
             if (keepVideoIds.isEmpty()) {

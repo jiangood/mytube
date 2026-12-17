@@ -12,8 +12,8 @@ data.
   locally cached videos, with shuffle and one-tap random play
 + Home with top tabs for the feed, favorites, channels and downloads, so all
   top-level navigation lives on one screen without a bottom bar
-+ Search with suggestions, filters, pagination and a clear action, including
-  pasted YouTube video and playlist links
++ Search with suggestions, video and channel filters, pagination and a clear
+  action, including pasted YouTube video and playlist links
 + Channels with Videos/About tabs, and playlists with cover, author and count
 + Portrait player with inline title, actions, channel, comments and related
   videos; landscape or tap enters immersive fullscreen

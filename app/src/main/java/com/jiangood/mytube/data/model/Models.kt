@@ -80,6 +80,15 @@ data class ChannelDetails(
 )
 
 @Serializable
+data class ChannelItem(
+    val channelId: String,
+    val name: String,
+    val avatarUrl: String? = null,
+    val subscriberCount: Long = 0,
+    val description: String = "",
+)
+
+@Serializable
 data class CommentItem(
     val commentId: String,
     val author: String,
@@ -93,6 +102,7 @@ data class CommentItem(
 data class PagedVideos(
     val items: List<VideoItem>,
     val nextPage: Any?,
+    val channels: List<ChannelItem> = emptyList(),
 )
 
 @Serializable

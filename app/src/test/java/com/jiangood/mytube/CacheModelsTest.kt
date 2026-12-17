@@ -9,6 +9,7 @@ import com.jiangood.mytube.data.cache.toModel
 import com.jiangood.mytube.data.model.AudioTrack
 import com.jiangood.mytube.data.model.AudioTrackKind
 import com.jiangood.mytube.data.model.ChannelDetails
+import com.jiangood.mytube.data.model.ChannelItem
 import com.jiangood.mytube.data.model.ChannelPage
 import com.jiangood.mytube.data.model.CommentItem
 import com.jiangood.mytube.data.model.PagedComments
@@ -69,6 +70,50 @@ class CacheModelsTest {
         assertEquals(page.ids, restoredPage.ids)
         assertEquals(page.cookies, restoredPage.cookies)
         assertEquals(page.body!!.toList(), restoredPage.body!!.toList())
+    }
+
+    @Test
+    fun `paged search results keep channel items and tokens`() {
+        val channel = ChannelItem(
+            channelId = "UC123",
+            name = "频道",
+            avatarUrl = "https://img/avatar",
+            subscriberCount = 1_000,
+            description = "About",
+        )
+        val original = PagedVideos(listOf(item), page, listOf(channel))
+
+        val restored = json.decodeFromString<CachedPagedVideos>(
+            json.encodeToString(original.toCached()),
+        ).toModel()
+
+        assertEquals(original.items, restored.items)
+        assertEquals(listOf(channel), restored.channels)
+        assertEquals("token", (restored.nextPage as Page).id)
+    }
+
+    @Test
+    fun `older cached search results without channels still decode`() {
+        val legacy = """
+            {
+              "items": [{
+                "videoId": "abc",
+                "title": "Title",
+                "uploader": "Uploader",
+                "uploaderId": "channel",
+                "thumbnailUrl": "https://img/thumb",
+                "durationSeconds": 90,
+                "viewCount": 12,
+                "uploaded": "2 days ago"
+              }]
+            }
+        """.trimIndent()
+
+        val restored = json.decodeFromString<CachedPagedVideos>(legacy).toModel()
+
+        assertEquals(1, restored.items.size)
+        assertEquals(emptyList<ChannelItem>(), restored.channels)
+        assertNull(restored.nextPage)
     }
 
     @Test

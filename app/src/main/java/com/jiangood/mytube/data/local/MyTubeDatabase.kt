@@ -229,6 +229,22 @@ class MyTubeDatabase private constructor(context: Context) :
         )
         db.execSQL(
             """
+            CREATE TABLE IF NOT EXISTS $TABLE_SEARCH_CHANNELS (
+                query TEXT NOT NULL,
+                filter TEXT NOT NULL,
+                channel_id TEXT NOT NULL,
+                position INTEGER NOT NULL DEFAULT 0,
+                updated_at INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY(query, filter, channel_id)
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS idx_search_channels_position " +
+                "ON $TABLE_SEARCH_CHANNELS(query, filter, position)",
+        )
+        db.execSQL(
+            """
             CREATE TABLE IF NOT EXISTS $TABLE_COMMENTS (
                 video_id TEXT NOT NULL,
                 comment_id TEXT NOT NULL,
@@ -329,6 +345,25 @@ class MyTubeDatabase private constructor(context: Context) :
                 )
             }
         }
+        // Version 9 caches channel search results alongside video results.
+        if (oldVersion < 9) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS $TABLE_SEARCH_CHANNELS (
+                    query TEXT NOT NULL,
+                    filter TEXT NOT NULL,
+                    channel_id TEXT NOT NULL,
+                    position INTEGER NOT NULL DEFAULT 0,
+                    updated_at INTEGER NOT NULL DEFAULT 0,
+                    PRIMARY KEY(query, filter, channel_id)
+                )
+                """.trimIndent(),
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS idx_search_channels_position " +
+                    "ON $TABLE_SEARCH_CHANNELS(query, filter, position)",
+            )
+        }
     }
 
     companion object {
@@ -345,11 +380,12 @@ class MyTubeDatabase private constructor(context: Context) :
         const val TABLE_PLAYLIST_VIDEOS = "playlist_videos"
         const val TABLE_FEED_VIDEOS = "feed_videos"
         const val TABLE_SEARCH_RESULTS = "search_results"
+        const val TABLE_SEARCH_CHANNELS = "search_channels"
         const val TABLE_COMMENTS = "comments"
         const val TABLE_COMMENTS_STATE = "comments_state"
 
         private const val DATABASE_NAME = "mytube.db"
-        private const val DATABASE_VERSION = 8
+        private const val DATABASE_VERSION = 9
 
         @Volatile
         private var instance: MyTubeDatabase? = null

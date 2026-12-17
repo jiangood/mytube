@@ -150,6 +150,7 @@
     <string name="continue_label">继续</string>
     <string name="filter_all">全部</string>
     <string name="filter_videos">视频</string>
+    <string name="filter_channels">频道</string>
     <string name="sleep_until_end">播放完当前视频</string>
     <string name="verification">YouTube 验证</string>
     <string name="recaptcha_message">YouTube 要求进行人机验证。请在浏览器窗口中完成验证，然后重试。</string>

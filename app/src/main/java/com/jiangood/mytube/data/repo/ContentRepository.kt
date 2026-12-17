@@ -19,6 +19,7 @@ import com.jiangood.mytube.data.local.StoredChannel
 import com.jiangood.mytube.data.model.AudioTrack
 import com.jiangood.mytube.data.model.AudioTrackKind
 import com.jiangood.mytube.data.model.ChannelDetails
+import com.jiangood.mytube.data.model.ChannelItem
 import com.jiangood.mytube.data.model.ChannelPage
 import com.jiangood.mytube.data.model.CommentItem
 import com.jiangood.mytube.data.model.PagedComments
@@ -53,6 +54,7 @@ import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.channel.ChannelInfo
+import org.schabi.newpipe.extractor.channel.ChannelInfoItem
 import org.schabi.newpipe.extractor.channel.tabs.ChannelTabInfo
 import org.schabi.newpipe.extractor.comments.CommentsInfo
 import org.schabi.newpipe.extractor.comments.CommentsInfoItem
@@ -245,8 +247,13 @@ class ContentRepository(context: Context) {
             if (page is Page) {
                 val more = SearchInfo.getMoreItems(service, handler, page)
                 val items = more.items.filterIsInstance<StreamInfoItem>().map(::toVideoItem)
+                val channels = more.items
+                    .filterIsInstance<ChannelInfoItem>()
+                    .map(::toChannelItem)
+                    .filter { it.channelId.isNotBlank() }
                 runCatching { local.appendSearchResults(query.trim(), filter, items) }
-                PagedVideos(items = items, nextPage = more.nextPage)
+                runCatching { local.appendSearchChannels(query.trim(), filter, channels) }
+                PagedVideos(items = items, nextPage = more.nextPage, channels = channels)
             } else {
                 val key = cacheKey("search", query.trim(), filter ?: "all")
                 val cachedPage = readCache(key, allowStale = true)?.let { raw ->
@@ -256,16 +263,24 @@ class ContentRepository(context: Context) {
                 }
                 val localItems = local.searchVideos(query.trim(), filter)
                     .map { it.withSimplifiedTitle() }
-                if (localItems.isNotEmpty()) {
+                val localChannels = local.searchChannels(query.trim(), filter)
+                if (localItems.isNotEmpty() || localChannels.isNotEmpty()) {
                     refreshIfStale(key) { fetchSearch(key, query, filter) }
                     return@withContext PagedVideos(
                         items = localItems,
                         nextPage = cachedPage?.nextPage?.toPage(),
+                        channels = localChannels,
                     )
                 }
-                if (cachedPage != null && cachedPage.items.isNotEmpty()) {
+                if (
+                    cachedPage != null &&
+                    (cachedPage.items.isNotEmpty() || cachedPage.channels.isNotEmpty())
+                ) {
                     val model = cachedPage.toModel()
                     runCatching { local.replaceSearchResults(query.trim(), filter, model.items) }
+                    runCatching {
+                        local.replaceSearchChannels(query.trim(), filter, model.channels)
+                    }
                     refreshIfStale(key) { fetchSearch(key, query, filter) }
                     return@withContext model
                 }
@@ -283,9 +298,14 @@ class ContentRepository(context: Context) {
                 .filterIsInstance<StreamInfoItem>()
                 .map(::toVideoItem),
             nextPage = info.nextPage,
+            channels = info.relatedItems
+                .filterIsInstance<ChannelInfoItem>()
+                .map(::toChannelItem)
+                .filter { it.channelId.isNotBlank() },
         )
         writeCache(key, cacheJson.encodeToString(page.toCached()), TTL_SEARCH, "search")
         runCatching { local.replaceSearchResults(query.trim(), filter, page.items) }
+        runCatching { local.replaceSearchChannels(query.trim(), filter, page.channels) }
         return page
     }
 
@@ -681,6 +701,14 @@ class ContentRepository(context: Context) {
         readCache(key, allowStale = true)?.let { raw ->
             runCatching { cacheJson.decodeFromString<CachedPagedComments>(raw) }.getOrNull()
         }
+
+    private fun toChannelItem(item: ChannelInfoItem): ChannelItem = ChannelItem(
+        channelId = YouTubeUrl.channelId(item.url).orEmpty(),
+        name = ChineseText.toSimplified(item.name.orEmpty()),
+        avatarUrl = item.thumbnails.bestUrl(),
+        subscriberCount = item.subscriberCount,
+        description = item.description.orEmpty(),
+    )
 
     private fun toVideoItem(item: StreamInfoItem): VideoItem {
         val id = YouTubeUrl.videoId(item.url).orEmpty()

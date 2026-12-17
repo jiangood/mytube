@@ -165,6 +165,7 @@ fun VideoFeed(
     favorites: Set<String> = emptySet(),
     listState: LazyListState = rememberLazyListState(),
     contentPadding: PaddingValues = PaddingValues(vertical = 4.dp),
+    headerContent: (LazyListScope.() -> Unit)? = null,
     extraContent: (LazyListScope.() -> Unit)? = null,
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -175,6 +176,7 @@ fun VideoFeed(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = contentPadding,
             ) {
+                headerContent?.invoke(this)
                 items(videos, key = { it.videoId }) { item ->
                     VideoCard(
                         item = item,
@@ -196,6 +198,7 @@ fun VideoFeed(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = contentPadding,
             ) {
+                headerContent?.invoke(this)
                 items(rows, key = { row -> row.first().videoId }) { row ->
                     Row(modifier = Modifier.fillMaxWidth()) {
                         row.forEach { item ->
