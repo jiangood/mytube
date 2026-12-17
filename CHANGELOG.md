@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.35.0
+
+### Playback
+- Cached streamed video and audio on disk with a bounded 512 MB cache and
+  least-recently-used eviction, so rewatching a video on a slow network does
+  not download it again.
+- Included the video cache size in Settings storage stats and cleared it along
+  with the content cache.
+
 ## 2.34.0
 
 ### AI summary

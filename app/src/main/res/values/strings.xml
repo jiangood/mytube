@@ -109,7 +109,7 @@
     <string name="cached_data_summary">%1$s · %2$d 项</string>
     <string name="clear_cache">清除缓存</string>
     <string name="clear_cache_title">清除缓存数据？</string>
-    <string name="clear_cache_message">这将删除缓存的 YouTube 页面、评论和搜索结果；已下载视频保存的数据会保留，仍可离线查看。</string>
+    <string name="clear_cache_message">这将删除缓存的 YouTube 页面、评论、搜索结果和播放视频缓存；已下载视频保存的数据会保留，仍可离线查看。</string>
     <string name="cache_cleared">缓存已清除</string>
     <string name="about">关于</string>
     <string name="version">版本</string>

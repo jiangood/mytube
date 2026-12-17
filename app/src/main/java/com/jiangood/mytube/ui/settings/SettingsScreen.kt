@@ -41,6 +41,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -62,6 +63,7 @@ import com.jiangood.mytube.ai.OpenCodeModel
 import com.jiangood.mytube.data.cache.CacheStats
 import com.jiangood.mytube.data.local.AppSettings
 import com.jiangood.mytube.data.local.AppThemeMode
+import com.jiangood.mytube.playback.VideoCache
 import com.jiangood.mytube.ui.Feedback
 import com.jiangood.mytube.ui.rememberContentRepository
 import com.jiangood.mytube.ui.rememberDownloadRepository
@@ -93,12 +95,14 @@ fun SettingsScreen(
     var showApiKeyDialog by remember { mutableStateOf(false) }
     var showModelDialog by remember { mutableStateOf(false) }
     var cacheStats by remember { mutableStateOf(CacheStats()) }
+    var videoCacheBytes by remember { mutableLongStateOf(0L) }
     var maxDownloads by remember(settings.maxConcurrentDownloads) {
         mutableFloatStateOf(settings.maxConcurrentDownloads.toFloat())
     }
 
     LaunchedEffect(Unit) {
         cacheStats = contentRepository.cacheStats()
+        videoCacheBytes = VideoCache.sizeBytes(context)
     }
 
     Scaffold(
@@ -224,17 +228,21 @@ fun SettingsScreen(
             item {
                 SettingsClick(
                     title = stringResource(R.string.cached_data),
-                    value = if (cacheStats.entries == 0) {
-                        stringResource(R.string.cached_data_empty)
-                    } else {
-                        stringResource(
-                            R.string.cached_data_summary,
-                            Formatter.formatShortFileSize(
-                                context,
-                                cacheStats.databaseBytes.takeIf { it > 0 } ?: cacheStats.bytes,
-                            ),
-                            cacheStats.entries,
-                        )
+                    value = run {
+                        val metadataBytes = cacheStats.databaseBytes
+                            .takeIf { it > 0 } ?: cacheStats.bytes
+                        val totalBytes = metadataBytes + videoCacheBytes
+                        when {
+                            cacheStats.entries == 0 && videoCacheBytes == 0L ->
+                                stringResource(R.string.cached_data_empty)
+                            cacheStats.entries == 0 ->
+                                Formatter.formatShortFileSize(context, totalBytes)
+                            else -> stringResource(
+                                R.string.cached_data_summary,
+                                Formatter.formatShortFileSize(context, totalBytes),
+                                cacheStats.entries,
+                            )
+                        }
                     },
                     onClick = { showClearCacheDialog = true },
                 )
@@ -301,7 +309,9 @@ fun SettingsScreen(
                         showClearCacheDialog = false
                         scope.launch {
                             contentRepository.clearCache(includePinned = false)
+                            VideoCache.clear(context)
                             cacheStats = contentRepository.cacheStats()
+                            videoCacheBytes = VideoCache.sizeBytes(context)
                             Feedback.show(cacheClearedMessage)
                         }
                     },

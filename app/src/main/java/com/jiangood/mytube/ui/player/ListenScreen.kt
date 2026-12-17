@@ -1345,6 +1345,7 @@ private fun listenSourceArgs(
         putString(PlaybackCommands.KEY_VIDEO_URL, videoUrl)
         putString(PlaybackCommands.KEY_AUDIO_URL, audioUrl)
         putString(PlaybackCommands.KEY_MEDIA_TYPE, mediaType)
+        putString(PlaybackCommands.KEY_VIDEO_ID, details.videoId)
         putString(PlaybackCommands.KEY_TITLE, details.title)
         putString(PlaybackCommands.KEY_ARTIST, details.uploader)
         putString(PlaybackCommands.KEY_ARTWORK, details.thumbnailUrl)

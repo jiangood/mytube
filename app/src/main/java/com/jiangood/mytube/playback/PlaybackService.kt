@@ -7,8 +7,10 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.dash.DashMediaSource
@@ -107,6 +109,7 @@ class PlaybackService : MediaSessionService() {
                                 videoUrl = requireNotNull(args.getString(PlaybackCommands.KEY_VIDEO_URL)),
                                 audioUrl = args.getString(PlaybackCommands.KEY_AUDIO_URL),
                                 mediaType = args.getString(PlaybackCommands.KEY_MEDIA_TYPE),
+                                videoId = args.getString(PlaybackCommands.KEY_VIDEO_ID),
                                 title = args.getString(PlaybackCommands.KEY_TITLE).orEmpty(),
                                 artist = args.getString(PlaybackCommands.KEY_ARTIST),
                                 artworkUrl = args.getString(PlaybackCommands.KEY_ARTWORK),
@@ -145,6 +148,7 @@ class PlaybackService : MediaSessionService() {
         videoUrl: String,
         audioUrl: String?,
         mediaType: String?,
+        videoId: String?,
         title: String,
         artist: String?,
         artworkUrl: String?,
@@ -154,7 +158,17 @@ class PlaybackService : MediaSessionService() {
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(20_000)
             .setReadTimeoutMs(30_000)
-        val dataSourceFactory = DefaultDataSource.Factory(this, httpFactory)
+        val cacheable = !isLocalMediaUri(videoUrl) &&
+            (audioUrl.isNullOrBlank() || !isLocalMediaUri(audioUrl))
+        val dataSourceFactory = if (cacheable) {
+            CacheDataSource.Factory()
+                .setCache(VideoCache.get(this))
+                .setUpstreamDataSourceFactory(DefaultDataSource.Factory(this, httpFactory))
+                .setCacheKeyFactory { dataSpec -> dataSpec.key ?: dataSpec.uri.toString() }
+                .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        } else {
+            DefaultDataSource.Factory(this, httpFactory)
+        }
 
         val metadata = MediaMetadata.Builder()
             .setTitle(title)
@@ -168,6 +182,11 @@ class PlaybackService : MediaSessionService() {
             .setUri(videoUrl)
             .setMediaId(videoUrl)
             .setMediaMetadata(metadata)
+            .apply {
+                if (cacheable) {
+                    streamCacheKey(videoId, "video", videoUrl)?.let(::setCustomCacheKey)
+                }
+            }
             .build()
 
         return when (mediaType) {
@@ -183,7 +202,15 @@ class PlaybackService : MediaSessionService() {
                 if (audioUrl.isNullOrBlank()) {
                     videoSource
                 } else {
-                    val audioItem = MediaItem.Builder().setUri(audioUrl).build()
+                    val audioItem = MediaItem.Builder()
+                        .setUri(audioUrl)
+                        .apply {
+                            if (cacheable) {
+                                streamCacheKey(videoId, "audio", audioUrl)
+                                    ?.let(::setCustomCacheKey)
+                            }
+                        }
+                        .build()
                     MergingMediaSource(
                         videoSource,
                         ProgressiveMediaSource.Factory(dataSourceFactory)
@@ -193,6 +220,10 @@ class PlaybackService : MediaSessionService() {
             }
         }
     }
+
+    private fun isLocalMediaUri(url: String): Boolean =
+        url.startsWith("content://", ignoreCase = true) ||
+            url.startsWith("file://", ignoreCase = true)
 }
 
 object PlaybackCommands {
@@ -202,6 +233,7 @@ object PlaybackCommands {
     const val KEY_VIDEO_URL = "video_url"
     const val KEY_AUDIO_URL = "audio_url"
     const val KEY_MEDIA_TYPE = "media_type"
+    const val KEY_VIDEO_ID = "video_id"
     const val KEY_TITLE = "title"
     const val KEY_ARTIST = "artist"
     const val KEY_ARTWORK = "artwork"
