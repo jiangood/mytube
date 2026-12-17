@@ -135,10 +135,9 @@ fun MyTubeRoot() {
         return
     }
 
-    // Check for a new release once per app launch, unless the user turned
-    // in-app update checks off.
-    LaunchedEffect(settings.inAppUpdates) {
-        if (settings.inAppUpdates) UpdatePromptState.checkOnLaunch(context)
+    // Check for a new release once per app launch.
+    LaunchedEffect(Unit) {
+        UpdatePromptState.checkOnLaunch(context)
     }
 
     suspend fun handleLink(url: String, download: Boolean) {

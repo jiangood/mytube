@@ -194,16 +194,6 @@ fun SettingsScreen(
                     )
                 }
             }
-            item {
-                SettingsSwitch(
-                    title = stringResource(R.string.in_app_updates),
-                    checked = settings.inAppUpdates,
-                    onCheckedChange = {
-                        scope.launch { settingsRepository.setInAppUpdates(it) }
-                    },
-                )
-            }
-
             item { SectionTitle(stringResource(R.string.ai_summary_settings)) }
             item {
                 SettingsClick(
@@ -262,12 +252,6 @@ fun SettingsScreen(
             item { SectionTitle(stringResource(R.string.about)) }
             item {
                 ListItem(
-                    headlineContent = { Text(stringResource(R.string.version)) },
-                    supportingContent = { Text(BuildConfig.VERSION_NAME) },
-                )
-            }
-            item {
-                ListItem(
                     headlineContent = { Text(stringResource(R.string.github)) },
                     supportingContent = { Text("github.com/jiangood/mytube") },
                     trailingContent = {
@@ -291,12 +275,12 @@ fun SettingsScreen(
             }
             item {
                 SettingsClick(
-                    title = if (UpdatePromptState.checking) {
+                    title = stringResource(R.string.version),
+                    value = if (UpdatePromptState.checking) {
                         stringResource(R.string.loading)
                     } else {
-                        stringResource(R.string.check_for_updates)
+                        "${BuildConfig.VERSION_NAME} · ${stringResource(R.string.check_for_updates)}"
                     },
-                    value = BuildConfig.VERSION_NAME,
                     onClick = {
                         if (UpdatePromptState.checking) return@SettingsClick
                         UpdatePromptState.check(context, manual = true)

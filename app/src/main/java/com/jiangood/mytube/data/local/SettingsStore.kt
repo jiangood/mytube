@@ -21,7 +21,6 @@ data class AppSettings(
     val autoPictureInPicture: Boolean = true,
     val autoPlayNext: Boolean = true,
     val maxConcurrentDownloads: Int = 3,
-    val inAppUpdates: Boolean = true,
     val firstRun: Boolean = true,
     val openCodeGoApiKey: String = "",
     val openCodeGoModel: String = DEFAULT_OPENCODE_GO_MODEL,
@@ -34,7 +33,6 @@ class SettingsRepository(private val context: Context) {
     private val keyAutoPip = booleanPreferencesKey("auto_pip")
     private val keyAutoPlayNext = booleanPreferencesKey("auto_play_next")
     private val keyMaxDownloads = intPreferencesKey("max_downloads")
-    private val keyInAppUpdates = booleanPreferencesKey("in_app_updates")
     private val keyLegacyImport = booleanPreferencesKey("legacy_import_done")
     private val keyFirstRun = booleanPreferencesKey("first_run")
     private val keyOpenCodeGoApiKey = stringPreferencesKey("opencode_go_api_key")
@@ -49,7 +47,6 @@ class SettingsRepository(private val context: Context) {
             autoPictureInPicture = preferences[keyAutoPip] ?: true,
             autoPlayNext = preferences[keyAutoPlayNext] ?: true,
             maxConcurrentDownloads = (preferences[keyMaxDownloads] ?: 3).coerceIn(1, 6),
-            inAppUpdates = preferences[keyInAppUpdates] ?: true,
             firstRun = preferences[keyFirstRun] ?: true,
             openCodeGoApiKey = preferences[keyOpenCodeGoApiKey] ?: "",
             openCodeGoModel = preferences[keyOpenCodeGoModel]
@@ -76,10 +73,6 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setMaxConcurrentDownloads(count: Int) {
         context.settingsDataStore.edit { it[keyMaxDownloads] = count.coerceIn(1, 6) }
-    }
-
-    suspend fun setInAppUpdates(enabled: Boolean) {
-        context.settingsDataStore.edit { it[keyInAppUpdates] = enabled }
     }
 
     suspend fun isLegacyImportDone(): Boolean =

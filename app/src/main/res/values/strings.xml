@@ -101,7 +101,6 @@
     <string name="autoplay_next_description">当前视频结束后自动播放第一个相关视频</string>
     <string name="download_settings">下载</string>
     <string name="max_simultaneous_downloads">最大同时下载数</string>
-    <string name="in_app_updates">应用内更新</string>
     <string name="storage">存储</string>
     <string name="cached_data">缓存数据</string>
     <string name="cached_data_empty">暂无缓存数据</string>
