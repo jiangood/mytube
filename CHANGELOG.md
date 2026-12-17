@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.36.0
+
+### AI summary
+- Summarized long video transcripts in chunks and combined the results instead
+  of cutting the captions off after the first 12,000 characters, and stopped
+  dropping long video descriptions from the prompt.
+- Gave chat completions a large output token budget, and treated a stream that
+  ends before a finish reason or `[DONE]` as an incomplete response instead of
+  saving a truncated summary.
+- Changed the summary format to lead with numbered key viewpoints followed by
+  supporting facts and concrete details, instead of a generic overview.
+
+### Subtitles
+- Turned the player's Subtitles tab into a Chinese article made of natural
+  paragraphs with timestamps removed, instead of a list of timed caption cues.
+
 ## 2.35.0
 
 ### Playback

@@ -235,6 +235,7 @@ class OpenCodeGoClient(
         val raw = StringBuilder()
         val streamed = StringBuilder()
         var sse: Boolean? = null
+        var completed = false
         while (true) {
             val line = source.readUtf8Line() ?: break
             if (sse == null) {
@@ -244,7 +245,11 @@ class OpenCodeGoClient(
             }
             if (sse == true) {
                 val trimmed = line.trim()
-                if (trimmed == "data: [DONE]" || trimmed == "data:[DONE]") break
+                if (trimmed == "data: [DONE]" || trimmed == "data:[DONE]") {
+                    completed = true
+                    break
+                }
+                parseStreamFinishReason(line)?.let { completed = true }
                 val delta = parseStreamDelta(line) ?: continue
                 streamed.append(delta)
                 onDelta?.invoke(streamed.toString())
@@ -254,7 +259,11 @@ class OpenCodeGoClient(
             }
         }
         if (sse == true) {
-            return streamed.toString().trim().takeIf { it.isNotEmpty() }
+            val text = streamed.toString().trim().takeIf { it.isNotEmpty() }
+            if (text != null && !completed) {
+                throw IOException("OpenCode Go stream ended before the summary was complete")
+            }
+            return text
         }
         val parsed = parseSummaryResponse(raw.toString()) ?: return null
         onDelta?.invoke(parsed)
@@ -270,6 +279,7 @@ class OpenCodeGoClient(
             put("model", model)
             put("stream", stream)
             put("temperature", 0.2)
+            put("max_tokens", MAX_OUTPUT_TOKENS)
             put(
                 "messages",
                 buildJsonArray {
@@ -295,6 +305,7 @@ class OpenCodeGoClient(
 
     companion object {
         private const val TAG = "AiSummary"
+        private const val MAX_OUTPUT_TOKENS = 4096
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
         private fun defaultHttpClient(): OkHttpClient = OkHttpClient.Builder()
@@ -358,6 +369,24 @@ class OpenCodeGoClient(
                     ?.let { it as? JsonPrimitive }
                     ?.contentOrNull
             return content?.takeIf { it.isNotEmpty() }
+        }
+
+        /**
+         * Extracts `choices[0].finish_reason` from one SSE `data:` line so a
+         * stream that stops early can be distinguished from a complete reply.
+         */
+        fun parseStreamFinishReason(line: String): String? {
+            val trimmed = line.trim()
+            if (!trimmed.startsWith("data:")) return null
+            val data = trimmed.removePrefix("data:").trim()
+            if (data.isEmpty() || data == "[DONE]") return null
+            val parsed = runCatching {
+                Json.parseToJsonElement(data).jsonObject
+            }.getOrNull() ?: return null
+            val choices = parsed["choices"] as? JsonArray ?: return null
+            val choice = choices.firstOrNull()?.jsonObject ?: return null
+            return (choice["finish_reason"] as? JsonPrimitive)?.contentOrNull
+                ?.takeIf { it.isNotBlank() }
         }
 
         /** Reads both OpenAI-style `{error: {message}}` and plain `{message}` errors. */

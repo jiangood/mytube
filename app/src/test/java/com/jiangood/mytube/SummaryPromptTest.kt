@@ -41,16 +41,36 @@ class SummaryPromptTest {
     }
 
     @Test
-    fun truncatesLongTranscripts() {
+    fun keepsFullTranscriptInPrompt() {
         val long = "a".repeat(SummaryPrompt.MAX_TRANSCRIPT_CHARS + 100)
         val messages = SummaryPrompt.build(details, long)
         val user = messages.last().content
-        assertTrue(user.length < long.length + 300)
-        assertTrue(user.endsWith("…"))
+        assertTrue(user.contains(long))
 
         val noDescription = details.copy(description = "")
         val transcriptOnly = SummaryPrompt.build(noDescription, "only captions").last().content
         assertFalse(transcriptOnly.contains("Description:"))
         assertTrue(transcriptOnly.contains("Transcript:\nonly captions"))
+    }
+
+    @Test
+    fun splitsLongTranscriptsIntoBoundedChunks() {
+        val lines = (1..400).joinToString("\n") { "第 $it 句字幕内容" }
+        val chunks = SummaryPrompt.chunkTranscript(lines, maxChars = 200)
+        assertTrue(chunks.size > 1)
+        assertTrue(chunks.all { it.length <= 200 })
+        assertEquals(lines.replace(Regex("\\s+"), " "), chunks.joinToString(" ").replace(Regex("\\s+"), " "))
+    }
+
+    @Test
+    fun buildsChunkAndCombinePrompts() {
+        val chunk = SummaryPrompt.buildChunk(details, "第一段字幕", index = 1, total = 3)
+        assertTrue(chunk.last().content.contains("Transcript part 1 of 3:"))
+        assertTrue(chunk.first().content.contains("Write in Simplified Chinese"))
+
+        val combine = SummaryPrompt.buildCombine(details, listOf("要点一", "要点二"))
+        assertTrue(combine.last().content.contains("Part 1:\n要点一"))
+        assertTrue(combine.last().content.contains("Part 2:\n要点二"))
+        assertTrue(combine.last().content.contains("Description:\nA short description"))
     }
 }

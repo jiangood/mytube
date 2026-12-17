@@ -84,6 +84,65 @@ class OpenCodeGoClientTest {
     }
 
     @Test
+    fun extractsFinishReasonFromStream() {
+        assertEquals(
+            "stop",
+            OpenCodeGoClient.parseStreamFinishReason(
+                """data: {"choices":[{"delta":{},"finish_reason":"stop"}]}""",
+            ),
+        )
+        assertNull(
+            OpenCodeGoClient.parseStreamFinishReason(
+                """data: {"choices":[{"delta":{"content":"Hi"},"finish_reason":null}]}""",
+            ),
+        )
+        assertNull(OpenCodeGoClient.parseStreamFinishReason("data: [DONE]"))
+    }
+
+    @Test
+    fun streamsAllDeltasUntilDone() = runBlocking {
+        val body = listOf(
+            """data: {"choices":[{"delta":{"content":"第一"}}]}""",
+            "",
+            """data: {"choices":[{"delta":{"content":"部分"}}]}""",
+            """data: {"choices":[{"delta":{},"finish_reason":"stop"}]}""",
+            "data: [DONE]",
+        ).joinToString("\n")
+        val client = OpenCodeGoClient(
+            client = fakeClient(code = 200, body = body),
+            endpoint = "https://example.test/chat",
+            modelsEndpoint = "https://example.test/models",
+            userAgent = "test",
+        )
+        val partials = mutableListOf<String>()
+        val result = client.summarize(
+            AiSummaryConfig(apiKey = "key", model = "model"),
+            listOf(ChatMessage("user", "hi")),
+        ) { partials.add(it) }
+        assertEquals("第一部分", result)
+        assertEquals(listOf("第一", "第一部分"), partials)
+    }
+
+    @Test
+    fun rejectsStreamThatEndsBeforeCompletion() = runBlocking {
+        val body = """data: {"choices":[{"delta":{"content":"只写了一半"}}]}"""
+        val client = OpenCodeGoClient(
+            client = fakeClient(code = 200, body = body),
+            endpoint = "https://example.test/chat",
+            modelsEndpoint = "https://example.test/models",
+            userAgent = "test",
+        )
+        val error = runCatching {
+            client.summarize(
+                AiSummaryConfig(apiKey = "key", model = "model"),
+                listOf(ChatMessage("user", "hi")),
+            )
+        }.exceptionOrNull()
+        assertTrue(error is SummaryException)
+        assertEquals(SummaryFailure.NETWORK, (error as SummaryException).failure)
+    }
+
+    @Test
     fun extractsStreamingDeltas() {
         assertEquals(
             "Hello",

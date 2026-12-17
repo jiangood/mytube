@@ -54,11 +54,36 @@ class SummaryRepository(
                 "Captions unavailable for ${details.videoId}",
             )
         }
-        val messages = SummaryPrompt.build(
-            details = details,
-            transcript = transcript,
-        )
+        val chunks = SummaryPrompt.chunkTranscript(transcript)
+        if (chunks.isEmpty()) {
+            throw SummaryException(
+                SummaryFailure.NO_TRANSCRIPT,
+                "Captions unavailable for ${details.videoId}",
+            )
+        }
         onStage(SummaryStage.GENERATING)
+        val messages = if (chunks.size == 1) {
+            SummaryPrompt.build(
+                details = details,
+                transcript = chunks.first(),
+            )
+        } else {
+            // Summarize each part first so long videos are not cut off after
+            // the first transcript window, then combine the partial summaries.
+            val partialSummaries = chunks.mapIndexed { index, chunk ->
+                val chunkMessages = SummaryPrompt.buildChunk(
+                    details = details,
+                    chunk = chunk,
+                    index = index + 1,
+                    total = chunks.size,
+                )
+                client.summarize(config, chunkMessages)
+            }
+            SummaryPrompt.buildCombine(
+                details = details,
+                chunkSummaries = partialSummaries,
+            )
+        }
         var sawPartial = false
         val summary = client.summarize(config, messages) { partial ->
             if (!sawPartial) {

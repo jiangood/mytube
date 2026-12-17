@@ -40,7 +40,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -1034,19 +1033,8 @@ private fun PlayerContent(
                         }
 
                         else -> {
-                            itemsIndexed(
-                                playerState.subtitles,
-                                key = { index, cue -> "${cue.startMs}-$index" },
-                            ) { index, cue ->
-                                SubtitleCueRow(
-                                    cue = cue,
-                                    active = isActiveSubtitleCue(
-                                        cues = playerState.subtitles,
-                                        index = index,
-                                        positionMs = position,
-                                    ),
-                                    onClick = { controller?.seekTo(cue.startMs) },
-                                )
+                            item(key = "subtitles-article") {
+                                SubtitleArticleContent(cues = playerState.subtitles)
                             }
                         }
                     }
