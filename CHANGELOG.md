@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.33.1
+
+### Settings
+- Removed the in-app update toggle; the app now checks for a new release on
+  every launch.
+- Combined the app version with the "Check for updates" action in Settings.
+
 ## 2.33.0
 
 ### UI and accessibility
