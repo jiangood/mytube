@@ -11,13 +11,19 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 data class AiSummaryConfig(
     val apiKey: String,
@@ -50,50 +56,85 @@ class OpenCodeGoClient(
     }
 
     /** Fetches the chat models offered by OpenCode Go. */
-    fun listModels(): List<OpenCodeModel> {
+    suspend fun listModels(): List<OpenCodeModel> {
         val request = Request.Builder()
             .url(modelsEndpoint)
             .header("Accept", "application/json")
             .header("User-Agent", userAgent)
             .get()
             .build()
-        val response = try {
-            client.newCall(request).execute()
-        } catch (error: IOException) {
-            throw SummaryException(
-                SummaryFailure.NETWORK,
-                "Could not reach OpenCode Go",
-                error,
-            )
-        }
-        try {
-            response.use {
-                if (!it.isSuccessful) {
-                    val body = it.body?.string().orEmpty()
-                    val serverMessage = parseErrorMessage(body)
-                    AppLog.w(TAG, "OpenCode Go models request failed (${it.code}): $serverMessage")
-                    throw SummaryException(
-                        failureForStatus(it.code),
-                        "OpenCode Go returned HTTP ${it.code}: $serverMessage",
+        return suspendCancellableCoroutine { continuation ->
+            val call = client.newCall(request)
+            // Cancelling the screen/request must also abort the HTTP call
+            // instead of leaving a blocked connection alive in the background.
+            continuation.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    if (!continuation.isActive) return
+                    continuation.resumeWithException(
+                        SummaryException(
+                            SummaryFailure.NETWORK,
+                            "Could not reach OpenCode Go",
+                            e,
+                        ),
                     )
                 }
-                val body = it.body?.string().orEmpty()
-                return parseModelsResponse(body)
-                    ?: throw SummaryException(
-                        SummaryFailure.SERVICE,
-                        "OpenCode Go returned an invalid model list",
-                    )
-            }
-        } catch (error: IOException) {
-            throw SummaryException(
-                SummaryFailure.NETWORK,
-                "Lost connection to OpenCode Go",
-                error,
-            )
+
+                override fun onResponse(call: Call, response: Response) {
+                    val result = try {
+                        response.use {
+                            if (!it.isSuccessful) {
+                                val body = it.body?.string().orEmpty()
+                                val serverMessage = parseErrorMessage(body)
+                                AppLog.w(
+                                    TAG,
+                                    "OpenCode Go models request failed (${it.code}): $serverMessage",
+                                )
+                                throw SummaryException(
+                                    failureForStatus(it.code),
+                                    "OpenCode Go returned HTTP ${it.code}: $serverMessage",
+                                )
+                            }
+                            val body = it.body?.string().orEmpty()
+                            parseModelsResponse(body)
+                                ?: throw SummaryException(
+                                    SummaryFailure.SERVICE,
+                                    "OpenCode Go returned an invalid model list",
+                                )
+                        }
+                    } catch (error: SummaryException) {
+                        if (continuation.isActive) continuation.resumeWithException(error)
+                        return
+                    } catch (error: IOException) {
+                        if (continuation.isActive) {
+                            continuation.resumeWithException(
+                                SummaryException(
+                                    SummaryFailure.NETWORK,
+                                    "Lost connection to OpenCode Go",
+                                    error,
+                                ),
+                            )
+                        }
+                        return
+                    } catch (error: Exception) {
+                        if (continuation.isActive) {
+                            continuation.resumeWithException(
+                                SummaryException(
+                                    SummaryFailure.UNKNOWN,
+                                    "Could not read OpenCode Go response",
+                                    error,
+                                ),
+                            )
+                        }
+                        return
+                    }
+                    if (continuation.isActive) continuation.resume(result)
+                }
+            })
         }
     }
 
-    fun summarize(
+    suspend fun summarize(
         config: AiSummaryConfig,
         messages: List<ChatMessage>,
         sessionId: String = UUID.randomUUID().toString(),
@@ -113,39 +154,71 @@ class OpenCodeGoClient(
             .header("x-opencode-session", sessionId)
             .post(payload.toRequestBody(JSON_MEDIA_TYPE))
             .build()
-
-        val response = try {
-            client.newCall(request).execute()
-        } catch (error: IOException) {
-            throw SummaryException(
-                SummaryFailure.NETWORK,
-                "Could not reach OpenCode Go",
-                error,
-            )
-        }
-        try {
-            response.use {
-                if (!it.isSuccessful) {
-                    val body = it.body?.string().orEmpty()
-                    val serverMessage = parseErrorMessage(body)
-                    AppLog.w(TAG, "OpenCode Go request failed (${it.code}): $serverMessage")
-                    throw SummaryException(
-                        failureForStatus(it.code),
-                        "OpenCode Go returned HTTP ${it.code}: $serverMessage",
+        return suspendCancellableCoroutine { continuation ->
+            val call = client.newCall(request)
+            continuation.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    if (!continuation.isActive) return
+                    continuation.resumeWithException(
+                        SummaryException(
+                            SummaryFailure.NETWORK,
+                            "Could not reach OpenCode Go",
+                            e,
+                        ),
                     )
                 }
-                return readSummaryBody(it, onDelta)
-                    ?: throw SummaryException(
-                        SummaryFailure.EMPTY,
-                        "OpenCode Go returned no summary",
-                    )
-            }
-        } catch (error: IOException) {
-            throw SummaryException(
-                SummaryFailure.NETWORK,
-                "Lost connection to OpenCode Go",
-                error,
-            )
+
+                override fun onResponse(call: Call, response: Response) {
+                    val result = try {
+                        response.use {
+                            if (!it.isSuccessful) {
+                                val body = it.body?.string().orEmpty()
+                                val serverMessage = parseErrorMessage(body)
+                                AppLog.w(
+                                    TAG,
+                                    "OpenCode Go request failed (${it.code}): $serverMessage",
+                                )
+                                throw SummaryException(
+                                    failureForStatus(it.code),
+                                    "OpenCode Go returned HTTP ${it.code}: $serverMessage",
+                                )
+                            }
+                            readSummaryBody(it, onDelta)
+                                ?: throw SummaryException(
+                                    SummaryFailure.EMPTY,
+                                    "OpenCode Go returned no summary",
+                                )
+                        }
+                    } catch (error: SummaryException) {
+                        if (continuation.isActive) continuation.resumeWithException(error)
+                        return
+                    } catch (error: IOException) {
+                        if (continuation.isActive) {
+                            continuation.resumeWithException(
+                                SummaryException(
+                                    SummaryFailure.NETWORK,
+                                    "Lost connection to OpenCode Go",
+                                    error,
+                                ),
+                            )
+                        }
+                        return
+                    } catch (error: Exception) {
+                        if (continuation.isActive) {
+                            continuation.resumeWithException(
+                                SummaryException(
+                                    SummaryFailure.UNKNOWN,
+                                    "Could not read OpenCode Go response",
+                                    error,
+                                ),
+                            )
+                        }
+                        return
+                    }
+                    if (continuation.isActive) continuation.resume(result)
+                }
+            })
         }
     }
 

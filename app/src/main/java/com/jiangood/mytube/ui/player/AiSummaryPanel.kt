@@ -62,7 +62,7 @@ fun AiSummaryPanel(
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
             )
-            if (summary != null && !loading) {
+            if (summary != null && !loading && configured) {
                 TextButton(onClick = { onGenerate(true) }) {
                     Text(stringResource(R.string.ai_summary_regenerate))
                 }
@@ -70,14 +70,6 @@ fun AiSummaryPanel(
         }
 
         when {
-            !configured -> {
-                Text(
-                    text = stringResource(R.string.ai_summary_not_configured),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-
             loading -> {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -101,50 +93,44 @@ fun AiSummaryPanel(
                         )
                     }
                     if (partial.isNotBlank()) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            shape = MaterialTheme.shapes.medium,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            SelectionContainer {
-                                Text(
-                                    text = partial,
-                                    modifier = Modifier.padding(16.dp),
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                            }
-                        }
+                        AiTextCard(partial)
+                    } else if (summary != null) {
+                        // Keep the previous summary readable while regenerating.
+                        AiTextCard(summary)
+                    }
+                }
+            }
+
+            !configured && summary == null -> {
+                Text(
+                    text = stringResource(R.string.ai_summary_not_configured),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+
+            error != null -> {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = summaryErrorMessage(error),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Button(onClick = { onGenerate(true) }) {
+                        Text(stringResource(R.string.retry))
+                    }
+                    if (summary != null) {
+                        // A failed regeneration keeps the last successful summary.
+                        AiTextCard(summary)
                     }
                 }
             }
 
             summary != null -> {
-                Surface(
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    SelectionContainer {
-                        Text(
-                            text = summary,
-                            modifier = Modifier.padding(16.dp),
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                }
-            }
-
-            error != null -> {
-                Text(
-                    text = summaryErrorMessage(error),
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Button(onClick = { onGenerate(true) }) {
-                    Text(stringResource(R.string.retry))
-                }
+                AiTextCard(summary)
             }
 
             requested -> {
@@ -172,6 +158,24 @@ fun AiSummaryPanel(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AiTextCard(text: String) {
+    Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        SelectionContainer {
+            Text(
+                text = text,
+                modifier = Modifier.padding(16.dp),
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
     }
 }

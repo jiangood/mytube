@@ -240,7 +240,9 @@ class PlayerViewModel(
             _state.update {
                 if (it.videoId != videoId) return@update it
                 it.copy(
-                    summary = if (force) null else it.summary,
+                    // Keep any existing summary visible until the regeneration
+                    // succeeds, so an AI failure never removes useful content.
+                    summary = it.summary,
                     summaryLoading = true,
                     summaryError = null,
                     summaryRequested = true,

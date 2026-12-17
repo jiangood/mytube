@@ -1,10 +1,30 @@
 package com.jiangood.mytube
 
+import com.jiangood.mytube.ai.AiSummaryConfig
+import com.jiangood.mytube.ai.ChatMessage
 import com.jiangood.mytube.ai.OpenCodeGoClient
 import com.jiangood.mytube.ai.OpenCodeModel
+import com.jiangood.mytube.ai.SummaryException
+import com.jiangood.mytube.ai.SummaryFailure
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import okhttp3.Call
+import okhttp3.EventListener
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class OpenCodeGoClientTest {
 
@@ -94,6 +114,116 @@ class OpenCodeGoClientTest {
         assertNull(OpenCodeGoClient.parseStreamDelta("""data: {"choices":[]}"""))
         assertNull(OpenCodeGoClient.parseStreamDelta("data: not json"))
     }
+
+    @Test
+    fun summarizeReturnsContentOnSuccess() = runBlocking {
+        val client = OpenCodeGoClient(
+            client = fakeClient(
+                code = 200,
+                body = """{"choices":[{"message":{"content":"  Hello  "}}]}""",
+            ),
+            endpoint = "https://example.test/chat",
+            modelsEndpoint = "https://example.test/models",
+            userAgent = "test",
+        )
+        val config = AiSummaryConfig(apiKey = "key", model = "model")
+        val result = client.summarize(config, listOf(ChatMessage("user", "hi")))
+        assertEquals("Hello", result)
+    }
+
+    @Test
+    fun summarizeMapsHttpFailuresToSummaryException() = runBlocking {
+        val client = OpenCodeGoClient(
+            client = fakeClient(
+                code = 401,
+                body = """{"error":{"message":"bad key"}}""",
+            ),
+            endpoint = "https://example.test/chat",
+            modelsEndpoint = "https://example.test/models",
+            userAgent = "test",
+        )
+        val config = AiSummaryConfig(apiKey = "key", model = "model")
+        val error = runCatching {
+            client.summarize(config, listOf(ChatMessage("user", "hi")))
+        }.exceptionOrNull()
+        assertTrue(error is SummaryException)
+        assertEquals(SummaryFailure.UNAUTHORIZED, (error as SummaryException).failure)
+    }
+
+    @Test
+    fun summarizeRejectsMissingApiKeyBeforeNetwork() = runBlocking {
+        var requested = false
+        val client = OpenCodeGoClient(
+            client = OkHttpClient.Builder()
+                .addInterceptor { chain ->
+                    requested = true
+                    chain.proceed(chain.request())
+                }
+                .build(),
+            endpoint = "https://example.test/chat",
+            modelsEndpoint = "https://example.test/models",
+            userAgent = "test",
+        )
+        val error = runCatching {
+            client.summarize(
+                AiSummaryConfig(apiKey = "", model = "model"),
+                listOf(ChatMessage("user", "hi")),
+            )
+        }.exceptionOrNull()
+        assertEquals(
+            SummaryFailure.NOT_CONFIGURED,
+            (error as SummaryException).failure,
+        )
+        assertFalse(requested)
+    }
+
+    @Test
+    fun cancellingSummaryCancelsUnderlyingHttpCall() = runBlocking {
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val httpClient = OkHttpClient.Builder()
+            .eventListener(object : EventListener() {
+                override fun canceled(call: Call) {
+                    release.countDown()
+                }
+            })
+            .addInterceptor { chain ->
+                started.countDown()
+                release.await(5, TimeUnit.SECONDS)
+                throw IOException("cancelled")
+            }
+            .build()
+        val client = OpenCodeGoClient(
+            client = httpClient,
+            endpoint = "https://example.test/chat",
+            modelsEndpoint = "https://example.test/models",
+            userAgent = "test",
+        )
+        val job = launch(Dispatchers.Default) {
+            runCatching {
+                client.summarize(
+                    AiSummaryConfig(apiKey = "key", model = "model"),
+                    listOf(ChatMessage("user", "hi")),
+                )
+            }
+        }
+        assertTrue(started.await(2, TimeUnit.SECONDS))
+        job.cancelAndJoin()
+        assertTrue(release.await(2, TimeUnit.SECONDS))
+    }
+
+    private fun fakeClient(code: Int, body: String): OkHttpClient =
+        OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(code)
+                    .message("test")
+                    .body(body.toResponseBody("application/json".toMediaType()))
+                    .build()
+            }
+            .build()
 
     @Test
     fun readsBothErrorFormats() {
