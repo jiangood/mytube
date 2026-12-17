@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.33.2
+
+### UI
+- Reduced video title weight and size on the player page and video cards so
+  long titles fit more comfortably.
+
 ## 2.33.1
 
 ### Settings
