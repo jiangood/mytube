@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.33.4
+
+### Player
+- Made the delete action on downloaded videos match the neutral style of the
+  other player actions, and clarified the confirmation dialog button.
+
 ## 2.33.3
 
 ### Player
