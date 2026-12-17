@@ -18,13 +18,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.jiangood.mytube.R
 
 @Composable
 fun LoadingView(modifier: Modifier = Modifier) {
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    val label = stringResource(R.string.loading)
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
         CircularProgressIndicator()
     }
 }
@@ -38,6 +48,7 @@ fun ErrorView(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .semantics { liveRegion = LiveRegionMode.Polite }
             .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -62,7 +73,12 @@ fun ErrorView(
 }
 
 @Composable
-fun EmptyView(text: String, modifier: Modifier = Modifier) {
+fun EmptyView(
+    text: String,
+    modifier: Modifier = Modifier,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -83,6 +99,14 @@ fun EmptyView(text: String, modifier: Modifier = Modifier) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
+            if (actionLabel != null && onAction != null) {
+                TextButton(
+                    onClick = onAction,
+                    modifier = Modifier.padding(top = 12.dp),
+                ) {
+                    Text(actionLabel)
+                }
+            }
         }
     }
 }

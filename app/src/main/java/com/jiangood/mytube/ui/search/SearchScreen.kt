@@ -44,6 +44,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -55,7 +56,7 @@ import com.jiangood.mytube.data.local.LibraryData
 import com.jiangood.mytube.ui.components.EmptyView
 import com.jiangood.mytube.ui.components.ErrorView
 import com.jiangood.mytube.ui.components.LoadingView
-import com.jiangood.mytube.ui.components.VideoCard
+import com.jiangood.mytube.ui.components.VideoFeed
 import com.jiangood.mytube.ui.rememberContentRepository
 import com.jiangood.mytube.ui.rememberLibraryRepository
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -135,6 +136,7 @@ fun SearchScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .focusRequester(focusRequester),
+                        label = { Text(stringResource(R.string.search)) },
                         placeholder = { Text(stringResource(R.string.search_hint)) },
                         leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                         trailingIcon = {
@@ -193,57 +195,69 @@ fun SearchScreen(
                     .fillMaxSize()
                     .weight(1f),
             ) {
-                when {
-                    state.loading -> LoadingView()
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (suggestionsVisible) {
+                                Modifier.clearAndSetSemantics { }
+                            } else {
+                                Modifier
+                            },
+                        ),
+                ) {
+                    when {
+                        state.loading -> LoadingView()
 
-                    state.error -> ErrorView(
-                        message = stringResource(R.string.error_generic),
-                        onRetry = { viewModel.submit() },
-                    )
+                        state.error -> ErrorView(
+                            message = stringResource(R.string.load_failed),
+                            onRetry = { viewModel.submit() },
+                        )
 
-                    state.hasSearched && state.results.isEmpty() -> EmptyView(
-                        text = stringResource(R.string.no_results),
-                    )
+                        state.hasSearched && state.results.isEmpty() -> EmptyView(
+                            text = stringResource(R.string.no_results),
+                        )
 
-                    else -> LazyColumn(state = listState) {
-                        items(state.results, key = { it.videoId }) { item ->
-                            VideoCard(
-                                item = item,
-                                onClick = { onVideoClick(item.videoId) },
-                                onChannelClick = onChannelClick,
-                                isFavorite = item.videoId in favoriteIds,
-                            )
-                        }
-                        if (state.loadingMore) {
-                            item {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(24.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    CircularProgressIndicator()
-                                }
-                            }
-                        } else if (state.loadMoreError) {
-                            item {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(16.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.load_more_failed),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    TextButton(onClick = viewModel::loadNextPage) {
-                                        Text(stringResource(R.string.retry))
+                        else -> VideoFeed(
+                            videos = state.results,
+                            onVideoClick = onVideoClick,
+                            onChannelClick = onChannelClick,
+                            progress = libraryData.progress,
+                            favorites = favoriteIds,
+                            listState = listState,
+                            extraContent = {
+                                if (state.loadingMore) {
+                                    item {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(24.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            CircularProgressIndicator()
+                                        }
+                                    }
+                                } else if (state.loadMoreError) {
+                                    item {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(16.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.load_more_failed),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                            TextButton(onClick = viewModel::loadNextPage) {
+                                                Text(stringResource(R.string.retry))
+                                            }
+                                        }
                                     }
                                 }
-                            }
-                        }
+                            },
+                        )
                     }
                 }
 
@@ -254,6 +268,7 @@ fun SearchScreen(
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
+                                onClickLabel = stringResource(R.string.close),
                             ) { showSuggestions = false },
                         color = MaterialTheme.colorScheme.surface,
                     ) {

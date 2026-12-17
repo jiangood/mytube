@@ -1,6 +1,5 @@
 package com.jiangood.mytube.ui.components
 
-import android.widget.Toast
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,7 +30,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -42,6 +40,7 @@ import com.jiangood.mytube.data.model.AudioTrack
 import com.jiangood.mytube.data.model.AudioTrackKind
 import com.jiangood.mytube.data.model.VideoDetails
 import com.jiangood.mytube.data.model.VideoQuality
+import com.jiangood.mytube.ui.Feedback
 import com.jiangood.mytube.ui.rememberContentRepository
 import com.jiangood.mytube.util.MediaSelection
 
@@ -59,7 +58,6 @@ fun DownloadOptionsSheet(
     onDismiss: () -> Unit,
 ) {
     val repository = rememberContentRepository()
-    val context = LocalContext.current
     val optionsFailed = stringResource(R.string.download_options_failed)
     var loadedDetails by remember(videoId, details) { mutableStateOf(details) }
     var loading by remember(videoId, details) {
@@ -77,7 +75,7 @@ fun DownloadOptionsSheet(
         try {
             loadedDetails = repository.video(videoId)
         } catch (error: Exception) {
-            Toast.makeText(context, optionsFailed, Toast.LENGTH_SHORT).show()
+            Feedback.show(optionsFailed)
             onDismiss()
         } finally {
             loading = false

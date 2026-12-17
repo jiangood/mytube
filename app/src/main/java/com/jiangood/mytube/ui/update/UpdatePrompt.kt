@@ -28,12 +28,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.jiangood.mytube.BuildConfig
 import com.jiangood.mytube.R
+import com.jiangood.mytube.data.download.DownloadCancellation
 import com.jiangood.mytube.update.UpdateChecker
 import com.jiangood.mytube.update.UpdateInfo
 import com.jiangood.mytube.update.formatReleaseNotes
 import com.jiangood.mytube.util.AppLog
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
@@ -50,6 +53,8 @@ object UpdatePromptState {
         private set
     var info by mutableStateOf<UpdateInfo?>(null)
         private set
+    var visible by mutableStateOf(false)
+        private set
     var downloading by mutableStateOf(false)
         private set
     var downloaded by mutableLongStateOf(0L)
@@ -60,6 +65,8 @@ object UpdatePromptState {
         private set
 
     private var launchCheckStarted = false
+    private var downloadJob: Job? = null
+    private var cancellation: DownloadCancellation? = null
 
     /**
      * Looks for a newer release. Manual checks report their outcome with a
@@ -88,7 +95,10 @@ object UpdatePromptState {
                 !isNewer(latest) -> if (manual) {
                     toast(appContext, R.string.up_to_date)
                 }
-                else -> info = latest
+                else -> {
+                    info = latest
+                    visible = true
+                }
             }
         }
     }
@@ -104,29 +114,56 @@ object UpdatePromptState {
         val target = info ?: return
         if (downloading) return
         val appContext = context.applicationContext
+        val activeCancellation = DownloadCancellation()
+        cancellation = activeCancellation
         downloading = true
         downloaded = 0L
         total = -1L
         speed = 0L
-        scope.launch {
-            runCatching {
-                val file = UpdateChecker.download(appContext, target) { bytes, bytesTotal, rate ->
+        downloadJob = scope.launch {
+            try {
+                val file = UpdateChecker.download(
+                    context = appContext,
+                    info = target,
+                    cancellation = activeCancellation,
+                ) { bytes, bytesTotal, rate ->
                     downloaded = bytes
                     total = bytesTotal
                     speed = rate
                 }
-                UpdateChecker.install(appContext, file)
-            }.onSuccess {
-                info = null
-            }.onFailure {
-                AppLog.w("Update", "Update download failed: ${it.message}")
+                if (!activeCancellation.isCanceled) {
+                    UpdateChecker.install(appContext, file)
+                    info = null
+                    visible = false
+                }
+            } catch (error: CancellationException) {
+                // User canceled the download; the partial file is kept for a
+                // later resume and no error message is needed.
+                AppLog.i("Update", "Update download canceled")
+            } catch (error: Exception) {
+                AppLog.w("Update", "Update download failed: ${error.message}")
                 toast(appContext, R.string.update_failed)
+            } finally {
+                if (cancellation === activeCancellation) {
+                    downloading = false
+                    cancellation = null
+                    downloadJob = null
+                    downloaded = 0L
+                    total = -1L
+                    speed = 0L
+                }
             }
-            downloading = false
         }
     }
 
+    fun cancelDownload() {
+        cancellation?.cancel()
+        downloadJob?.cancel()
+    }
+
+    /** Hides the dialog; an in-flight download keeps running in the background. */
     fun dismiss() {
+        visible = false
         if (!downloading) info = null
     }
 
@@ -142,6 +179,7 @@ object UpdatePromptState {
 @Composable
 fun UpdatePrompt() {
     val context = LocalContext.current
+    if (!UpdatePromptState.visible) return
     val info = UpdatePromptState.info ?: return
     val notes = remember(info.notes) { formatReleaseNotes(info.notes) }
     val uriHandler = LocalUriHandler.current
@@ -226,7 +264,16 @@ fun UpdatePrompt() {
             }
         },
         dismissButton = {
-            if (!downloading) {
+            if (downloading) {
+                Row {
+                    TextButton(onClick = { UpdatePromptState.dismiss() }) {
+                        Text(stringResource(R.string.update_hide))
+                    }
+                    TextButton(onClick = { UpdatePromptState.cancelDownload() }) {
+                        Text(stringResource(R.string.update_cancel_download))
+                    }
+                }
+            } else {
                 Row {
                     if (info.releaseUrl.isNotBlank()) {
                         TextButton(onClick = { uriHandler.openUri(info.releaseUrl) }) {

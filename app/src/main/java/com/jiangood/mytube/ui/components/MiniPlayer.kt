@@ -29,6 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -37,6 +39,7 @@ import coil.compose.AsyncImage
 import com.jiangood.mytube.R
 import com.jiangood.mytube.playback.NowPlaying
 import com.jiangood.mytube.playback.PlaybackStateHolder
+import kotlin.math.roundToInt
 
 @Composable
 fun MiniPlayer(
@@ -57,6 +60,11 @@ fun MiniPlayer(
     } else {
         0f
     }
+    val progressLabel = stringResource(
+        R.string.watched_progress,
+        (progress * 100).roundToInt(),
+    )
+    val openLabel = stringResource(R.string.open_player)
 
     Surface(
         tonalElevation = 3.dp,
@@ -72,7 +80,10 @@ fun MiniPlayer(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onOpen(video.videoId, localUri) }
+                    .clickable(
+                        onClickLabel = openLabel,
+                        onClick = { onOpen(video.videoId, localUri) },
+                    )
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -128,7 +139,8 @@ fun MiniPlayer(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(2.dp)
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .semantics { stateDescription = progressLabel },
             ) {
                 Box(
                     modifier = Modifier

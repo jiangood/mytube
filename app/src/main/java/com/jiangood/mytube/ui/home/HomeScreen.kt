@@ -17,8 +17,8 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
@@ -26,6 +26,8 @@ import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -53,6 +55,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -66,13 +69,13 @@ import com.jiangood.mytube.data.download.DownloadTask
 import com.jiangood.mytube.data.local.StoredChannel
 import com.jiangood.mytube.data.local.StoredVideo
 import com.jiangood.mytube.data.local.toVideoItem
-import com.jiangood.mytube.ui.Feedback
 import com.jiangood.mytube.ui.components.EmptyView
 import com.jiangood.mytube.ui.components.ErrorView
 import com.jiangood.mytube.ui.components.LoadingView
 import com.jiangood.mytube.ui.components.VideoCard
 import com.jiangood.mytube.ui.components.VideoFeed
 import com.jiangood.mytube.ui.components.VideoListSkeleton
+import com.jiangood.mytube.ui.components.watchedFractionOf
 import com.jiangood.mytube.ui.downloads.DownloadsTab
 import com.jiangood.mytube.ui.rememberContentRepository
 import com.jiangood.mytube.ui.rememberDownloadRepository
@@ -101,11 +104,10 @@ fun HomeScreen(
     val libraryData by viewModel.libraryData.collectAsStateWithLifecycle()
     val downloadTasks by downloadRepository.tasks.collectAsStateWithLifecycle()
     val favoriteIds = libraryData.favorites.mapTo(mutableSetOf()) { it.videoId }
-    val removedFromFavorites = stringResource(R.string.removed_from_favorites)
-    val undoLabel = stringResource(R.string.undo)
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var downloadsSubTab by rememberSaveable { mutableIntStateOf(0) }
     var showClearFinished by remember { mutableStateOf(false) }
+    var showOverflow by remember { mutableStateOf(false) }
 
     // Restart anything left queued after a process death or a service timeout,
     // just like visiting the downloads screen used to.
@@ -167,23 +169,50 @@ fun HomeScreen(
                             }
                         }
                     }
-                    IconButton(onClick = onDiscoverClick) {
-                        Icon(
-                            Icons.Outlined.Shuffle,
-                            contentDescription = stringResource(R.string.discover_title),
-                        )
-                    }
                     IconButton(onClick = onSearchClick) {
                         Icon(
                             Icons.Outlined.Search,
                             contentDescription = stringResource(R.string.search),
                         )
                     }
-                    IconButton(onClick = onSettingsClick) {
-                        Icon(
-                            Icons.Outlined.Settings,
-                            contentDescription = stringResource(R.string.settings),
-                        )
+                    Box {
+                        IconButton(onClick = { showOverflow = true }) {
+                            Icon(
+                                Icons.Outlined.MoreVert,
+                                contentDescription = stringResource(R.string.more),
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showOverflow,
+                            onDismissRequest = { showOverflow = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.discover_title)) },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Outlined.Shuffle,
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    showOverflow = false
+                                    onDiscoverClick()
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.settings)) },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Outlined.Settings,
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    showOverflow = false
+                                    onSettingsClick()
+                                },
+                            )
+                        }
                     }
                 },
             )
@@ -233,11 +262,13 @@ fun HomeScreen(
                                 when {
                                     state.loading && state.feed.isEmpty() -> VideoListSkeleton()
                                     state.error && state.feed.isEmpty() -> ErrorView(
-                                        message = stringResource(R.string.error_generic),
+                                        message = stringResource(R.string.load_failed),
                                         onRetry = viewModel::refresh,
                                     )
                                     state.feed.isEmpty() -> EmptyView(
                                         text = stringResource(R.string.home_subscriptions_empty),
+                                        actionLabel = stringResource(R.string.refresh),
+                                        onAction = viewModel::refresh,
                                     )
                                     else -> VideoFeed(
                                         videos = state.feed,
@@ -254,6 +285,7 @@ fun HomeScreen(
                 1 -> SubscriptionList(
                     subscriptions = libraryData.subscriptions,
                     onChannelClick = onChannelClick,
+                    onSearchClick = onSearchClick,
                 )
                 2 -> DownloadsTab(
                     tasks = downloadTasks,
@@ -261,20 +293,17 @@ fun HomeScreen(
                     subTab = downloadsSubTab,
                     onSubTabChange = { downloadsSubTab = it },
                     onOpen = onDownloadOpen,
+                    onBrowse = onSearchClick,
                 )
                 3 -> VideoList(
                     videos = libraryData.favorites,
                     emptyText = stringResource(R.string.no_favorites),
+                    emptyActionLabel = stringResource(R.string.search),
                     progress = libraryData.progress,
                     favoriteIds = favoriteIds,
                     onVideoClick = onVideoClick,
                     onChannelClick = onChannelClick,
-                    onRemove = { video ->
-                        viewModel.removeFavorite(video.videoId)
-                        Feedback.show(removedFromFavorites, undoLabel) {
-                            libraryRepository.toggleFavorite(video.toVideoItem())
-                        }
-                    },
+                    onEmptyAction = onSearchClick,
                 )
             }
         }
@@ -310,14 +339,15 @@ fun HomeScreen(
 @Composable
 private fun HomeTabLabel(textRes: Int) {
     // Four equal tabs leave little horizontal room on a narrow phone, so long
-    // English labels step down a bit instead of wrapping to a second line.
+    // English labels step down instead of wrapping; never go below 12sp.
     Text(
         text = stringResource(textRes),
         autoSize = TextAutoSize.StepBased(
-            minFontSize = 10.sp,
+            minFontSize = 12.sp,
             maxFontSize = MaterialTheme.typography.titleSmall.fontSize,
         ),
         maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
     )
 }
 
@@ -349,7 +379,7 @@ private fun WelcomeView(
             onClick = onSearch,
             modifier = Modifier.padding(top = 20.dp),
         ) {
-            Text(stringResource(R.string.search_hint))
+            Text(stringResource(R.string.search))
         }
         TextButton(
             onClick = onDiscover,
@@ -366,39 +396,31 @@ private fun VideoList(
     emptyText: String,
     progress: Map<String, Long>,
     favoriteIds: Set<String> = emptySet(),
+    emptyActionLabel: String? = null,
     onVideoClick: (String) -> Unit,
     onChannelClick: (String) -> Unit,
-    onRemove: ((StoredVideo) -> Unit)? = null,
+    onEmptyAction: (() -> Unit)? = null,
 ) {
     if (videos.isEmpty()) {
-        EmptyView(text = emptyText)
+        EmptyView(
+            text = emptyText,
+            actionLabel = emptyActionLabel,
+            onAction = onEmptyAction,
+        )
         return
     }
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         items(videos, key = { it.videoId }) { video ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = Modifier.weight(1f)) {
-                    val durationMs = video.durationSeconds * 1000L
-                    val watched = progress[video.videoId]
-                        ?.takeIf { durationMs > 0 }
-                        ?.let { (it.toFloat() / durationMs).coerceIn(0f, 1f) }
-                    VideoCard(
-                        item = video.toVideoItem(),
-                        onClick = { onVideoClick(video.videoId) },
-                        onChannelClick = onChannelClick,
-                        watchedFraction = watched,
-                        isFavorite = video.videoId in favoriteIds,
-                    )
-                }
-                if (onRemove != null) {
-                    IconButton(onClick = { onRemove(video) }) {
-                        Icon(
-                            Icons.Outlined.Close,
-                            contentDescription = stringResource(R.string.remove),
-                        )
-                    }
-                }
-            }
+            VideoCard(
+                item = video.toVideoItem(),
+                onClick = { onVideoClick(video.videoId) },
+                onChannelClick = onChannelClick,
+                watchedFraction = watchedFractionOf(
+                    progress[video.videoId],
+                    video.durationSeconds,
+                ),
+                isFavorite = video.videoId in favoriteIds,
+            )
         }
     }
 }
@@ -407,9 +429,14 @@ private fun VideoList(
 private fun SubscriptionList(
     subscriptions: List<StoredChannel>,
     onChannelClick: (String) -> Unit,
+    onSearchClick: () -> Unit,
 ) {
     if (subscriptions.isEmpty()) {
-        EmptyView(text = stringResource(R.string.no_subscriptions))
+        EmptyView(
+            text = stringResource(R.string.no_subscriptions),
+            actionLabel = stringResource(R.string.search),
+            onAction = onSearchClick,
+        )
         return
     }
     LazyColumn(modifier = Modifier.fillMaxSize()) {

@@ -114,7 +114,7 @@ fun DiscoverScreen(
                 !state.loaded -> LoadingView()
 
                 state.error && state.videos.isEmpty() -> ErrorView(
-                    message = stringResource(R.string.error_generic),
+                    message = stringResource(R.string.load_failed),
                     onRetry = { viewModel.load() },
                 )
 

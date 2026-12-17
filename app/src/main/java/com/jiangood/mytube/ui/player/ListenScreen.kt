@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -82,6 +83,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -111,6 +113,8 @@ import com.jiangood.mytube.playback.SleepTimer
 import com.jiangood.mytube.ui.components.audioTrackDescription
 import com.jiangood.mytube.ui.rememberContentRepository
 import com.jiangood.mytube.ui.rememberLibraryRepository
+import com.jiangood.mytube.ui.theme.MediaPalette
+import com.jiangood.mytube.ui.Feedback
 import com.jiangood.mytube.util.AppLog
 import com.jiangood.mytube.util.MediaSelection
 import kotlinx.coroutines.delay
@@ -130,11 +134,11 @@ private val SleepTimerOptions = listOf(0, 15, 30, 45, 60, 90)
 private val SpeedOptions = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f)
 
 // The listen page is always an immersive dark surface like the video player,
-// so these colors are intentionally fixed rather than following the app theme.
-private val ListenBackground = Color(0xFF0C0C0E)
-private val ListenSurface = Color(0xFF1B1B1E)
-private val ListenSurfaceHigh = Color(0xFF28282C)
-private val ListenAccent = Color(0xFFFF6B8A)
+// using the shared media tokens instead of ad-hoc per-screen hex values.
+private val ListenBackground = MediaPalette.Background
+private val ListenSurface = MediaPalette.Surface
+private val ListenSurfaceHigh = MediaPalette.SurfaceHigh
+private val ListenAccent = MediaPalette.Accent
 
 private enum class ListenSheet { SLEEP, SPEED, AUDIO }
 
@@ -189,17 +193,6 @@ fun ListenScreen(
                     color = Color.White.copy(alpha = 0.72f),
                     textAlign = TextAlign.Center,
                 )
-                state.errorDetail?.let { detail ->
-                    Text(
-                        text = detail,
-                        modifier = Modifier.padding(top = 8.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.55f),
-                        textAlign = TextAlign.Center,
-                        maxLines = 4,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
                 Button(onClick = { viewModel.load(videoId) }, modifier = Modifier.padding(top = 8.dp)) {
                     Text(stringResource(R.string.retry))
                 }
@@ -243,6 +236,9 @@ private fun ListenContent(
     val untilEnd by SleepTimer.untilEnd.collectAsStateWithLifecycle()
 
     val isFavorite = libraryData.favorites.any { it.videoId == details.videoId }
+    val savedToFavorites = stringResource(R.string.saved_to_favorites)
+    val removedFromFavorites = stringResource(R.string.removed_from_favorites)
+    val undoLabel = stringResource(R.string.undo)
     val listenQuality = remember(details.qualities) { pickListenQuality(details.qualities) }
     val audioIndices = remember(details.audioTracks) {
         MediaSelection.visibleAudioIndices(details.audioTracks, "auto")
@@ -417,7 +413,17 @@ private fun ListenContent(
                         onAudioClick = { activeSheet = ListenSheet.AUDIO },
                         onSpeedClick = { activeSheet = ListenSheet.SPEED },
                         onFavoriteClick = {
-                            scope.launch { library.toggleFavorite(details) }
+                            val willBeFavorite = !isFavorite
+                            scope.launch {
+                                library.toggleFavorite(details)
+                                if (willBeFavorite) {
+                                    Feedback.show(savedToFavorites)
+                                } else {
+                                    Feedback.show(removedFromFavorites, undoLabel) {
+                                        library.toggleFavorite(details)
+                                    }
+                                }
+                            }
                         },
                     )
                 }
@@ -552,7 +558,7 @@ private fun ListenTopBar(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(52.dp),
+            .heightIn(min = 52.dp),
     ) {
         IconButton(
             onClick = onBack,
@@ -569,10 +575,14 @@ private fun ListenTopBar(
         }
         Text(
             text = title,
-            modifier = Modifier.align(Alignment.Center),
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = 56.dp),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             color = Color.White.copy(alpha = 0.9f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -586,38 +596,34 @@ private fun ListenPortraitContent(
     progress: @Composable () -> Unit,
     playButton: @Composable () -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 24.dp, vertical = if (compact) 2.dp else 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        // The artwork takes whatever height is left over, so the controls
-        // below always stay on screen and the page never needs to scroll.
-        BoxWithConstraints(
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val artworkSize = minOf(
+            (maxWidth - 48.dp).coerceAtLeast(0.dp),
+            maxHeight * 0.42f,
+            if (compact) 180.dp else ArtworkMaxSize,
+        ).coerceAtLeast(96.dp)
+        Column(
             modifier = Modifier
-                .weight(1f, fill = false)
-                .fillMaxWidth(),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = maxHeight)
+                .padding(horizontal = 24.dp, vertical = if (compact) 4.dp else 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
             ListenArtwork(
                 thumbnailUrl = details.thumbnailUrl,
-                size = minOf(
-                    maxWidth * 0.68f,
-                    maxHeight,
-                    if (compact) 180.dp else ArtworkMaxSize,
-                ),
+                size = artworkSize,
             )
+            ListenTrackInfo(details = details, compact = compact)
+            Spacer(modifier = Modifier.height(if (compact) 6.dp else 10.dp))
+            actions()
+            Spacer(modifier = Modifier.height(if (compact) 2.dp else 6.dp))
+            progress()
+            Spacer(modifier = Modifier.height(if (compact) 4.dp else 8.dp))
+            playButton()
+            failure?.let { ListenPlaybackFailure(failure = it, compact = compact) }
         }
-        ListenTrackInfo(details = details, compact = compact)
-        Spacer(modifier = Modifier.height(if (compact) 6.dp else 10.dp))
-        actions()
-        Spacer(modifier = Modifier.height(if (compact) 2.dp else 6.dp))
-        progress()
-        Spacer(modifier = Modifier.height(if (compact) 4.dp else 8.dp))
-        playButton()
-        failure?.let { ListenPlaybackFailure(failure = it, compact = compact) }
     }
 }
 
@@ -648,21 +654,29 @@ private fun ListenLandscapeContent(
                 size = minOf(maxWidth, maxHeight, if (compact) 170.dp else 220.dp),
             )
         }
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .weight(1.35f)
                 .fillMaxHeight(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
         ) {
-            ListenTrackInfo(details = details, compact = true, maxTitleLines = 1)
-            Spacer(modifier = Modifier.height(6.dp))
-            actions()
-            Spacer(modifier = Modifier.height(2.dp))
-            progress()
-            Spacer(modifier = Modifier.height(4.dp))
-            playButton()
-            failure?.let { ListenPlaybackFailure(failure = it, compact = true) }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .heightIn(min = maxHeight)
+                    .padding(vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                ListenTrackInfo(details = details, compact = true, maxTitleLines = 1)
+                Spacer(modifier = Modifier.height(6.dp))
+                actions()
+                Spacer(modifier = Modifier.height(2.dp))
+                progress()
+                Spacer(modifier = Modifier.height(4.dp))
+                playButton()
+                failure?.let { ListenPlaybackFailure(failure = it, compact = true) }
+            }
         }
     }
 }
@@ -772,7 +786,7 @@ private fun ListenActionRow(
         ListenAction(
             icon = if (favoriteActive) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
             label = favoriteLabel,
-            contentDescription = stringResource(R.string.save),
+            contentDescription = favoriteLabel,
             active = favoriteActive,
             onClick = onFavoriteClick,
             modifier = Modifier.weight(1f),
@@ -792,8 +806,10 @@ private fun ListenAction(
     val tint = if (active) ListenAccent else Color.White.copy(alpha = 0.78f)
     Column(
         modifier = modifier
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(14.dp))
             .clickable(role = Role.Button, onClickLabel = contentDescription, onClick = onClick)
+            .semantics { selected = active }
             .padding(vertical = 6.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -806,9 +822,11 @@ private fun ListenAction(
         Text(
             text = label,
             modifier = Modifier.padding(top = 4.dp),
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
             color = tint,
-            maxLines = 1,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -835,11 +853,11 @@ private fun ListenProgressRow(
             contentDescription = stringResource(R.string.listen_seek_back_15),
             onClick = onSeekBack,
         )
-        Box(
+        Column(
             modifier = Modifier
                 .weight(1f)
                 .padding(horizontal = 2.dp),
-            contentAlignment = Alignment.CenterStart,
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Slider(
                 value = displayedPosition.coerceIn(0f, durationMs.toFloat()),
@@ -855,20 +873,14 @@ private fun ListenProgressRow(
                     inactiveTickColor = Color.Transparent,
                 ),
             )
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = Color.Black.copy(alpha = 0.58f),
-                contentColor = Color.White,
-                modifier = Modifier.padding(start = 16.dp),
-            ) {
-                Text(
-                    text = "${formatClock(displayedPosition.toLong())} / ${formatClock(duration)}",
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                )
-            }
+            Text(
+                text = "${formatClock(displayedPosition.toLong())} / ${formatClock(duration)}",
+                modifier = Modifier.padding(top = 2.dp),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Medium,
+                color = Color.White.copy(alpha = 0.78f),
+                maxLines = 1,
+            )
         }
         SeekCircleButton(
             seconds = (SEEK_STEP_MS / 1000).toInt(),
@@ -996,19 +1008,6 @@ private fun ListenPlaybackFailure(
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
     )
-    if (!compact) {
-        failure.detail?.let { detail ->
-            Text(
-                text = detail,
-                modifier = Modifier.padding(top = 2.dp),
-                style = MaterialTheme.typography.labelSmall,
-                color = Color.White.copy(alpha = 0.50f),
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1097,29 +1096,21 @@ private fun ListenSleepTimerSheet(
                 .background(ListenSurfaceHigh)
                 .padding(vertical = 12.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                options.forEach { minutes ->
-                    val selected = if (minutes == 0) {
-                        activeMinutes == null && !untilEnd
-                    } else {
-                        activeMinutes == minutes && !untilEnd
-                    }
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
+            options.chunked(3).forEach { rowOptions ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    rowOptions.forEach { minutes ->
+                        val selected = if (minutes == 0) {
+                            activeMinutes == null && !untilEnd
+                        } else {
+                            activeMinutes == minutes && !untilEnd
+                        }
                         Box(
                             modifier = Modifier
-                                .size(42.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (selected) Color.White.copy(alpha = 0.18f) else Color.Transparent,
-                                )
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
                                 .selectable(
                                     selected = selected,
                                     role = Role.RadioButton,
@@ -1129,16 +1120,26 @@ private fun ListenSleepTimerSheet(
                                 ),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(
-                                text = if (minutes == 0) {
-                                    stringResource(R.string.listen_sleep_off)
-                                } else {
-                                    minutes.toString()
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (selected) Color.White else Color.White.copy(alpha = 0.62f),
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (selected) Color.White.copy(alpha = 0.18f) else Color.Transparent,
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = if (minutes == 0) {
+                                        stringResource(R.string.listen_sleep_off)
+                                    } else {
+                                        minutes.toString()
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (selected) Color.White else Color.White.copy(alpha = 0.62f),
+                                )
+                            }
                         }
                     }
                 }

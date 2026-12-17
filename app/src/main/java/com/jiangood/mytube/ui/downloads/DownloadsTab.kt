@@ -69,6 +69,7 @@ fun DownloadsTab(
     onSubTabChange: (Int) -> Unit,
     onOpen: (DownloadTask) -> Unit,
     modifier: Modifier = Modifier,
+    onBrowse: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
 
@@ -99,6 +100,12 @@ fun DownloadsTab(
                         R.string.downloads_empty_completed
                     },
                 ),
+                actionLabel = if (subTab == 1 && onBrowse != null) {
+                    stringResource(R.string.search)
+                } else {
+                    null
+                },
+                onAction = if (subTab == 1) onBrowse else null,
             )
         } else {
             LazyColumn(modifier = Modifier.fillMaxSize()) {

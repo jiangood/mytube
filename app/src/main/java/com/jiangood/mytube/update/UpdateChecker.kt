@@ -117,6 +117,7 @@ object UpdateChecker {
     suspend fun download(
         context: Context,
         info: UpdateInfo,
+        cancellation: DownloadCancellation = DownloadCancellation(),
         onProgress: (downloaded: Long, total: Long, bytesPerSecond: Long) -> Unit = { _, _, _ -> },
     ): File =
         withContext(Dispatchers.IO) {
@@ -144,7 +145,7 @@ object UpdateChecker {
             downloader.download(
                 url = url,
                 target = partial,
-                cancellation = DownloadCancellation(),
+                cancellation = cancellation,
                 isOnline = monitor::isOnline,
                 onProgress = { downloaded, total ->
                     val now = System.currentTimeMillis()

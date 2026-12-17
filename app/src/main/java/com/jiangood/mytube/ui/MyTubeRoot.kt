@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -88,6 +89,8 @@ fun MyTubeRoot() {
     val downloadRepository = rememberDownloadRepository()
     val libraryRepository = rememberLibraryRepository()
     val scope = rememberCoroutineScope()
+    val downloadStartedMessage = stringResource(R.string.download_started)
+    val genericErrorMessage = stringResource(R.string.error_generic)
     val settingsRepository = rememberSettingsRepository()
     val settingsState by settingsRepository.settings.collectAsStateWithLifecycle(
         initialValue = null,
@@ -153,11 +156,7 @@ fun MyTubeRoot() {
                     MediaSelection.defaultQualityIndex(details.qualities),
                 ) ?: return@onSuccess
                 downloadRepository.enqueue(details, quality)
-                android.widget.Toast.makeText(
-                    context,
-                    R.string.download_started,
-                    android.widget.Toast.LENGTH_SHORT,
-                ).show()
+                Feedback.show(downloadStartedMessage)
             }
         } else {
             PlaybackQueue.clear()
@@ -169,22 +168,14 @@ fun MyTubeRoot() {
         AppLog.i("Navigation", "Opening channel: $channelId")
         if (channelId.isBlank()) {
             AppLog.w("Navigation", "Ignoring blank channel id")
-            android.widget.Toast.makeText(
-                context,
-                R.string.error_generic,
-                android.widget.Toast.LENGTH_SHORT,
-            ).show()
+            Feedback.show(genericErrorMessage)
             return
         }
         val route = "channel/${Uri.encode(channelId)}"
         runCatching { navController.navigate(route) }
             .onFailure { error ->
                 AppLog.e("Navigation", "Failed to open channel $channelId", error)
-                android.widget.Toast.makeText(
-                    context,
-                    R.string.error_generic,
-                    android.widget.Toast.LENGTH_SHORT,
-                ).show()
+                Feedback.show(genericErrorMessage)
             }
     }
 
@@ -282,7 +273,9 @@ fun MyTubeRoot() {
         NavHost(
             navController = navController,
             startDestination = "home",
-            modifier = Modifier.padding(padding),
+            modifier = Modifier
+                .padding(padding)
+                .consumeWindowInsets(padding),
         ) {
             composable("home") {
                 HomeScreen(

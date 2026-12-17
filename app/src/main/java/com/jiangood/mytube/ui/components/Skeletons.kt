@@ -2,6 +2,7 @@ package com.jiangood.mytube.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -40,42 +41,45 @@ fun VideoListSkeleton(
         userScrollEnabled = false,
     ) {
         items(itemCount) {
-            Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
-                SkeletonBlock(
-                    modifier = Modifier
-                        .width(160.dp)
-                        .aspectRatio(16f / 9f),
-                    corner = 10.dp,
-                )
-                Column(
-                    modifier = Modifier
-                        .padding(start = 12.dp)
-                        .weight(1f),
-                ) {
-                    Spacer(modifier = Modifier.height(2.dp))
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val thumbnailWidth = compactThumbnailWidth(maxWidth)
+                Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
                     SkeletonBlock(
                         modifier = Modifier
-                            .fillMaxWidth(0.92f)
-                            .height(16.dp),
+                            .width(thumbnailWidth)
+                            .aspectRatio(16f / 9f),
+                        corner = 10.dp,
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    SkeletonBlock(
+                    Column(
                         modifier = Modifier
-                            .fillMaxWidth(0.62f)
-                            .height(16.dp),
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    SkeletonBlock(
-                        modifier = Modifier
-                            .fillMaxWidth(0.45f)
-                            .height(12.dp),
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    SkeletonBlock(
-                        modifier = Modifier
-                            .fillMaxWidth(0.65f)
-                            .height(12.dp),
-                    )
+                            .padding(start = 12.dp)
+                            .weight(1f),
+                    ) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        SkeletonBlock(
+                            modifier = Modifier
+                                .fillMaxWidth(0.92f)
+                                .height(16.dp),
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        SkeletonBlock(
+                            modifier = Modifier
+                                .fillMaxWidth(0.62f)
+                                .height(16.dp),
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        SkeletonBlock(
+                            modifier = Modifier
+                                .fillMaxWidth(0.45f)
+                                .height(12.dp),
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        SkeletonBlock(
+                            modifier = Modifier
+                                .fillMaxWidth(0.65f)
+                                .height(12.dp),
+                        )
+                    }
                 }
             }
         }

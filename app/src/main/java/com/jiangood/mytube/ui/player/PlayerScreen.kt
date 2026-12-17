@@ -11,7 +11,6 @@ import android.content.res.Configuration
 import android.os.Bundle
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityManager
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -125,6 +124,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
@@ -162,12 +162,14 @@ import com.jiangood.mytube.playback.PlaybackQueue
 import com.jiangood.mytube.playback.PlaybackService
 import com.jiangood.mytube.playback.PlaybackStateHolder
 import com.jiangood.mytube.playback.SleepTimer
+import com.jiangood.mytube.ui.Feedback
 import com.jiangood.mytube.ui.cast.CastSheet
 import com.jiangood.mytube.ui.components.CompactTabRow
 import com.jiangood.mytube.ui.components.DownloadOptionsSheet
 import com.jiangood.mytube.ui.components.HtmlText
 import com.jiangood.mytube.ui.components.audioTrackDescription
 import com.jiangood.mytube.ui.components.VideoCard
+import com.jiangood.mytube.ui.components.watchedFractionOf
 import com.jiangood.mytube.ui.rememberCastRepository
 import com.jiangood.mytube.ui.rememberContentRepository
 import com.jiangood.mytube.ui.rememberDownloadRepository
@@ -257,17 +259,6 @@ fun PlayerScreen(
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(top = 8.dp),
                     )
-                    state.errorDetail?.let { detail ->
-                        Text(
-                            text = detail,
-                            color = Color.White.copy(alpha = 0.55f),
-                            style = MaterialTheme.typography.labelSmall,
-                            textAlign = TextAlign.Center,
-                            maxLines = 4,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
-                    }
                     Button(
                         onClick = { viewModel.load(videoId, localUri) },
                         modifier = Modifier.padding(top = 16.dp),
@@ -402,6 +393,11 @@ private fun PlayerContent(
     val isSubscribed = details.uploaderId?.let { id ->
         libraryData.subscriptions.any { it.channelId == id }
     } == true
+    val savedToFavorites = stringResource(R.string.saved_to_favorites)
+    val removedFromFavorites = stringResource(R.string.removed_from_favorites)
+    val undoLabel = stringResource(R.string.undo)
+    val subscribedMessage = stringResource(R.string.subscribed_channel)
+    val unsubscribedMessage = stringResource(R.string.unsubscribed)
     val configuration = LocalConfiguration.current
     val landscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     var isFullscreen by rememberSaveable { mutableStateOf(landscape) }
@@ -740,7 +736,6 @@ private fun PlayerContent(
                 } else {
                     playbackFailure?.reason
                 },
-                playbackErrorDetail = if (controllerError) null else playbackFailure?.detail,
                 inPip = inPip,
                 fullscreen = true,
                 controlsVisible = controlsVisible,
@@ -779,7 +774,6 @@ private fun PlayerContent(
                 } else {
                     playbackFailure?.reason
                 },
-                playbackErrorDetail = if (controllerError) null else playbackFailure?.detail,
                 inPip = inPip,
                 fullscreen = false,
                 controlsVisible = controlsVisible,
@@ -816,7 +810,19 @@ private fun PlayerContent(
                         localPlayback = localPlayback,
                         isFavorite = isFavorite,
                         pipSupported = pipSupported,
-                        onToggleFavorite = { scope.launch { library.toggleFavorite(details) } },
+                        onToggleFavorite = {
+                            val willBeFavorite = !isFavorite
+                            scope.launch {
+                                library.toggleFavorite(details)
+                                if (willBeFavorite) {
+                                    Feedback.show(savedToFavorites)
+                                } else {
+                                    Feedback.show(removedFromFavorites, undoLabel) {
+                                        library.toggleFavorite(details)
+                                    }
+                                }
+                            }
+                        },
                         onQuality = { showQualitySheet = true },
                         onDownload = { showDownloadSheet = true },
                         onListen = { onListenClick(details.videoId) },
@@ -838,17 +844,24 @@ private fun PlayerContent(
                                 onChannelClick(details.uploaderId)
                             },
                             onToggleSubscription = {
+                                val channelDetails = ChannelDetails(
+                                    channelId = details.uploaderId,
+                                    name = details.uploader.orEmpty(),
+                                    avatarUrl = details.uploaderAvatarUrl,
+                                    bannerUrl = null,
+                                    subscriberCount = details.uploaderSubscriberCount,
+                                    description = details.description,
+                                )
+                                val wasSubscribed = isSubscribed
                                 scope.launch {
-                                    library.toggleSubscription(
-                                        ChannelDetails(
-                                            channelId = details.uploaderId,
-                                            name = details.uploader.orEmpty(),
-                                            avatarUrl = details.uploaderAvatarUrl,
-                                            bannerUrl = null,
-                                            subscriberCount = details.uploaderSubscriberCount,
-                                            description = details.description,
-                                        ),
-                                    )
+                                    library.toggleSubscription(channelDetails)
+                                    if (wasSubscribed) {
+                                        Feedback.show(unsubscribedMessage, undoLabel) {
+                                            library.toggleSubscription(channelDetails)
+                                        }
+                                    } else {
+                                        Feedback.show(subscribedMessage)
+                                    }
                                 }
                             },
                         )
@@ -1057,6 +1070,10 @@ private fun PlayerContent(
                                 onVideoClick(item.videoId)
                             },
                             onChannelClick = onChannelClick,
+                            watchedFraction = watchedFractionOf(
+                                libraryData.progress[item.videoId],
+                                item.durationSeconds,
+                            ),
                             isFavorite = item.videoId in favoriteIds,
                         )
                     }
@@ -1099,11 +1116,7 @@ private fun PlayerContent(
             onDownload = { _, quality ->
                 requestNotificationPermission(context)
                 downloadRepository.enqueue(details, quality)
-                Toast.makeText(
-                    context,
-                    downloadStarted,
-                    Toast.LENGTH_SHORT,
-                ).show()
+                Feedback.show(downloadStarted)
                 showDownloadSheet = false
             },
             onDismiss = { showDownloadSheet = false },
@@ -1128,7 +1141,6 @@ private fun PlayerSurface(
     controller: MediaController?,
     isBuffering: Boolean,
     playbackErrorReason: PlayerFailureReason?,
-    playbackErrorDetail: String?,
     inPip: Boolean,
     fullscreen: Boolean,
     controlsVisible: Boolean,
@@ -1488,17 +1500,6 @@ private fun PlayerSurface(
                             textAlign = TextAlign.Center,
                             modifier = Modifier.padding(top = 8.dp),
                         )
-                        playbackErrorDetail?.let { detail ->
-                            Text(
-                                text = detail,
-                                color = Color.White.copy(alpha = 0.55f),
-                                style = MaterialTheme.typography.labelSmall,
-                                textAlign = TextAlign.Center,
-                                maxLines = 4,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(top = 6.dp),
-                            )
-                        }
                         Button(
                             onClick = onRetry,
                             modifier = Modifier.padding(top = 12.dp),
@@ -1517,6 +1518,25 @@ private fun PlayerSurface(
                     .align(Alignment.TopStart)
                     .padding(4.dp),
                 withScrim = true,
+            )
+        }
+
+        if (showControls && !inPip && controller != null) {
+            PlayerSeekOverlayButton(
+                forward = false,
+                contentDescription = rewindLabel,
+                onClick = { seekBy(-SEEK_STEP_MS) },
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 8.dp),
+            )
+            PlayerSeekOverlayButton(
+                forward = true,
+                contentDescription = forwardLabel,
+                onClick = { seekBy(SEEK_STEP_MS) },
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 8.dp),
             )
         }
 
@@ -1561,6 +1581,48 @@ private fun PlayerSurface(
                 color = Color.White,
                 strokeWidth = 3.dp,
             )
+        }
+    }
+}
+
+@Composable
+private fun PlayerSeekOverlayButton(
+    forward: Boolean,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = modifier.size(48.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.38f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(
+                    imageVector = if (forward) {
+                        Icons.Outlined.FastForward
+                    } else {
+                        Icons.Outlined.FastRewind
+                    },
+                    contentDescription = contentDescription,
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = "10",
+                    modifier = Modifier.clearAndSetSemantics { },
+                    color = Color.White,
+                    fontSize = 10.sp,
+                    lineHeight = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
         }
     }
 }
@@ -1830,32 +1892,40 @@ private fun ChannelRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onChannelClick)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        AsyncImage(
-            model = details.uploaderAvatarUrl,
-            contentDescription = null,
+        Row(
             modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentScale = ContentScale.Crop,
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = details.uploader ?: stringResource(R.string.unknown_uploader),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
+                .weight(1f)
+                .clickable(role = Role.Button, onClick = onChannelClick)
+                .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            AsyncImage(
+                model = details.uploaderAvatarUrl,
+                contentDescription = null,
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentScale = ContentScale.Crop,
             )
-            if (details.uploaderSubscriberCount > 0) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = subscriberLabel(details.uploaderSubscriberCount),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = details.uploader ?: stringResource(R.string.unknown_uploader),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
                 )
+                if (details.uploaderSubscriberCount > 0) {
+                    Text(
+                        text = subscriberLabel(details.uploaderSubscriberCount),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
         Button(
@@ -1890,7 +1960,7 @@ private fun CommentRow(comment: CommentItem) {
         HtmlText(
             html = commentText,
             modifier = Modifier.padding(top = 2.dp),
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyMedium,
         )
         val time = Formats.relativeTime(
             epochMillis = comment.publishedAt,

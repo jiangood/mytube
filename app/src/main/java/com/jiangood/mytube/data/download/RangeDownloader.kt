@@ -105,7 +105,7 @@ private class ProgressReporter(
  * of waiting for a socket timeout. [abortCalls] is used when the network goes
  * away, while [cancel] additionally marks the download as user-canceled.
  */
-internal class DownloadCancellation {
+class DownloadCancellation {
     private val canceled = AtomicBoolean(false)
     private val paused = AtomicBoolean(false)
     private val calls = ConcurrentHashMap.newKeySet<Call>()

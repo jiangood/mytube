@@ -1,14 +1,15 @@
 package com.jiangood.mytube.ui.components
 
 import android.content.Intent
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -44,8 +46,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.jiangood.mytube.R
@@ -58,6 +63,26 @@ import com.jiangood.mytube.ui.theme.MyTubeLive
 import com.jiangood.mytube.ui.viewCountLabel
 import com.jiangood.mytube.util.Formats
 import com.jiangood.mytube.util.YouTubeUrl
+import kotlin.math.roundToInt
+
+/** Width of the thumbnail in a compact horizontal card for the given row width. */
+internal fun compactThumbnailWidth(availableWidth: Dp): Dp =
+    (availableWidth * 0.38f).coerceIn(112.dp, 176.dp)
+
+/** Watched fraction for a video, or null when unknown/not started. */
+internal fun watchedFractionOf(progressMs: Long?, durationSeconds: Long): Float? {
+    val durationMs = durationSeconds * 1000L
+    return progressMs
+        ?.takeIf { durationMs > 0 }
+        ?.let { (it.toFloat() / durationMs).coerceIn(0f, 1f) }
+}
+
+/** Number of grid columns for a feed of the given width. */
+internal fun responsiveColumns(width: Dp): Int = when {
+    width >= 1000.dp -> 3
+    width >= 600.dp -> 2
+    else -> 1
+}
 
 @Composable
 fun VideoCard(
@@ -67,48 +92,53 @@ fun VideoCard(
     onChannelClick: ((String) -> Unit)? = null,
     watchedFraction: Float? = null,
     isFavorite: Boolean = false,
+    badgeText: String? = null,
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(
-                onClickLabel = stringResource(R.string.play),
-                onClick = onClick,
-            )
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-    ) {
-        Thumbnail(
-            url = item.thumbnailUrl,
-            durationSeconds = item.durationSeconds,
-            isLive = item.isLive,
-            watchedFraction = watchedFraction,
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val thumbnailWidth = compactThumbnailWidth(maxWidth)
+        Row(
             modifier = Modifier
-                .width(160.dp)
-                .aspectRatio(16f / 9f),
-        )
-        Column(
-            modifier = Modifier
-                .padding(start = 12.dp)
-                .weight(1f),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            Text(
-                text = item.title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            UploaderRow(item)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = Modifier.weight(1f)) {
-                    VideoMeta(item)
-                }
-                VideoMenu(
-                    item = item,
-                    onChannelClick = onChannelClick,
-                    isFavorite = isFavorite,
+                .fillMaxWidth()
+                .clickable(
+                    onClickLabel = stringResource(R.string.play),
+                    onClick = onClick,
                 )
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+        ) {
+            Thumbnail(
+                url = item.thumbnailUrl,
+                durationSeconds = item.durationSeconds,
+                isLive = item.isLive,
+                watchedFraction = watchedFraction,
+                badgeText = badgeText,
+                modifier = Modifier
+                    .width(thumbnailWidth)
+                    .aspectRatio(16f / 9f),
+            )
+            Column(
+                modifier = Modifier
+                    .padding(start = 12.dp)
+                    .weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                UploaderRow(item)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        VideoMeta(item)
+                    }
+                    VideoMenu(
+                        item = item,
+                        onChannelClick = onChannelClick,
+                        isFavorite = isFavorite,
+                    )
+                }
             }
         }
     }
@@ -124,25 +154,114 @@ fun VideoFeed(
     favorites: Set<String> = emptySet(),
     listState: LazyListState = rememberLazyListState(),
     contentPadding: PaddingValues = PaddingValues(vertical = 4.dp),
+    extraContent: (LazyListScope.() -> Unit)? = null,
 ) {
-    LazyColumn(
-        state = listState,
-        modifier = modifier.fillMaxSize(),
-        contentPadding = contentPadding,
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val columns = responsiveColumns(maxWidth)
+        if (columns == 1) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = contentPadding,
+            ) {
+                items(videos, key = { it.videoId }) { item ->
+                    VideoCard(
+                        item = item,
+                        onClick = { onVideoClick(item.videoId) },
+                        onChannelClick = onChannelClick,
+                        watchedFraction = watchedFractionOf(
+                            progress[item.videoId],
+                            item.durationSeconds,
+                        ),
+                        isFavorite = item.videoId in favorites,
+                    )
+                }
+                extraContent?.invoke(this)
+            }
+        } else {
+            val rows = videos.chunked(columns)
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = contentPadding,
+            ) {
+                items(rows, key = { row -> row.first().videoId }) { row ->
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        row.forEach { item ->
+                            Box(modifier = Modifier.weight(1f)) {
+                                VideoGridCard(
+                                    item = item,
+                                    onClick = { onVideoClick(item.videoId) },
+                                    onChannelClick = onChannelClick,
+                                    watchedFraction = watchedFractionOf(
+                                        progress[item.videoId],
+                                        item.durationSeconds,
+                                    ),
+                                    isFavorite = item.videoId in favorites,
+                                )
+                            }
+                        }
+                        repeat(columns - row.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+                extraContent?.invoke(this)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun VideoGridCard(
+    item: VideoItem,
+    onClick: () -> Unit,
+    onChannelClick: ((String) -> Unit)?,
+    watchedFraction: Float?,
+    isFavorite: Boolean,
+    badgeText: String? = null,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(
+                onClickLabel = stringResource(R.string.play),
+                onClick = onClick,
+            )
+            .padding(8.dp),
     ) {
-        items(videos, key = { it.videoId }) { item ->
-            val durationMs = item.durationSeconds * 1000L
-            val watched = progress[item.videoId]
-                ?.takeIf { durationMs > 0 }
-                ?.let { (it.toFloat() / durationMs).coerceIn(0f, 1f) }
-            VideoCard(
+        Thumbnail(
+            url = item.thumbnailUrl,
+            durationSeconds = item.durationSeconds,
+            isLive = item.isLive,
+            watchedFraction = watchedFraction,
+            badgeText = badgeText,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f),
+        )
+        Text(
+            text = item.title,
+            modifier = Modifier.padding(top = 8.dp),
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(modifier = Modifier.weight(1f)) {
+                UploaderRow(item)
+            }
+            VideoMenu(
                 item = item,
-                onClick = { onVideoClick(item.videoId) },
                 onChannelClick = onChannelClick,
-                watchedFraction = watched,
-                isFavorite = item.videoId in favorites,
+                isFavorite = isFavorite,
             )
         }
+        VideoMeta(item)
     }
 }
 
@@ -276,7 +395,7 @@ private fun VideoMenu(
             onDownload = { details, quality ->
                 requestNotificationPermission(context)
                 downloadRepository.enqueue(details, quality)
-                Toast.makeText(context, downloadStarted, Toast.LENGTH_SHORT).show()
+                Feedback.show(downloadStarted)
                 downloadVideoId = null
             },
             onDismiss = { downloadVideoId = null },
@@ -312,7 +431,12 @@ fun Thumbnail(
     modifier: Modifier = Modifier,
     isLive: Boolean = false,
     watchedFraction: Float? = null,
+    badgeText: String? = null,
 ) {
+    val fraction = watchedFraction?.coerceIn(0f, 1f)
+    val watchedLabel = fraction
+        ?.takeIf { it > 0f }
+        ?.let { stringResource(R.string.watched_progress, (it * 100).roundToInt()) }
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
@@ -357,14 +481,29 @@ fun Thumbnail(
                 style = MaterialTheme.typography.labelSmall,
             )
         }
-        val fraction = watchedFraction?.coerceIn(0f, 1f)
+        if (!badgeText.isNullOrBlank()) {
+            Text(
+                text = badgeText,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(6.dp)
+                    .background(Color.Black.copy(alpha = 0.78f), RoundedCornerShape(4.dp))
+                    .padding(horizontal = 6.dp, vertical = 1.dp),
+                color = Color.White,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
         if (fraction != null && fraction > 0f) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .height(3.dp)
-                    .background(Color.Black.copy(alpha = 0.55f)),
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .semantics {
+                        if (watchedLabel != null) stateDescription = watchedLabel
+                    },
             ) {
                 Box(
                     modifier = Modifier

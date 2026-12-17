@@ -1,6 +1,5 @@
 package com.jiangood.mytube.ui.cast
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,6 +8,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -36,6 +38,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -65,7 +71,6 @@ fun CastSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     LaunchedEffect(Unit) {
-        requestNotificationPermission(context)
         repository.discover()
     }
 
@@ -77,6 +82,7 @@ fun CastSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp),
         ) {
@@ -129,7 +135,9 @@ fun CastSheet(
                     text = castErrorMessage(error),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(bottom = 8.dp),
+                    modifier = Modifier
+                        .padding(bottom = 8.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
 
@@ -153,7 +161,10 @@ fun CastSheet(
                         CastDeviceRow(
                             device = device,
                             selected = state.session?.device?.id == device.id,
-                            onClick = { repository.cast(device, media) },
+                            onClick = {
+                                requestNotificationPermission(context)
+                                repository.cast(device, media)
+                            },
                         )
                     }
                 }
@@ -275,7 +286,11 @@ private fun CastDeviceRow(
 ) {
     val model = device.model?.takeIf { it.isNotBlank() && it != device.name }
     ListItem(
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier.selectable(
+            selected = selected,
+            onClick = onClick,
+            role = Role.RadioButton,
+        ),
         headlineContent = { Text(device.name) },
         supportingContent = if (model != null) {
             { Text(model) }

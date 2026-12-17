@@ -2,7 +2,6 @@ package com.jiangood.mytube.ui.settings
 
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.widget.Toast
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -13,6 +12,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jiangood.mytube.R
+import com.jiangood.mytube.ui.Feedback
 import com.jiangood.mytube.ui.components.EmptyView
 import com.jiangood.mytube.util.AppLog
 
@@ -45,6 +46,7 @@ fun LogScreen(onBack: () -> Unit) {
     val content by AppLog.content.collectAsStateWithLifecycle()
     val lines = remember(content) { content.lines() }
     val listState = rememberLazyListState()
+    val copiedMessage = stringResource(R.string.logs_copied)
     var showClearDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(lines.size) {
@@ -74,8 +76,7 @@ fun LogScreen(onBack: () -> Unit) {
                             clipboard.setPrimaryClip(
                                 ClipData.newPlainText("MyTube logs", content),
                             )
-                            Toast.makeText(context, R.string.logs_copied, Toast.LENGTH_SHORT)
-                                .show()
+                            Feedback.show(copiedMessage)
                         },
                     ) {
                         Icon(
@@ -138,6 +139,9 @@ fun LogScreen(onBack: () -> Unit) {
                         AppLog.clear()
                         showClearDialog = false
                     },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
                 ) {
                     Text(stringResource(R.string.logs_clear))
                 }

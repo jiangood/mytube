@@ -3,7 +3,6 @@ package com.jiangood.mytube.ui.settings
 import android.content.Intent
 import androidx.core.net.toUri
 import android.text.format.Formatter
-import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -19,7 +18,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -48,6 +50,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -58,6 +62,7 @@ import com.jiangood.mytube.ai.OpenCodeModel
 import com.jiangood.mytube.data.cache.CacheStats
 import com.jiangood.mytube.data.local.AppSettings
 import com.jiangood.mytube.data.local.AppThemeMode
+import com.jiangood.mytube.ui.Feedback
 import com.jiangood.mytube.ui.rememberContentRepository
 import com.jiangood.mytube.ui.rememberDownloadRepository
 import com.jiangood.mytube.ui.rememberSettingsRepository
@@ -81,6 +86,7 @@ fun SettingsScreen(
         initialValue = AppSettings(),
     )
     val scope = rememberCoroutineScope()
+    val cacheClearedMessage = stringResource(R.string.cache_cleared)
 
     var showThemeDialog by remember { mutableStateOf(false) }
     var showClearCacheDialog by remember { mutableStateOf(false) }
@@ -162,11 +168,12 @@ fun SettingsScreen(
             item { SectionTitle(stringResource(R.string.download_settings)) }
             item {
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    val maxDownloadsLabel = stringResource(R.string.max_simultaneous_downloads)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(stringResource(R.string.max_simultaneous_downloads))
+                        Text(maxDownloadsLabel)
                         Text("${maxDownloads.toInt()}")
                     }
                     Slider(
@@ -181,6 +188,9 @@ fun SettingsScreen(
                         },
                         valueRange = 1f..6f,
                         steps = 4,
+                        modifier = Modifier.semantics {
+                            contentDescription = maxDownloadsLabel
+                        },
                     )
                 }
             }
@@ -308,13 +318,12 @@ fun SettingsScreen(
                         scope.launch {
                             contentRepository.clearCache(includePinned = false)
                             cacheStats = contentRepository.cacheStats()
-                            Toast.makeText(
-                                context,
-                                R.string.cache_cleared,
-                                Toast.LENGTH_SHORT,
-                            ).show()
+                            Feedback.show(cacheClearedMessage)
                         }
                     },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
                 ) {
                     Text(stringResource(R.string.clear_cache))
                 }
@@ -490,30 +499,48 @@ private fun TextInputDialog(
     onDismiss: () -> Unit,
 ) {
     var value by remember { mutableStateOf(initialValue) }
+    var visible by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            Column {
-                OutlinedTextField(
-                    value = value,
-                    onValueChange = { value = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    placeholder = { Text(placeholder) },
-                    visualTransformation = if (secret) {
-                        PasswordVisualTransformation()
-                    } else {
-                        androidx.compose.ui.text.input.VisualTransformation.None
-                    },
-                )
-                Text(
-                    text = helper,
-                    modifier = Modifier.padding(top = 8.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            OutlinedTextField(
+                value = value,
+                onValueChange = { value = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text(title) },
+                placeholder = { Text(placeholder) },
+                supportingText = {
+                    Text(
+                        text = helper,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                },
+                visualTransformation = if (secret && !visible) {
+                    PasswordVisualTransformation()
+                } else {
+                    androidx.compose.ui.text.input.VisualTransformation.None
+                },
+                trailingIcon = if (secret) {
+                    {
+                        IconButton(onClick = { visible = !visible }) {
+                            Icon(
+                                imageVector = if (visible) {
+                                    Icons.Outlined.VisibilityOff
+                                } else {
+                                    Icons.Outlined.Visibility
+                                },
+                                contentDescription = stringResource(
+                                    if (visible) R.string.hide_secret else R.string.show_secret,
+                                ),
+                            )
+                        }
+                    }
+                } else {
+                    null
+                },
+            )
         },
         confirmButton = {
             TextButton(onClick = { onSave(value) }) {

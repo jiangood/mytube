@@ -9,7 +9,15 @@
     <string name="load_more_failed">无法加载更多视频</string>
     <string name="loading">加载中…</string>
     <string name="error_generic">出了点问题</string>
+    <string name="load_failed">加载失败，请检查网络后重试</string>
     <string name="no_results">没有结果</string>
+    <string name="channel_no_videos">该频道还没有视频</string>
+    <string name="playlist_empty">播放列表还是空的</string>
+    <string name="subscribed_channel">已订阅</string>
+    <string name="unsubscribed">已取消订阅</string>
+    <string name="open_player">打开播放器</string>
+    <string name="watched_progress">已观看 %1$d%%</string>
+    <string name="subtitle_seek_to">跳转到 %1$s</string>
     <string name="no_description">没有简介</string>
     <string name="no_comments">没有评论</string>
     <string name="comments_disabled">评论已关闭</string>
@@ -109,6 +117,8 @@
     <string name="up_to_date">已是最新版本</string>
     <string name="update_available">发现新版本</string>
     <string name="update_download">下载并安装</string>
+    <string name="update_hide">后台下载</string>
+    <string name="update_cancel_download">取消下载</string>
     <string name="update_view_release">在 GitHub 查看</string>
     <string name="update_failed">无法下载更新</string>
     <string name="update_check_failed">检查更新失败，请稍后重试</string>
@@ -235,6 +245,8 @@
     <string name="ai_api_key_not_set">未设置</string>
     <string name="ai_api_key_dialog_title">OpenCode Go API Key</string>
     <string name="ai_api_key_hint">oc_sk_…</string>
+    <string name="show_secret">显示密钥</string>
+    <string name="hide_secret">隐藏密钥</string>
     <string name="ai_api_key_help">在 opencode.ai/console 的“Account → Personal API keys”中创建个人 API Key。密钥只保存在本设备上。</string>
     <string name="ai_model">模型</string>
     <string name="ai_model_dialog_title">选择 OpenCode 模型</string>

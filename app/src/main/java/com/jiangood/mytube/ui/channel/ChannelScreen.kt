@@ -4,8 +4,10 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,6 +19,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -32,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -42,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,10 +57,14 @@ import coil.compose.AsyncImage
 import com.jiangood.mytube.R
 import com.jiangood.mytube.data.local.LibraryData
 import com.jiangood.mytube.data.model.ChannelDetails
+import com.jiangood.mytube.ui.Feedback
 import com.jiangood.mytube.ui.components.CompactTabRow
 import com.jiangood.mytube.ui.components.ErrorView
 import com.jiangood.mytube.ui.components.LoadingView
 import com.jiangood.mytube.ui.components.VideoCard
+import com.jiangood.mytube.ui.components.VideoGridCard
+import com.jiangood.mytube.ui.components.responsiveColumns
+import com.jiangood.mytube.ui.components.watchedFractionOf
 import com.jiangood.mytube.ui.rememberContentRepository
 import com.jiangood.mytube.ui.rememberLibraryRepository
 import com.jiangood.mytube.ui.subscriberLabel
@@ -80,7 +89,12 @@ fun ChannelScreen(
     val libraryData by library.data.collectAsStateWithLifecycle(initialValue = LibraryData())
     val scope = rememberCoroutineScope()
     val isSubscribed = libraryData.subscriptions.any { it.channelId == channelId }
-    val favoriteIds = libraryData.favorites.mapTo(mutableSetOf()) { it.videoId }
+    val favoriteIds = remember(libraryData.favorites) {
+        libraryData.favorites.mapTo(mutableSetOf()) { it.videoId }
+    }
+    val subscribedMessage = stringResource(R.string.subscribed_channel)
+    val unsubscribedMessage = stringResource(R.string.unsubscribed)
+    val undoLabel = stringResource(R.string.undo)
     var tab by rememberSaveable { mutableIntStateOf(0) }
 
     LaunchedEffect(channelId) { viewModel.load(channelId) }
@@ -120,113 +134,160 @@ fun ChannelScreen(
             state.loading -> LoadingView(Modifier.padding(padding))
 
             state.error -> ErrorView(
-                message = stringResource(R.string.error_generic),
+                message = stringResource(R.string.load_failed),
                 onRetry = { viewModel.load(channelId) },
                 modifier = Modifier.padding(padding),
             )
 
-            else -> LazyColumn(
-                state = listState,
+            else -> BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding),
             ) {
-                item {
-                    ChannelHeader(
-                        state = state,
-                        isSubscribed = isSubscribed,
-                        onToggleSubscription = {
-                            scope.launch {
-                                library.toggleSubscription(
-                                    ChannelDetails(
-                                        channelId = channelId,
-                                        name = state.name,
-                                        avatarUrl = state.avatarUrl,
-                                        bannerUrl = state.bannerUrl,
-                                        subscriberCount = state.subscriberCount,
-                                        description = state.description,
-                                    ),
+                val columns = responsiveColumns(maxWidth)
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    item {
+                        ChannelHeader(
+                            state = state,
+                            isSubscribed = isSubscribed,
+                            onToggleSubscription = {
+                                val wasSubscribed = isSubscribed
+                                val details = ChannelDetails(
+                                    channelId = channelId,
+                                    name = state.name,
+                                    avatarUrl = state.avatarUrl,
+                                    bannerUrl = state.bannerUrl,
+                                    subscriberCount = state.subscriberCount,
+                                    description = state.description,
                                 )
-                            }
-                        },
-                    )
-                }
-                stickyHeader {
-                    Surface(tonalElevation = 1.dp) {
-                        CompactTabRow(
-                            titles = listOf(
-                                stringResource(R.string.videos),
-                                stringResource(R.string.channel_about),
-                            ),
-                            selectedIndex = tab,
-                            onSelected = { tab = it },
+                                scope.launch {
+                                    library.toggleSubscription(details)
+                                    if (wasSubscribed) {
+                                        Feedback.show(unsubscribedMessage, undoLabel) {
+                                            library.toggleSubscription(details)
+                                        }
+                                    } else {
+                                        Feedback.show(subscribedMessage)
+                                    }
+                                }
+                            },
                         )
                     }
-                }
-                if (tab == 0) {
-                    if (state.videos.isEmpty()) {
-                        item {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(32.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.no_results),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    } else {
-                        items(state.videos, key = { it.videoId }) { item ->
-                            VideoCard(
-                                item = item,
-                                onClick = { onVideoClick(item.videoId) },
-                                onChannelClick = onChannelClick,
-                                isFavorite = item.videoId in favoriteIds,
+                    stickyHeader {
+                        Surface(tonalElevation = 1.dp) {
+                            CompactTabRow(
+                                titles = listOf(
+                                    stringResource(R.string.videos),
+                                    stringResource(R.string.channel_about),
+                                ),
+                                selectedIndex = tab,
+                                onSelected = { tab = it },
                             )
                         }
-                        if (state.loadingMore) {
-                            item {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(24.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    CircularProgressIndicator()
-                                }
-                            }
-                        } else if (state.loadMoreError) {
+                    }
+                    if (tab == 0) {
+                        if (state.videos.isEmpty()) {
                             item {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(16.dp),
+                                        .padding(32.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                 ) {
                                     Text(
-                                        text = stringResource(R.string.load_more_failed),
-                                        style = MaterialTheme.typography.bodySmall,
+                                        text = stringResource(R.string.channel_no_videos),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
                                     )
-                                    TextButton(onClick = viewModel::loadMore) {
-                                        Text(stringResource(R.string.retry))
+                                    TextButton(onClick = { viewModel.load(channelId) }) {
+                                        Text(stringResource(R.string.refresh))
+                                    }
+                                }
+                            }
+                        } else {
+                            if (columns == 1) {
+                                items(state.videos, key = { it.videoId }) { item ->
+                                    VideoCard(
+                                        item = item,
+                                        onClick = { onVideoClick(item.videoId) },
+                                        onChannelClick = onChannelClick,
+                                        watchedFraction = watchedFractionOf(
+                                            libraryData.progress[item.videoId],
+                                            item.durationSeconds,
+                                        ),
+                                        isFavorite = item.videoId in favoriteIds,
+                                    )
+                                }
+                            } else {
+                                items(
+                                    state.videos.chunked(columns),
+                                    key = { row -> row.first().videoId },
+                                ) { row ->
+                                    Row(modifier = Modifier.fillMaxWidth()) {
+                                        row.forEach { item ->
+                                            Box(modifier = Modifier.weight(1f)) {
+                                                VideoGridCard(
+                                                    item = item,
+                                                    onClick = { onVideoClick(item.videoId) },
+                                                    onChannelClick = onChannelClick,
+                                                    watchedFraction = watchedFractionOf(
+                                                        libraryData.progress[item.videoId],
+                                                        item.durationSeconds,
+                                                    ),
+                                                    isFavorite = item.videoId in favoriteIds,
+                                                )
+                                            }
+                                        }
+                                        repeat(columns - row.size) {
+                                            Spacer(modifier = Modifier.weight(1f))
+                                        }
+                                    }
+                                }
+                            }
+                            if (state.loadingMore) {
+                                item {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(24.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        CircularProgressIndicator()
+                                    }
+                                }
+                            } else if (state.loadMoreError) {
+                                item {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(16.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.load_more_failed),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        TextButton(onClick = viewModel::loadMore) {
+                                            Text(stringResource(R.string.retry))
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
-                } else {
-                    item {
-                        val noDescription = stringResource(R.string.no_description)
-                        Text(
-                            text = state.description.ifBlank { noDescription },
-                            modifier = Modifier.padding(16.dp),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    } else {
+                        item {
+                            val noDescription = stringResource(R.string.no_description)
+                            Text(
+                                text = state.description.ifBlank { noDescription },
+                                modifier = Modifier.padding(16.dp),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }
@@ -286,12 +347,14 @@ private fun ChannelHeader(
                     )
                 }
             }
-            FilledTonalButton(onClick = onToggleSubscription) {
-                Text(
-                    stringResource(
-                        if (isSubscribed) R.string.subscribed else R.string.subscribe,
-                    ),
-                )
+            if (isSubscribed) {
+                FilledTonalButton(onClick = onToggleSubscription) {
+                    Text(stringResource(R.string.subscribed))
+                }
+            } else {
+                Button(onClick = onToggleSubscription) {
+                    Text(stringResource(R.string.subscribe))
+                }
             }
         }
         if (state.description.isNotBlank()) {

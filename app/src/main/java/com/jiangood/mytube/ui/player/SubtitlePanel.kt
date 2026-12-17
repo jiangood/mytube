@@ -5,14 +5,21 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.jiangood.mytube.R
 import com.jiangood.mytube.data.model.SubtitleCue
 
 @Composable
@@ -22,29 +29,36 @@ fun SubtitleCueRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val timestamp = formatSubtitleTimestamp(cue.startMs)
+    val seekLabel = stringResource(R.string.subtitle_seek_to, timestamp)
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
             .background(
                 if (active) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
             )
-            .clickable(onClick = onClick)
+            .clickable(onClickLabel = seekLabel, onClick = onClick)
+            .semantics { selected = active }
             .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = formatSubtitleTimestamp(cue.startMs),
+            text = timestamp,
             style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
             color = if (active) {
                 MaterialTheme.colorScheme.primary
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
             },
-            modifier = Modifier.width(56.dp),
+            modifier = Modifier.widthIn(min = 56.dp),
         )
         Text(
             text = cue.text,
             style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
             color = if (active) {
                 MaterialTheme.colorScheme.onSecondaryContainer
             } else {

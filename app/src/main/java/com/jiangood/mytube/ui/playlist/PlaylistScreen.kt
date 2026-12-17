@@ -3,14 +3,18 @@ package com.jiangood.mytube.ui.playlist
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -51,6 +56,9 @@ import com.jiangood.mytube.ui.components.EmptyView
 import com.jiangood.mytube.ui.components.ErrorView
 import com.jiangood.mytube.ui.components.LoadingView
 import com.jiangood.mytube.ui.components.VideoCard
+import com.jiangood.mytube.ui.components.VideoGridCard
+import com.jiangood.mytube.ui.components.responsiveColumns
+import com.jiangood.mytube.ui.components.watchedFractionOf
 import com.jiangood.mytube.ui.playlistCountLabel
 import com.jiangood.mytube.ui.rememberContentRepository
 import com.jiangood.mytube.ui.rememberLibraryRepository
@@ -111,84 +119,120 @@ fun PlaylistScreen(
         when {
             state.loading -> LoadingView(Modifier.padding(padding))
             state.error -> ErrorView(
-                message = stringResource(R.string.error_generic),
+                message = stringResource(R.string.load_failed),
                 onRetry = { viewModel.load(playlistId) },
                 modifier = Modifier.padding(padding),
             )
             state.items.isEmpty() -> EmptyView(
-                text = stringResource(R.string.no_results),
+                text = stringResource(R.string.playlist_empty),
                 modifier = Modifier.padding(padding),
             )
-            else -> LazyColumn(
-                state = listState,
+            else -> BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding),
             ) {
-                item {
-                    PlaylistHeader(
-                        state = state,
-                        onPlayAll = {
-                            val ids = state.items.map { it.videoId }
-                            if (ids.isNotEmpty()) {
-                                PlaybackQueue.start(ids)
-                                onVideoClick(ids.first())
-                            }
-                        },
-                        onChannelClick = onChannelClick,
-                    )
-                }
-                itemsIndexed(state.items, key = { _, item -> item.videoId }) { index, item ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = (index + 1).toString(),
-                            modifier = Modifier
-                                .width(32.dp)
-                                .padding(start = 8.dp),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        VideoCard(
-                            item = item,
-                            onClick = {
-                                PlaybackQueue.start(
-                                    state.items.map { it.videoId },
-                                    index,
-                                )
-                                onVideoClick(item.videoId)
+                val columns = responsiveColumns(maxWidth)
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    item {
+                        PlaylistHeader(
+                            state = state,
+                            onPlayAll = {
+                                val ids = state.items.map { it.videoId }
+                                if (ids.isNotEmpty()) {
+                                    PlaybackQueue.start(ids)
+                                    onVideoClick(ids.first())
+                                }
                             },
                             onChannelClick = onChannelClick,
-                            modifier = Modifier.weight(1f),
-                            isFavorite = item.videoId in favoriteIds,
                         )
                     }
-                }
-                if (state.loadingMore) {
-                    item {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(24.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CircularProgressIndicator()
+                    if (columns == 1) {
+                        itemsIndexed(state.items, key = { _, item -> item.videoId }) { index, item ->
+                            VideoCard(
+                                item = item,
+                                onClick = {
+                                    PlaybackQueue.start(
+                                        state.items.map { it.videoId },
+                                        index,
+                                    )
+                                    onVideoClick(item.videoId)
+                                },
+                                onChannelClick = onChannelClick,
+                                watchedFraction = watchedFractionOf(
+                                    libraryData.progress[item.videoId],
+                                    item.durationSeconds,
+                                ),
+                                isFavorite = item.videoId in favoriteIds,
+                                badgeText = (index + 1).toString(),
+                            )
+                        }
+                    } else {
+                        val indexedItems = state.items.withIndex().toList()
+                        items(
+                            indexedItems.chunked(columns),
+                            key = { row -> row.first().value.videoId },
+                        ) { row ->
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                row.forEach { indexedItem ->
+                                    val index = indexedItem.index
+                                    val item = indexedItem.value
+                                    Box(modifier = Modifier.weight(1f)) {
+                                        VideoGridCard(
+                                            item = item,
+                                            onClick = {
+                                                PlaybackQueue.start(
+                                                    state.items.map { it.videoId },
+                                                    index,
+                                                )
+                                                onVideoClick(item.videoId)
+                                            },
+                                            onChannelClick = onChannelClick,
+                                            watchedFraction = watchedFractionOf(
+                                                libraryData.progress[item.videoId],
+                                                item.durationSeconds,
+                                            ),
+                                            isFavorite = item.videoId in favoriteIds,
+                                            badgeText = (index + 1).toString(),
+                                        )
+                                    }
+                                }
+                                repeat(columns - row.size) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
                         }
                     }
-                } else if (state.loadMoreError) {
-                    item {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.load_more_failed),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            TextButton(onClick = viewModel::loadMore) {
-                                Text(stringResource(R.string.retry))
+                    if (state.loadingMore) {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(24.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CircularProgressIndicator()
+                            }
+                        }
+                    } else if (state.loadMoreError) {
+                        item {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.load_more_failed),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                TextButton(onClick = viewModel::loadMore) {
+                                    Text(stringResource(R.string.retry))
+                                }
                             }
                         }
                     }
@@ -217,7 +261,11 @@ private fun PlaylistHeader(
                     .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentScale = ContentScale.Crop,
             )
-            Column(modifier = Modifier.padding(start = 12.dp)) {
+            Column(
+                modifier = Modifier
+                    .padding(start = 12.dp)
+                    .weight(1f),
+            ) {
                 Text(
                     text = details.name,
                     style = MaterialTheme.typography.titleMedium,
@@ -226,14 +274,31 @@ private fun PlaylistHeader(
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (!details.uploader.isNullOrBlank()) {
-                    Text(
-                        text = stringResource(R.string.playlist_by, details.uploader),
-                        modifier = Modifier.clickable {
-                            details.uploaderId?.let(onChannelClick)
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    val authorLabel = stringResource(R.string.playlist_by, details.uploader)
+                    val uploaderId = details.uploaderId
+                    if (!uploaderId.isNullOrBlank()) {
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .clickable(
+                                    role = Role.Button,
+                                    onClick = { onChannelClick(uploaderId) },
+                                ),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            Text(
+                                text = authorLabel,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = authorLabel,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 if (details.streamCount > 0) {
                     Text(
