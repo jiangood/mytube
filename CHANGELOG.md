@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.38.0
+
+### Playback history
+- Added a playback history panel to the top-right corner of the home screen.
+  The panel is collapsed by default, lists recently watched videos with their
+  thumbnails and metadata, and lets you play a video or clear the history.
+- Recorded watched videos with their metadata and kept watched videos hidden
+  from the home feed until the history is cleared.
+
 ## 2.37.0
 
 ### Sharing

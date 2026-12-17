@@ -53,11 +53,27 @@ data class StoredChannel(
 )
 
 @Serializable
+data class WatchHistoryEntry(
+    val videoId: String,
+    val title: String = "",
+    val uploader: String? = null,
+    val uploaderId: String? = null,
+    val uploaderAvatarUrl: String? = null,
+    val thumbnailUrl: String? = null,
+    val durationSeconds: Long = 0,
+    val viewCount: Long = 0,
+    val uploaded: String? = null,
+    val uploadedAt: Long? = null,
+    val isLive: Boolean = false,
+    val watchedAt: Long = 0,
+)
+
+@Serializable
 data class LibraryData(
     val favorites: List<StoredVideo> = emptyList(),
     val subscriptions: List<StoredChannel> = emptyList(),
     val progress: Map<String, Long> = emptyMap(),
-    val watchHistory: Map<String, Long> = emptyMap(),
+    val watchHistory: List<WatchHistoryEntry> = emptyList(),
 )
 
 /**
@@ -217,19 +233,52 @@ class LibraryStore(private val context: Context) {
             }
         }
 
-    private fun readWatchHistory(db: SQLiteDatabase): Map<String, Long> =
-        db.query(
-            MyTubeDatabase.TABLE_WATCH_HISTORY,
-            arrayOf("video_id", "watched_at"),
-            null,
-            null,
-            null,
-            null,
+    private fun readWatchHistory(db: SQLiteDatabase): List<WatchHistoryEntry> =
+        db.rawQuery(
+            """
+            SELECT h.video_id,
+                   CASE WHEN h.title != '' THEN h.title
+                        ELSE COALESCE(v.title, h.video_id) END AS title,
+                   COALESCE(h.uploader, v.uploader) AS uploader,
+                   COALESCE(h.uploader_id, v.uploader_id) AS uploader_id,
+                   COALESCE(h.uploader_avatar_url, v.uploader_avatar_url)
+                       AS uploader_avatar_url,
+                   COALESCE(h.thumbnail_url, v.thumbnail_url) AS thumbnail_url,
+                   CASE WHEN h.duration_seconds > 0 THEN h.duration_seconds
+                        ELSE COALESCE(v.duration_seconds, 0) END AS duration_seconds,
+                   CASE WHEN h.view_count > 0 THEN h.view_count
+                        ELSE COALESCE(v.view_count, 0) END AS view_count,
+                   COALESCE(h.uploaded, v.uploaded) AS uploaded,
+                   COALESCE(h.uploaded_at, v.uploaded_at) AS uploaded_at,
+                   CASE WHEN h.is_live != 0 THEN 1
+                        ELSE COALESCE(v.is_live, 0) END AS is_live,
+                   h.watched_at
+            FROM ${MyTubeDatabase.TABLE_WATCH_HISTORY} h
+            LEFT JOIN ${MyTubeDatabase.TABLE_VIDEOS} v ON v.video_id = h.video_id
+            ORDER BY h.watched_at DESC
+            """.trimIndent(),
             null,
         ).use { cursor ->
-            buildMap {
+            buildList {
                 while (cursor.moveToNext()) {
-                    put(cursor.getString(0), cursor.getLong(1))
+                    add(
+                        WatchHistoryEntry(
+                            videoId = cursor.stringValue("video_id"),
+                            title = cursor.stringValue("title"),
+                            uploader = cursor.stringValueOrNull("uploader"),
+                            uploaderId = cursor.stringValueOrNull("uploader_id"),
+                            uploaderAvatarUrl = cursor.stringValueOrNull(
+                                "uploader_avatar_url",
+                            ),
+                            thumbnailUrl = cursor.stringValueOrNull("thumbnail_url"),
+                            durationSeconds = cursor.longValue("duration_seconds"),
+                            viewCount = cursor.longValue("view_count"),
+                            uploaded = cursor.stringValueOrNull("uploaded"),
+                            uploadedAt = cursor.longValueOrNull("uploaded_at"),
+                            isLive = cursor.intValue("is_live") != 0,
+                            watchedAt = cursor.longValue("watched_at"),
+                        ),
+                    )
                 }
             }
         }
@@ -344,31 +393,45 @@ class LibraryStore(private val context: Context) {
 
     private fun syncWatchHistory(
         db: SQLiteDatabase,
-        old: Map<String, Long>,
-        new: Map<String, Long>,
+        old: List<WatchHistoryEntry>,
+        new: List<WatchHistoryEntry>,
     ) {
-        new.forEach { (videoId, watchedAt) ->
-            if (old[videoId] != watchedAt) {
+        val oldById = old.associateBy { it.videoId }
+        val newIds = new.mapTo(HashSet()) { it.videoId }
+        new.forEach { entry ->
+            if (oldById[entry.videoId] != entry) {
                 db.insertWithOnConflict(
                     MyTubeDatabase.TABLE_WATCH_HISTORY,
                     null,
-                    ContentValues().apply {
-                        put("video_id", videoId)
-                        put("watched_at", watchedAt)
-                    },
+                    entry.toValues(),
                     SQLiteDatabase.CONFLICT_REPLACE,
                 )
             }
         }
-        old.keys.forEach { videoId ->
-            if (videoId !in new) {
+        old.forEach { entry ->
+            if (entry.videoId !in newIds) {
                 db.delete(
                     MyTubeDatabase.TABLE_WATCH_HISTORY,
                     "video_id = ?",
-                    arrayOf(videoId),
+                    arrayOf(entry.videoId),
                 )
             }
         }
+    }
+
+    private fun WatchHistoryEntry.toValues() = ContentValues().apply {
+        put("video_id", videoId)
+        put("watched_at", watchedAt)
+        put("title", title)
+        put("uploader", uploader)
+        put("uploader_id", uploaderId)
+        put("uploader_avatar_url", uploaderAvatarUrl)
+        put("thumbnail_url", thumbnailUrl)
+        put("duration_seconds", durationSeconds)
+        put("view_count", viewCount)
+        put("uploaded", uploaded)
+        put("uploaded_at", uploadedAt)
+        put("is_live", if (isLive) 1 else 0)
     }
 
     private fun StoredVideo.toValues(kind: String) = ContentValues().apply {
@@ -484,14 +547,56 @@ class LibraryRepository(private val store: LibraryStore) {
         }
     }
 
+    suspend fun markWatched(details: VideoDetails) {
+        if (details.videoId.isBlank()) return
+        val stored = details.toStoredVideo()
+        markWatched(
+            WatchHistoryEntry(
+                videoId = stored.videoId,
+                title = stored.title,
+                uploader = stored.uploader,
+                uploaderId = stored.uploaderId,
+                uploaderAvatarUrl = stored.uploaderAvatarUrl,
+                thumbnailUrl = stored.thumbnailUrl,
+                durationSeconds = stored.durationSeconds,
+                viewCount = stored.viewCount,
+                uploaded = stored.uploaded,
+                uploadedAt = stored.uploadedAt,
+                isLive = stored.isLive,
+            ),
+        )
+    }
+
     suspend fun markWatched(videoId: String) {
         if (videoId.isBlank()) return
+        markWatched(WatchHistoryEntry(videoId = videoId))
+    }
+
+    private suspend fun markWatched(entry: WatchHistoryEntry) {
+        if (entry.videoId.isBlank()) return
         store.update { current ->
-            if (current.watchHistory.containsKey(videoId)) {
+            val existing = current.watchHistory.firstOrNull { it.videoId == entry.videoId }
+            val updated = entry.copy(
+                title = entry.title.ifBlank { existing?.title.orEmpty() },
+                uploader = entry.uploader ?: existing?.uploader,
+                uploaderId = entry.uploaderId ?: existing?.uploaderId,
+                uploaderAvatarUrl = entry.uploaderAvatarUrl ?: existing?.uploaderAvatarUrl,
+                thumbnailUrl = entry.thumbnailUrl ?: existing?.thumbnailUrl,
+                durationSeconds = entry.durationSeconds.takeIf { it > 0 }
+                    ?: existing?.durationSeconds
+                    ?: 0,
+                viewCount = entry.viewCount.takeIf { it > 0 } ?: existing?.viewCount ?: 0,
+                uploaded = entry.uploaded ?: existing?.uploaded,
+                uploadedAt = entry.uploadedAt ?: existing?.uploadedAt,
+                isLive = entry.isLive || existing?.isLive == true,
+                watchedAt = System.currentTimeMillis(),
+            )
+            if (existing == updated) {
                 current
             } else {
                 current.copy(
-                    watchHistory = current.watchHistory + (videoId to System.currentTimeMillis()),
+                    watchHistory = listOf(updated) +
+                        current.watchHistory.filterNot { it.videoId == entry.videoId },
                 )
             }
         }
@@ -499,7 +604,11 @@ class LibraryRepository(private val store: LibraryStore) {
 
     suspend fun clearWatchHistory() {
         store.update { current ->
-            if (current.watchHistory.isEmpty()) current else current.copy(watchHistory = emptyMap())
+            if (current.watchHistory.isEmpty()) {
+                current
+            } else {
+                current.copy(watchHistory = emptyList())
+            }
         }
     }
 

@@ -6,18 +6,26 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
@@ -68,6 +76,7 @@ import com.jiangood.mytube.data.download.DownloadStatus
 import com.jiangood.mytube.data.download.DownloadTask
 import com.jiangood.mytube.data.local.StoredChannel
 import com.jiangood.mytube.data.local.StoredVideo
+import com.jiangood.mytube.data.local.WatchHistoryEntry
 import com.jiangood.mytube.data.local.toVideoItem
 import com.jiangood.mytube.ui.components.EmptyView
 import com.jiangood.mytube.ui.components.ErrorView
@@ -82,6 +91,7 @@ import com.jiangood.mytube.ui.rememberContentRepository
 import com.jiangood.mytube.ui.rememberDownloadRepository
 import com.jiangood.mytube.ui.rememberLibraryRepository
 import com.jiangood.mytube.ui.subscriberLabel
+import com.jiangood.mytube.util.Formats
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -109,6 +119,8 @@ fun HomeScreen(
     var downloadsSubTab by rememberSaveable { mutableIntStateOf(0) }
     var showClearFinished by remember { mutableStateOf(false) }
     var showOverflow by remember { mutableStateOf(false) }
+    // The history panel starts collapsed and only expands from the top bar.
+    var showHistory by remember { mutableStateOf(false) }
     val watchHistoryCleared = stringResource(R.string.watch_history_cleared)
 
     // Restart anything left queued after a process death or a service timeout,
@@ -168,6 +180,79 @@ fun HomeScreen(
                                     Icons.Outlined.DeleteSweep,
                                     contentDescription = stringResource(R.string.clear_completed),
                                 )
+                            }
+                        }
+                    }
+                    Box {
+                        IconButton(onClick = { showHistory = true }) {
+                            Icon(
+                                Icons.Outlined.History,
+                                contentDescription = stringResource(R.string.playback_history),
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showHistory,
+                            onDismissRequest = { showHistory = false },
+                            modifier = Modifier
+                                .widthIn(min = 280.dp, max = 340.dp)
+                                .heightIn(max = 420.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 16.dp, end = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.playback_history),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (libraryData.watchHistory.isNotEmpty()) {
+                                    IconButton(
+                                        onClick = {
+                                            viewModel.clearWatchHistory()
+                                            Feedback.show(watchHistoryCleared)
+                                            showHistory = false
+                                        },
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.DeleteSweep,
+                                            contentDescription = stringResource(
+                                                R.string.clear_watch_history,
+                                            ),
+                                        )
+                                    }
+                                }
+                            }
+                            if (libraryData.watchHistory.isEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.watch_history_empty),
+                                    modifier = Modifier.padding(
+                                        start = 16.dp,
+                                        end = 16.dp,
+                                        top = 4.dp,
+                                        bottom = 16.dp,
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            } else {
+                                Column(
+                                    modifier = Modifier
+                                        .heightIn(max = 360.dp)
+                                        .verticalScroll(rememberScrollState()),
+                                ) {
+                                    libraryData.watchHistory.forEach { entry ->
+                                        HistoryRow(
+                                            entry = entry,
+                                            onClick = {
+                                                showHistory = false
+                                                onVideoClick(entry.videoId)
+                                            },
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -349,6 +434,58 @@ fun HomeScreen(
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun HistoryRow(
+    entry: WatchHistoryEntry,
+    onClick: () -> Unit,
+) {
+    val title = entry.title.ifBlank { entry.videoId }
+    val meta = buildList {
+        entry.uploader?.takeIf { it.isNotBlank() }?.let(::add)
+        Formats.relativeTime(entry.watchedAt, null)?.let(::add)
+    }.joinToString(" · ")
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AsyncImage(
+            model = entry.thumbnailUrl,
+            contentDescription = null,
+            modifier = Modifier
+                .width(84.dp)
+                .aspectRatio(16f / 9f)
+                .clip(RoundedCornerShape(6.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentScale = ContentScale.Crop,
+        )
+        Column(
+            modifier = Modifier
+                .padding(start = 12.dp)
+                .weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (meta.isNotBlank()) {
+                Text(
+                    text = meta,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
 

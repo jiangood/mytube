@@ -224,14 +224,16 @@ fun MyTubeRoot() {
         val video = nowPlaying ?: return@LaunchedEffect
         if (currentRoute?.startsWith("player") == true) return@LaunchedEffect
         var lastSavedPosition = -1L
+        var markedWatched = false
         while (true) {
             val position = com.jiangood.mytube.playback.PlaybackStateHolder.positionMs.value
             val duration = com.jiangood.mytube.playback.PlaybackStateHolder.durationMs.value
             val playing = com.jiangood.mytube.playback.PlaybackStateHolder.isPlaying.value
             // Paused playback should save once (so a seek is remembered) but not
             // rewrite the same position to DataStore every ten seconds.
-            if (position > 0) {
-                libraryRepository.markWatched(video.videoId)
+            if (position > 0 && !markedWatched) {
+                libraryRepository.markWatched(video)
+                markedWatched = true
             }
             if (position > 0 && (playing || position != lastSavedPosition)) {
                 val threshold = max(3_000L, (duration * 0.05).toLong())

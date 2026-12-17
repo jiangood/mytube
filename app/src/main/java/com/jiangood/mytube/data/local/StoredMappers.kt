@@ -16,3 +16,17 @@ fun StoredVideo.toVideoItem() = VideoItem(
     uploadedAt = uploadedAt,
     isLive = isLive,
 )
+
+fun WatchHistoryEntry.toVideoItem() = VideoItem(
+    videoId = videoId,
+    title = ChineseText.toSimplified(title.ifBlank { videoId }),
+    uploader = uploader,
+    uploaderId = uploaderId,
+    uploaderAvatarUrl = uploaderAvatarUrl,
+    thumbnailUrl = thumbnailUrl,
+    durationSeconds = durationSeconds,
+    viewCount = viewCount,
+    uploaded = uploaded,
+    uploadedAt = uploadedAt,
+    isLive = isLive,
+)

@@ -700,7 +700,7 @@ private fun PlayerContent(
                 if (playerDuration > 0) duration = playerDuration
                 isPlaying = player.isPlaying
                 if (!markedWatched && (current > 0 || player.isPlaying)) {
-                    library.markWatched(details.videoId)
+                    library.markWatched(details)
                     markedWatched = true
                 }
                 val total = player.duration

@@ -53,7 +53,7 @@ class HomeViewModel(
             libraryRepository.data.collect { data ->
                 val subscriptionsChanged = data.subscriptions != previousSubscriptions
                 previousSubscriptions = data.subscriptions
-                watchedIds = data.watchHistory.keys
+                watchedIds = data.watchHistory.mapTo(mutableSetOf()) { it.videoId }
                 _state.update {
                     it.copy(
                         subscriptions = data.subscriptions,

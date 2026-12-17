@@ -94,7 +94,17 @@ class MyTubeDatabase private constructor(context: Context) :
             """
             CREATE TABLE IF NOT EXISTS $TABLE_WATCH_HISTORY (
                 video_id TEXT PRIMARY KEY NOT NULL,
-                watched_at INTEGER NOT NULL
+                watched_at INTEGER NOT NULL,
+                title TEXT NOT NULL DEFAULT '',
+                uploader TEXT,
+                uploader_id TEXT,
+                uploader_avatar_url TEXT,
+                thumbnail_url TEXT,
+                duration_seconds INTEGER NOT NULL DEFAULT 0,
+                view_count INTEGER NOT NULL DEFAULT 0,
+                uploaded TEXT,
+                uploaded_at INTEGER,
+                is_live INTEGER NOT NULL DEFAULT 0
             )
             """.trimIndent(),
         )
@@ -299,6 +309,26 @@ class MyTubeDatabase private constructor(context: Context) :
                 """.trimIndent(),
             )
         }
+        // Version 8 keeps the metadata needed to render the playback history
+        // panel without looking up every video again.
+        if (oldVersion < 8) {
+            listOf(
+                "title TEXT NOT NULL DEFAULT ''",
+                "uploader TEXT",
+                "uploader_id TEXT",
+                "uploader_avatar_url TEXT",
+                "thumbnail_url TEXT",
+                "duration_seconds INTEGER NOT NULL DEFAULT 0",
+                "view_count INTEGER NOT NULL DEFAULT 0",
+                "uploaded TEXT",
+                "uploaded_at INTEGER",
+                "is_live INTEGER NOT NULL DEFAULT 0",
+            ).forEach { column ->
+                db.execSQL(
+                    "ALTER TABLE $TABLE_WATCH_HISTORY ADD COLUMN $column",
+                )
+            }
+        }
     }
 
     companion object {
@@ -319,7 +349,7 @@ class MyTubeDatabase private constructor(context: Context) :
         const val TABLE_COMMENTS_STATE = "comments_state"
 
         private const val DATABASE_NAME = "mytube.db"
-        private const val DATABASE_VERSION = 7
+        private const val DATABASE_VERSION = 8
 
         @Volatile
         private var instance: MyTubeDatabase? = null
