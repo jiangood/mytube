@@ -57,6 +57,7 @@ data class LibraryData(
     val favorites: List<StoredVideo> = emptyList(),
     val subscriptions: List<StoredChannel> = emptyList(),
     val progress: Map<String, Long> = emptyMap(),
+    val watchHistory: Map<String, Long> = emptyMap(),
 )
 
 /**
@@ -138,6 +139,7 @@ class LibraryStore(private val context: Context) {
             favorites = readVideos(db, KIND_FAVORITE),
             subscriptions = readChannels(db, KIND_SUBSCRIPTION),
             progress = readProgress(db),
+            watchHistory = readWatchHistory(db),
         )
     }
 
@@ -215,6 +217,23 @@ class LibraryStore(private val context: Context) {
             }
         }
 
+    private fun readWatchHistory(db: SQLiteDatabase): Map<String, Long> =
+        db.query(
+            MyTubeDatabase.TABLE_WATCH_HISTORY,
+            arrayOf("video_id", "watched_at"),
+            null,
+            null,
+            null,
+            null,
+            null,
+        ).use { cursor ->
+            buildMap {
+                while (cursor.moveToNext()) {
+                    put(cursor.getString(0), cursor.getLong(1))
+                }
+            }
+        }
+
     /**
      * Writes only the rows that changed. Progress is saved every few seconds
      * while watching, so replacing the whole library on every update would be
@@ -227,6 +246,7 @@ class LibraryStore(private val context: Context) {
             syncVideos(db, KIND_FAVORITE, current.favorites, next.favorites)
             syncChannels(db, KIND_SUBSCRIPTION, current.subscriptions, next.subscriptions)
             syncProgress(db, current.progress, next.progress)
+            syncWatchHistory(db, current.watchHistory, next.watchHistory)
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
@@ -322,6 +342,35 @@ class LibraryStore(private val context: Context) {
         }
     }
 
+    private fun syncWatchHistory(
+        db: SQLiteDatabase,
+        old: Map<String, Long>,
+        new: Map<String, Long>,
+    ) {
+        new.forEach { (videoId, watchedAt) ->
+            if (old[videoId] != watchedAt) {
+                db.insertWithOnConflict(
+                    MyTubeDatabase.TABLE_WATCH_HISTORY,
+                    null,
+                    ContentValues().apply {
+                        put("video_id", videoId)
+                        put("watched_at", watchedAt)
+                    },
+                    SQLiteDatabase.CONFLICT_REPLACE,
+                )
+            }
+        }
+        old.keys.forEach { videoId ->
+            if (videoId !in new) {
+                db.delete(
+                    MyTubeDatabase.TABLE_WATCH_HISTORY,
+                    "video_id = ?",
+                    arrayOf(videoId),
+                )
+            }
+        }
+    }
+
     private fun StoredVideo.toValues(kind: String) = ContentValues().apply {
         put("kind", kind)
         put("video_id", videoId)
@@ -369,7 +418,8 @@ class LibraryStore(private val context: Context) {
     private fun LibraryData.isEmpty(): Boolean =
         favorites.isEmpty() &&
             subscriptions.isEmpty() &&
-            progress.isEmpty()
+            progress.isEmpty() &&
+            watchHistory.isEmpty()
 
     private companion object {
         const val KIND_FAVORITE = "favorite"
@@ -431,6 +481,25 @@ class LibraryRepository(private val store: LibraryStore) {
             } else {
                 current
             }
+        }
+    }
+
+    suspend fun markWatched(videoId: String) {
+        if (videoId.isBlank()) return
+        store.update { current ->
+            if (current.watchHistory.containsKey(videoId)) {
+                current
+            } else {
+                current.copy(
+                    watchHistory = current.watchHistory + (videoId to System.currentTimeMillis()),
+                )
+            }
+        }
+    }
+
+    suspend fun clearWatchHistory() {
+        store.update { current ->
+            if (current.watchHistory.isEmpty()) current else current.copy(watchHistory = emptyMap())
         }
     }
 

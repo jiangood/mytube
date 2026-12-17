@@ -658,6 +658,7 @@ private fun PlayerContent(
         val player = controller ?: return@LaunchedEffect
         var lastSaved = 0L
         var cleared = false
+        var markedWatched = false
         try {
             while (true) {
                 val current = player.currentPosition.coerceAtLeast(0)
@@ -665,6 +666,10 @@ private fun PlayerContent(
                 val playerDuration = player.duration
                 if (playerDuration > 0) duration = playerDuration
                 isPlaying = player.isPlaying
+                if (!markedWatched && (current > 0 || player.isPlaying)) {
+                    library.markWatched(details.videoId)
+                    markedWatched = true
+                }
                 val total = player.duration
                 if (isNearEnd(current, total)) {
                     if (!cleared) {

@@ -215,6 +215,8 @@
     <string name="play_all">全部播放</string>
 
     <string name="discover_title">随机发现</string>
+    <string name="clear_watch_history">清除播放历史</string>
+    <string name="watch_history_cleared">播放历史已清除</string>
     <string name="discover_shuffle">换一批</string>
     <string name="discover_play_random">随机播放</string>
     <string name="discover_empty">暂时没有可发现的视频，先搜索视频或订阅频道吧。</string>

@@ -45,6 +45,7 @@ class HomeViewModel(
 
     private var feedJob: Job? = null
     private var rawFeed: List<VideoItem> = emptyList()
+    private var watchedIds: Set<String> = emptySet()
 
     init {
         viewModelScope.launch {
@@ -52,10 +53,11 @@ class HomeViewModel(
             libraryRepository.data.collect { data ->
                 val subscriptionsChanged = data.subscriptions != previousSubscriptions
                 previousSubscriptions = data.subscriptions
+                watchedIds = data.watchHistory.keys
                 _state.update {
                     it.copy(
                         subscriptions = data.subscriptions,
-                        feed = rawFeed,
+                        feed = visibleFeed(rawFeed),
                         loaded = true,
                     )
                 }
@@ -71,6 +73,13 @@ class HomeViewModel(
     fun removeFavorite(videoId: String) {
         viewModelScope.launch { libraryRepository.removeFavorite(videoId) }
     }
+
+    fun clearWatchHistory() {
+        viewModelScope.launch { libraryRepository.clearWatchHistory() }
+    }
+
+    private fun visibleFeed(videos: List<VideoItem>): List<VideoItem> =
+        videos.filterNot { it.videoId in watchedIds }
 
     private fun loadFeed(subscriptions: List<StoredChannel>, forceRefresh: Boolean = false) {
         feedJob?.cancel()
@@ -123,7 +132,7 @@ class HomeViewModel(
             rawFeed = videos
             _state.update {
                 it.copy(
-                    feed = videos,
+                    feed = visibleFeed(videos),
                     loading = false,
                     error = !anySuccess,
                 )

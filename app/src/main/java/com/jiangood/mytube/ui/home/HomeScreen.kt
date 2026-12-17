@@ -75,6 +75,7 @@ import com.jiangood.mytube.ui.components.LoadingView
 import com.jiangood.mytube.ui.components.VideoCard
 import com.jiangood.mytube.ui.components.VideoFeed
 import com.jiangood.mytube.ui.components.VideoListSkeleton
+import com.jiangood.mytube.ui.Feedback
 import com.jiangood.mytube.ui.components.watchedFractionOf
 import com.jiangood.mytube.ui.downloads.DownloadsTab
 import com.jiangood.mytube.ui.rememberContentRepository
@@ -108,6 +109,7 @@ fun HomeScreen(
     var downloadsSubTab by rememberSaveable { mutableIntStateOf(0) }
     var showClearFinished by remember { mutableStateOf(false) }
     var showOverflow by remember { mutableStateOf(false) }
+    val watchHistoryCleared = stringResource(R.string.watch_history_cleared)
 
     // Restart anything left queued after a process death or a service timeout,
     // just like visiting the downloads screen used to.
@@ -197,6 +199,20 @@ fun HomeScreen(
                                 onClick = {
                                     showOverflow = false
                                     onDiscoverClick()
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.clear_watch_history)) },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Outlined.DeleteSweep,
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    showOverflow = false
+                                    viewModel.clearWatchHistory()
+                                    Feedback.show(watchHistoryCleared)
                                 },
                             )
                             DropdownMenuItem(

@@ -92,6 +92,14 @@ class MyTubeDatabase private constructor(context: Context) :
         )
         db.execSQL(
             """
+            CREATE TABLE IF NOT EXISTS $TABLE_WATCH_HISTORY (
+                video_id TEXT PRIMARY KEY NOT NULL,
+                watched_at INTEGER NOT NULL
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            """
             CREATE TABLE IF NOT EXISTS $TABLE_META (
                 meta_key TEXT PRIMARY KEY NOT NULL,
                 meta_value TEXT NOT NULL
@@ -272,6 +280,25 @@ class MyTubeDatabase private constructor(context: Context) :
                     "ADD COLUMN requires_membership INTEGER NOT NULL DEFAULT 0",
             )
         }
+        // Version 7 records playback history separately from resume progress,
+        // so finished videos stay hidden from the home feed. Existing progress
+        // rows are migrated as watched entries.
+        if (oldVersion < 7) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS $TABLE_WATCH_HISTORY (
+                    video_id TEXT PRIMARY KEY NOT NULL,
+                    watched_at INTEGER NOT NULL
+                )
+                """.trimIndent(),
+            )
+            db.execSQL(
+                """
+                INSERT OR IGNORE INTO $TABLE_WATCH_HISTORY (video_id, watched_at)
+                SELECT video_id, updated_at FROM $TABLE_PLAYBACK_PROGRESS
+                """.trimIndent(),
+            )
+        }
     }
 
     companion object {
@@ -279,6 +306,7 @@ class MyTubeDatabase private constructor(context: Context) :
         const val TABLE_LIBRARY_VIDEOS = "library_videos"
         const val TABLE_LIBRARY_CHANNELS = "library_channels"
         const val TABLE_PLAYBACK_PROGRESS = "playback_progress"
+        const val TABLE_WATCH_HISTORY = "watch_history"
         const val TABLE_META = "app_meta"
         const val TABLE_VIDEOS = "videos"
         const val TABLE_CHANNELS = "channels"
@@ -291,7 +319,7 @@ class MyTubeDatabase private constructor(context: Context) :
         const val TABLE_COMMENTS_STATE = "comments_state"
 
         private const val DATABASE_NAME = "mytube.db"
-        private const val DATABASE_VERSION = 6
+        private const val DATABASE_VERSION = 7
 
         @Volatile
         private var instance: MyTubeDatabase? = null
