@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.34.0
+
+### AI summary
+- Kept the previous summary visible while regenerating, and restored it when
+  regeneration fails instead of clearing it.
+- Made OpenCode Go requests cancelable so leaving the player or switching
+  videos aborts in-flight HTTP calls.
+- Documented AI failure-isolation rules and fallback behavior for AI features.
+
+### Player
+- Simplified comment headers to show only the muted relative timestamp.
+
 ## 2.33.4
 
 ### Player
