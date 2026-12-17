@@ -1,5 +1,30 @@
 # Changelog
 
+## 2.33.0
+
+### UI and accessibility
+- Improved video cards on narrow phones with adaptive thumbnail widths, and
+  added 2/3-column grids on tablets and foldables across Home, Discover,
+  Search, Channel and Playlist.
+- Added visible 10-second rewind and forward buttons to the player controls
+  while keeping double-tap seeking.
+- Reworked the Listen page to scroll under large fonts, moved timestamps below
+  the slider, and added selected-state accessibility semantics.
+- Raised touch targets to at least 48dp for subtitles, sleep-timer options,
+  playlist authors and other compact controls.
+- Improved search, API key, casting device, playback error and progress
+  semantics for screen readers.
+- Simplified the Home top bar by moving Discover and Settings into an overflow
+  menu, and raised the minimum tab label size.
+- Added empty-state actions, clearer network error messages, unified Snackbar
+  feedback with undo for subscriptions and favorites, and consistent styles for
+  destructive confirmations.
+- Hid raw technical playback error details from player and Listen screens.
+- Made update downloads cancelable or hideable to the background while
+  downloading.
+- Fixed MiniPlayer bottom inset handling and added system-bar and width safety
+  to the intro screen.
+
 ## 2.32.0
 
 ### Listen page
