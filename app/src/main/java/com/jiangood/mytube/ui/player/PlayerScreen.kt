@@ -1158,7 +1158,7 @@ private fun PlayerContent(
                         contentColor = MaterialTheme.colorScheme.error,
                     ),
                 ) {
-                    Text(stringResource(R.string.delete))
+                    Text(stringResource(R.string.confirm_delete))
                 }
             },
             dismissButton = {
@@ -1861,7 +1861,6 @@ private fun VideoInfoHeader(
                     label = stringResource(R.string.delete),
                     contentDescription = stringResource(R.string.delete),
                     onClick = onDeleteDownload,
-                    tint = MaterialTheme.colorScheme.error,
                 )
             }
         }
